@@ -12,6 +12,10 @@ prep/build_examples.py (PDNC aliases) and cast-eval's score.py (verdicts on the 
   roster. A bare "Mrs" or "Bennet" names no one, so the model decides those lines. Otherwise the
   model answers when `p_name` reaches the threshold, and says "unknown" below it.
 - **Right** means the answer is one of the PDNC speaker's names (decision 5); there is no partial credit.
+  With `--bare-surnames` (a proposal, not the decided judge), a bare surname also counts for the one
+  man who speaks in the novel and is listed as "Mr. <surname>": "Bounderby" for Josiah Bounderby.
+  PDNC does not list those bare surnames for the man, and some novels keep a separate,
+  never-speaking entry under the bare surname ("Bounderby", "Harthouse", "Mr. Archer").
 - **On PDNC novels** every line PDNC labels counts, including lines whose speaker is missing from
   the roster: those can only be "unknown" or wrong.
 - **On the 150 cast-eval lines,** `score.py`'s `verdict()` judges, against PDNC's labels
@@ -20,6 +24,7 @@ prep/build_examples.py (PDNC aliases) and cast-eval's score.py (verdicts on the 
 from __future__ import annotations
 
 import argparse
+import csv
 import importlib.util
 import json
 import sys
@@ -46,10 +51,27 @@ def read(run, book):
     return [json.loads(l) for l in (run / f"pred-{book}.jsonl").read_text().splitlines()]
 
 
+BARE_SURNAMES = False
+
+
 def aliases_for(book):
     novel = book[len("pdnc-"):]
     meta = json.loads((ROOT / f"work/texts/{book}.json").read_text())
-    return be.pdnc_labels(ROOT / f"data/pdnc/data/{novel}", meta["inserted_at"])[1]
+    people = be.pdnc_labels(ROOT / f"data/pdnc/data/{novel}", meta["inserted_at"])[1]
+    if BARE_SURNAMES:
+        with open(ROOT / f"data/pdnc/data/{novel}/quotation_info.csv", newline="") as f:
+            spoke = Counter(r["speaker"] for r in csv.DictReader(f))
+        mr = {}
+        for k, p in people.items():
+            for n in p["names"]:
+                if n.startswith("mr ") and len(n.split()) >= 2:
+                    mr.setdefault(n.split()[-1], set()).add(k)
+        for surname, ks in mr.items():
+            ks = {k for k in ks if spoke[k] > 0} or ks
+            if len(ks) == 1:
+                k = next(iter(ks))
+                people[k] = {**people[k], "names": people[k]["names"] | {surname}}
+    return people
 
 
 def judge(name, speaker, people):
@@ -100,8 +122,11 @@ def choose_threshold(rows, aliases):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run", type=Path, required=True)
+    ap.add_argument("--bare-surnames", action="store_true", help="proposed judge, see the docstring")
     a = ap.parse_args()
-    report = {}
+    global BARE_SURNAMES
+    BARE_SURNAMES = a.bare_surnames
+    report = {"judge": "bare surnames (proposed)" if a.bare_surnames else "PDNC names (decision 5)"}
 
     valid = [r for r in read(a.run, "pdnc-TheAgeOfInnocence") if r["gold"] is not None]
     v_alias = aliases_for("pdnc-TheAgeOfInnocence")
@@ -144,7 +169,7 @@ def main():
     report["cast-eval lines (PDNC labels)"] = cast_eval
     timing = json.loads((a.run / "timing.json").read_text()) if (a.run / "timing.json").exists() else {}
     report["timing"] = timing
-    out = ROOT / "eval/results" / f"phase1-{a.run.name}.json"
+    out = ROOT / "eval/results" / f"phase1-{a.run.name}{'-bare-surnames' if a.bare_surnames else ''}.json"
     out.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))
 

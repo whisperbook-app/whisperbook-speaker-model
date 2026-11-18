@@ -1,4 +1,5 @@
 {
+ "judge": "PDNC names (decision 5)",
  "threshold": {
   "p_name": 0.992,
   "set_on": "pdnc-TheAgeOfInnocence (validation)",

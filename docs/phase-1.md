@@ -5,7 +5,8 @@ Phase 1 of [HANDOFF.md](../HANDOFF.md), under the owner's five decisions of 2026
 **Status, 2026-11-18:**
 - The owner approved the files listed below ("Approve all"), and `scripts/fetch_phase1.sh` downloaded them, pinned to the revisions given.
 - Decision 3 is done: Claude's labels agree with PDNC's on all 150 spans PDNC labels (see "Decision 3" below).
-- Data preparation is done (`prep/`). Ranker runs v1 and v2 are trained and both fail the check; v3, with roster fixes, is training. Each version's config, losses, check numbers and verdict are in [journal.md](journal.md).
+- Data preparation, training and the check are done for ranker runs v1–v3; see "Phase-1 work" below. Each version's config, losses, check numbers and verdict are in [journal.md](journal.md).
+- **v3 fails the check under the decided judge**: its precision on Dickens is 0.909. **It passes under a proposed judge** that counts bare surnames such as "Bounderby" for the man; that judge is for the owner to decide.
 
 ## Test and training sets
 
@@ -84,8 +85,42 @@ All of it was downloaded on 2026-11-18 by `scripts/fetch_phase1.sh`: 62 PDNC fil
 
 **Not measured:** a person did not re-read the 3 lines PDNC leaves unlabelled. Neither BookNLP nor any set-up has been run on Dickens yet.
 
-## Order of the remaining work
+## Phase-1 work (measured 2026-11-18)
 
-1. Data preparation: PDNC and LitBank turned into Cast-aligned training examples (Cast's segmentation and candidates), in Docker.
-2. Training at 150M on the Mac, natively, because Docker cannot use the Apple GPU.
-3. The phase-1 check, on Pride and Prejudice (PDNC labels) and on Dickens.
+**1. Data preparation, aligned to Cast** (`prep/`, commands in [prep/README.md](../prep/README.md)):
+- **Docker, offline:** the 20 PDNC novels get "# " in front of each chapter marker.
+- **Native:** the frozen r17 Document and Cast processors run on the novels and on the harness book. These are arm64 Mac binaries, so they cannot run in a Linux container.
+- **Docker, offline:** scene examples are built. Each holds at most 4,000 characters plus 2 context paragraphs, a cleaned roster per chapter, 12 facts per (line, name) pair, and PDNC's speaker as the target.
+- **Size:** 63,741 Cast dialogue spans. 1,898 training scenes from 16 novels, and 168 validation scenes from *The Age of Innocence*.
+- **Speaker coverage:** the PDNC speaker is in the roster for 99% of Pride and Prejudice's labelled lines, 96% of Hard Times', 93% of Oliver Twist's and 98% of the validation novel's.
+- **Not used:** LitBank. Its tokenized brat files would need their own alignment to Cast's spans.
+
+**2. Training Ettin 150M natively on the Mac** (`train/ranker.py`):
+- One encoder pass per scene, fp32 on MPS (Apple M5), about 21 minutes per epoch.
+- The best epoch by validation loss is kept.
+- Three versions were trained, v1 to v3; see the [journal](journal.md).
+
+**3. The phase-1 check** (`eval/phase1_check.py`, against PDNC's labels):
+- **The threshold** is set on the validation novel only.
+- **The system** is rules first, then the model at the threshold, and "unknown" for the rest.
+- **v3,** measured:
+
+| | Precision, decided judge | Precision, proposed bare-surname judge | Coverage, proposed judge | Rules alone, coverage, proposed judge |
+|---|---|---|---|---|
+| Pride and Prejudice | **0.986** | 0.986 | 0.317 | 0.146 |
+| Dickens (Hard Times + Oliver Twist) | **0.909** (Hard Times 0.824) | **0.985** | 0.306 | 0.163 |
+| Cast-eval, 97 clean spans | 50 right / 0 wrong | the same | 50 of 97 | 30 of 97 |
+
+**The bar:**
+- **Pride and Prejudice:** cleared, with a precision of 0.986 and more than twice the rules' coverage.
+- **Cast-eval:** cleared, with 50 right where more than 30 were needed.
+- **Dickens:** cleared only under the proposed judge. Under the decided one, Hard Times fails, because the rules and the model answer the bare "Bounderby" for Josiah Bounderby, and PDNC does not list that name for him (journal, v3).
+
+**Coverage:** still well below the scene pass on the cast-eval spans: 50 named here, against its 92 right and 5 wrong.
+
+**Speed:** 5–9 ms per line on MPS. CPU and phone speeds are **not measured**.
+
+**For the owner to decide:**
+1. **The judge:** whether a bare surname counts for the one speaking man listed as "Mr. <surname>" (`--bare-surnames`). It was found on a test novel, which the journal discloses. If yes, the training targets should follow it in v4.
+2. **The validation novel:** *The Age of Innocence* was proposed and never confirmed. With the model always answering, it is right on 76.6% there, against 70–81% on the test novels, so it now sits in the test novels' range.
+3. **What next:** go on to phase 2 with v3 (or v4), or first try to close the coverage gap with the scene pass. LitBank, more context or a larger encoder are untested options.

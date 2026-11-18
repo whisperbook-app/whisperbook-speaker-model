@@ -116,12 +116,69 @@ The model alone, at the threshold:
 - Against the rules: it beats them on the held-out novels, where coverage nearly doubles.
 - On the cast-eval bar: it fails, with 24 right where it needs more than 30, because of the dropped bare names.
 
-## Going into v3 (code in the v1 + v2 commit; results to follow in their own commit)
+## v3: 2026-11-18
 
+**What changed from v2:**
 - **Roster fixes in `prep/build_examples.py`:**
-  - Bare names are no longer dropped as ambiguous. On the non-test novels, measured: the rules gain 822 right answers and 64 wrong ones, and their precision goes from 0.989 to 0.979 under decision 5. Most of the new wrong ones are PDNC gaps, such as "Denham" not being listed for Ralph Denham.
+  - Bare names are no longer dropped as ambiguous. On the non-test novels, measured: the rules gain 822 right answers and 64 wrong ones, and their precision goes from 0.989 to 0.979 under decision 5.
   - Titled names accept particles: "Mr. van der Luyden", "Mr. De Griers".
 - **After the rebuild, measured:**
-  - the validation novel's lines whose speaker is not in the roster fall from 173 to 55;
+  - the validation novel's lines whose speaker is missing from the roster fall from 173 to 55;
   - on the 97 clean cast-eval spans, the rules mapped onto the roster give 30 right and 0 wrong, the same as the raw rules.
-- **Training:** 2 epochs, since v2's best epoch was its second.
+- **The check:** `eval/phase1_check.py` gains `--bare-surnames`, a proposed judge described below. The default judge is unchanged.
+- The model and training code are unchanged.
+
+**Config** (`runs/v3/config.json`): 2 epochs, since v2's best epoch was its second. Otherwise as in the shared setup.
+
+**Validation loss, measured:**
+
+| Epoch | Loss |
+|---|---|
+| 0 | 1.390 |
+| 1 | 1.103 (best, kept) |
+
+Each epoch took 1,260–1,340 s. This loss cannot be compared with v2's 2.62: the targets changed, because bare names are now in the roster and count when PDNC lists them.
+
+**Phase-1 check, measured** (`eval/results/phase1-v3.json`, decided judge). The threshold is `p_name` ≥ 0.977, set on the validation novel: 784 open lines named there, 745 right.
+
+| Set | Rules alone, right / wrong (precision, coverage) | Rules first, then model at threshold | Rules first, model always |
+|---|---|---|---|
+| Pride and Prejudice (3,579 lines) | 522 / 3 (0.994, 0.146) | **1,136 / 16 (0.986, 0.317)** | 2,886 / 693 (0.806) |
+| Hard Times (4,350) | 400 / 223 (0.642, 0.092) | 1,230 / 263 (0.824, 0.283) | 3,049 / 1,301 (0.701) |
+| Oliver Twist (6,139) | 1,090 / 4 (0.996, 0.178) | 1,743 / 20 (0.989, 0.284) | 4,605 / 1,534 (0.750) |
+| **Dickens, both** (10,489) | 1,490 / 227 (0.868, 0.142) | **2,960 / 296 (0.909, 0.282)** | – |
+| The Age of Innocence, validation (2,477) | 55 / 7 (0.887, 0.022) | 800 / 46 (0.946, 0.323) | 1,898 / 579 (0.766) |
+| **Cast-eval, 97 clean spans** | 30 / 0 | **50 / 0** | 83 / 14 |
+
+On the 97 clean spans, for comparison:
+- the model alone at the threshold names 25, all right;
+- the titled scene pass is right on 92 and wrong on 5 (94.8%);
+- BookNLP is right on 59 and wrong on 23.
+
+**Prediction speed, measured:** 5–9 ms per line on MPS. It was not measured on CPU.
+
+**Why Hard Times falls (measured):**
+- Rules first's 263 wrong lines on Hard Times are almost all bare surnames of men:
+  - "Bounderby" for Josiah Bounderby: 196 rules lines and 29 model lines;
+  - "Harthouse" for James Harthouse: 14;
+  - "Childers" for Mr. Childers: 9.
+- PDNC lists "Mr. Bounderby" for Josiah Bounderby, but not the bare "Bounderby".
+- PDNC also keeps separate character entries named "Bounderby" and "Harthouse" that are credited with **no** quotation. The validation novel's "Mr. Archer", "Luyden" and "Luydens" are entries of the same kind.
+- So under decision 5 as implemented ("one of the PDNC speaker's names"), "Bounderby" is wrong for Bounderby. v2 never answered it, because the roster dropped bare surnames.
+
+**Proposed judge, measured with `--bare-surnames`** (`eval/results/phase1-v3-bare-surnames.json`):
+- **The rule:** a bare surname also counts for the one man who speaks in the novel and whom PDNC lists as "Mr. <surname>".
+- **Results:**
+  - Hard Times: rules 619 right / 4 wrong (0.994); rules first 1,478 / 15 (0.990, coverage 0.340);
+  - **Dickens:** 3,208 / 48 (**0.985**, coverage 0.306);
+  - Pride and Prejudice, the cast-eval spans and the threshold (0.977): unchanged.
+- **Disclosure:** this rule was found by looking at errors in a test novel, Hard Times. Adopting it is the owner's decision, and if adopted, the training targets should use it too (v4).
+- **How it compares with cast-eval:** cast-eval's `score.py` hand-lists "Darcy" and "Bingley" as the men. It calls "Bennet" and "Hurst" vague, and this rule would not do that.
+
+**Verdict:**
+- **Under the decided judge, measured: fails.** Precision on Dickens is 0.909, below 0.95; Hard Times alone is 0.824.
+  - Pride and Prejudice passes: 0.986, with coverage up from 0.146 for the rules to 0.317.
+  - Oliver Twist passes: 0.989.
+  - The cast-eval bar is cleared: 50 right and 0 wrong, against more than 30 needed.
+- **Under the proposed judge, measured: passes.** Every bar is met: Pride and Prejudice 0.986, Dickens 0.985, cast-eval 50 / 0.
+- **Coverage is still far below the scene pass:** 50 of 97 named, against 92 of 97 at 94.8%.
