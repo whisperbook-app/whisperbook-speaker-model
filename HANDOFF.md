@@ -1,0 +1,112 @@
+# Hand-off: an English speaker ranker for Whisperbook
+
+Written 2026-11-18. Paths are relative to `/Users/chakib/Documents/code/ai/`. Each statement is marked as **measured**, **decided** (by the owner), **proposed**, or **unknown**.
+
+## Goal
+
+Whisperbook reads books aloud and gives each character a voice. Its character analysis (the `whisperbook-cast` processor) must decide who speaks each line of dialogue.
+
+The goal here is a **small English model that names the speaker of the lines the rules cannot**, and that says "unknown" when it is not sure. It is shipped as a pinned model file that a new Cast profile runs on the phone, and it replaces the experimental Qwen profile for English books.
+
+## Why: what was measured
+
+**Measured**, 2026-11-18. Details are in `rune-whisperbook/docs/architecture/reviews/2026-11-18-cast-measurement.md`, and the tooling is in `rune-whisperbook/integration/cast-eval/`.
+
+- **Data:** 303 dialogue lines from five chapter runs: Pride and Prejudice chapters 1, 6 and 9, and Le Comte de Monte-Cristo chapters 1 and 4. Claude labelled them; no person checked them.
+- **The rules** (Cast `default` profile) named 61 lines: 30 English and 30 French correctly, plus one vague English "Bennet". None was wrong, and the other 242 were left open.
+- **Qwen v3 as shipped** (Qwen3-4B, one call per line) named no one:
+  - it refused 4 of 5 chapters for having more than 32 candidates, because the rules propose sentence openers such as "However" and "Indeed";
+  - with candidates cleaned by hand, it hit the 600 s limit on 3 of 5 chapters, at about 6.8 s per line;
+  - every line it did name, the rules had named too.
+- **The same model asked once per scene** answered every line at 1.3–2.7 s per line. With the right people offered, it was right on 95 of 100 English lines.
+- **It never said "unknown"**, so a missing person became a whole scene of wrong answers. Mrs. Bennet was absent from the list, so 46 of 53 lines went to Mrs. Long.
+- **The candidate list is broken in two ways:** titles are cut from names ("Mrs. Bennet" becomes "Mrs" and "Bennet"), and aliases are never joined (Lizzy and Elizabeth stay apart).
+
+## Decisions
+
+- **Decided:** English only. French has no labelled training data; FRACAS is French but it is news.
+- **Decided:** training lives in this repository. The Cast profile and the Android model pack each go on their own branch of their own repository. Repositories share only contracts (`rune-whisperbook/docs/adr/0007-independent-repositories-and-contracts.md`).
+- **Decided:** licences follow `rune-whisperbook/docs/adr/0002-permissive-licences-restricted-allowed-for-now.md`. Permissive is preferred; a restricted licence is allowed while the project is non-commercial. Every model manifest records its licence, whether it blocks commercial use, and the permissive replacement.
+- **Proposed, the model:** an **Ettin encoder**, MIT licensed and trained on open data, with sizes 17M, 32M, 68M, 150M, 400M and 1B. Train at **150M** first, to find the best accuracy we can get. Then ship the smallest size that keeps it, probably 68M or 32M. **ModernBERT-base** (149M, Apache-2.0, the recipe Ettin follows, closed training data) is the fallback.
+- **Proposed, why an encoder with long context:** ModernBERT reads up to 8,192 tokens; Ettin's context length is **unknown** here and must be checked on its model card. The measured scene windows were 1,500–2,500 tokens, so with a long enough context one pass reads a whole scene and scores all its lines. Older BERT models read 512 tokens and need sliding windows.
+
+## The task, precisely
+
+**Proposed.** The model never chooses what counts as dialogue. It takes Cast's segmentation and candidates as given.
+
+- **Input:** Cast's segmentation of a scene (its dialogue spans), the scene text, and a list of candidate people with their mentions in the text.
+- **Output, per dialogue span:** one candidate or "unknown", with a score.
+- **Rules first:** a line the rules attribute through an explicit tag ("said Elizabeth") keeps the rules' answer. The model handles the rest.
+- **Shape of the model:**
+  - Encode the scene once, with the target line and the candidate mentions marked.
+  - Pool a vector for each span, and score each (line, candidate) pair with a small head. The head also sees a few simple facts: distance, whether a speech verb is adjacent, and the speaker of the previous line, which is what untagged turn-taking needs.
+  - Add one "no one" score. "Unknown" is returned when it wins, or when the best score is below a threshold set on held-out data.
+- **Not part of this model at first:** building the candidate list. The first version uses rules that keep titles with names and drop sentence openers, so it can be measured without guessing. Joining aliases such as Lizzy and Elizabeth comes later, with its own measurement.
+
+## Data
+
+| Source | What | Licence | Status |
+|---|---|---|---|
+| PDNC, Project Dialogism Novel Corpus (`github.com/Priya22/project-dialogism-novel-corpus`) | about 36,000 quotations in 22 full English novels, each labelled by people with speaker, addressees, quote type and mentions | **unknown**: not found in the paper or the search results | Read the repository's LICENSE before any use |
+| LitBank quotations (`github.com/dbamman/litbank`) | the first ~2,000 tokens of 100 novels, with quotes linked to speakers | CC BY 4.0, from a secondary source | Confirm in the repository |
+| `rune-whisperbook/integration/cast-eval/gold.json` | 153 English and 150 French labelled lines from the measurement | the project's own | Labelled by Claude, not checked by a person |
+
+**Keep these rules for the data:**
+- **Hold out** every novel used for testing. **Unknown:** whether Pride and Prejudice is one of PDNC's novels. If it is, hold it out of training and use PDNC's human labels for it instead of Claude's.
+- **No book text, dataset or weight enters git.** Some PDNC novels may still be under copyright. `data/`, `models/`, `runs/` and `work/` are ignored.
+- **Align to Cast.** Training examples must use Cast's own segmentation (dialogue spans, sentence splits), so the model learns the spans it will see on the phone.
+
+## Phases, each with a check before the next
+
+**Phase 0: floor and licences.**
+- Read the PDNC and LitBank licences, and record them in a licence ledger in this repository.
+- Run off-the-shelf BookNLP (English, BERT-based) on the 153 labelled English lines, scored exactly as `cast-eval/score.py` scores the other set-ups.
+- *Check:* the owner accepts the licences, and the floor is known. For reference, the literature reports BookNLP at about 0.61 accuracy on PDNC, and about 0.78 when trained on PDNC. These numbers come from different setups, so treat them as indicative.
+
+**Phase 1: train at 150M.**
+- Train on PDNC (and LitBank if its licence allows) with the test novels held out.
+- *Check, on held-out novels and on the cast-eval lines:* it must beat both "rules" and "rules plus one pass per scene". It must reach the precision the owner sets on the lines it names, and say "unknown" otherwise.
+
+**Phase 2: small and fast.**
+- Shrink to 68M or 32M (smaller Ettin, or distilling the 150M model), export to ONNX at 8-bit, and verify it gives the same answers as the original.
+- Measure seconds per line and peak memory on a phone.
+- *Check:* accuracy within an agreed margin of the 150M model; speed and memory acceptable on the owner's phone.
+
+**Phase 3: ship.**
+- `whisperbook-cast`, branch `handoff/en-speaker-ranker`: a profile `en-speaker-ranker-v1` that runs the model file pinned by SHA-256, with rules first and abstention, and Cast's usual typed errors and grants.
+- `whisperbook-android`, its own branch: an "English speakers" model pack in place of Qwen for English books.
+- `rune-whisperbook`: an ADR recording the switch, and `cast-eval` running the new profile.
+
+## What this repository produces
+
+- **One model file** (ONNX) and its tokenizer files, never committed.
+- **A manifest** shaped like `whisperbook-cast/models/neural-qwen3-4b-instruct-q4-v3.json`: SHA-256, byte length, source, licence, commercial flag, permissive replacement, the expected input and output of the model, and the decision threshold.
+- **A model card:** training data, held-out novels, scores, and known failures.
+- **The evaluation:** reusing `rune-whisperbook/integration/cast-eval/`, extended to run the model.
+
+## Working rules
+
+- **Downloads need the owner's explicit approval,** with file, source and size given. Search this Mac first: the Qwen model, for example, was already here.
+- **Never write in a main checkout of a sibling repository.** Work in worktrees under `wb-worktrees/`. Run the processors from frozen binaries (`wb-worktrees/.frozen-bins/r17` was used for the measurement). Build Rust offline with the per-module `CARGO_HOME` under `wb-worktrees/.cargo-homes/`.
+- **Rust inference in Cast needs a crate the offline cache does not have:** `candle` (pure Rust, has ModernBERT), `ort` (can use the `libonnxruntime.so` the Android app already ships), or `tract`. Choosing and downloading one is the owner's decision.
+- **Python with `uv`; Docker for data preparation and tests.** Training runs natively on the Mac, because Docker on macOS cannot use the Apple GPU.
+- **Report what was measured, what is proposed and what is unknown,** each kept apart. Visually check any figure or document before calling it done.
+- **Commit only when the owner asks; never push.** Nothing is merged into another repository's `main` without the owner's go-ahead.
+
+## Open decisions for the owner
+
+1. Whether PDNC's licence is acceptable, once it is known.
+2. The precision required on lines the model names, and therefore the abstention threshold.
+3. The inference crate in Cast: `candle`, `ort` or `tract`.
+4. Whether to join aliases (Lizzy and Elizabeth) in the same project or the next one.
+
+## References
+
+- Measurement: `rune-whisperbook/docs/architecture/reviews/2026-11-18-cast-measurement.md`
+- Scene-shard proposal, which the measurement re-ordered: `rune-whisperbook/docs/architecture/cast-scene-shards.md`
+- Cast processor and its Qwen profile: `whisperbook-cast/README.md`, `whisperbook-cast/models/neural-qwen3-4b-instruct-q4-v3.json`
+- [PDNC (arXiv 2204.05836)](https://arxiv.org/abs/2204.05836)
+- [Improving Automatic Quotation Attribution in Literary Novels (arXiv 2307.03734)](https://arxiv.org/html/2307.03734v1)
+- [Ettin (arXiv 2507.11412)](https://arxiv.org/abs/2507.11412) and its [32M encoder card](https://huggingface.co/jhu-clsp/ettin-encoder-32m)
+- [ModernBERT-base](https://huggingface.co/answerdotai/ModernBERT-base)
+- [FRACAS (arXiv 2309.10604)](https://arxiv.org/html/2309.10604v1)

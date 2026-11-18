@@ -1,0 +1,13 @@
+# Book texts, datasets, weights and run outputs never enter git (see HANDOFF.md, "Working rules").
+/data/
+/models/
+/runs/
+/work/
+*.onnx
+*.safetensors
+*.gguf
+*.bin
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
