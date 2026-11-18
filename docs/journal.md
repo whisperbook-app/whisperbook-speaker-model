@@ -182,3 +182,27 @@ On the 97 clean spans, for comparison:
   - The cast-eval bar is cleared: 50 right and 0 wrong, against more than 30 needed.
 - **Under the proposed judge, measured: passes.** Every bar is met: Pride and Prejudice 0.986, Dickens 0.985, cast-eval 50 / 0.
 - **Coverage is still far below the scene pass:** 50 of 97 named, against 92 of 97 at 94.8%.
+
+## Decision: 2026-11-19, the judge (not a new version)
+
+**Decided (owner, 2026-11-19):** the phase-1 check adopts the bare-surname judge. The owner was asked "Adopt the bare-surname scoring rule for the phase-1 check?" and answered "Yes, adopt it".
+
+- **The rule:** a bare surname also counts as right for the one man who speaks in the novel and whom PDNC lists as "Mr. <surname>", such as "Bounderby" for Josiah Bounderby.
+- **In the code:** it is the default in `eval/phase1_check.py`. `--strict-names` gives the earlier judge, and reproduces `phase1-v2.json` and `phase1-v3.json` exactly (checked 2026-11-19).
+- **Found on a test novel:** the problem was found by reading v3's errors on Hard Times, a test novel. The rule is the same for every novel, but it was chosen after seeing test results.
+- **v3 under the adopted judge, measured** (`eval/results/phase1-v3-bare-surnames.json`; the threshold is unchanged at 0.977):
+
+  | Set | Precision | Coverage | Rules alone, coverage |
+  |---|---|---|---|
+  | Pride and Prejudice | 0.986 | 0.317 | 0.146 |
+  | Dickens | 0.985 | 0.306 | 0.163 |
+  | Cast-eval, 97 clean spans | 50 right, 0 wrong | 50 of 97 | 30 of 97 |
+
+  **v3 passes the phase-1 check.** Its coverage is still well below the scene pass, which is right on 92 of the 97 spans and wrong on 5.
+- **Unchanged:**
+  - The v1 to v3 entries above record the judge of their day.
+  - Results files keep their committed names: `phase1-v1/v2/v3.json` use the strict judge.
+  - From v4 on, `phase1-vN.json` will use the decided judge, and `phase1-vN-strict-names.json` the strict one.
+- **Still open:**
+  - v3's training targets use the strict names. A v4 trained on the same rule is for the owner to ask for.
+  - *The Age of Innocence* as the threshold novel was proposed and is still unconfirmed.

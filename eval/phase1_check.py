@@ -3,19 +3,21 @@
 Reads a run's predictions (train/ranker.py predict). Standard library only, plus read-only imports of
 prep/build_examples.py (PDNC aliases) and cast-eval's score.py (verdicts on the cast-eval lines).
 
-    python3 eval/phase1_check.py --run runs/v1
+    python3 eval/phase1_check.py --run runs/v3                  # the decided judge
+    python3 eval/phase1_check.py --run runs/v3 --strict-names   # the judge used up to 2026-11-18
 
 - **Threshold:** set on the validation novel only (The Age of Innocence). It is the lowest `p_name`
   at which the model's answers, on the lines the rules leave open, are at least 95% right. Test novels
   never tune it.
 - **System:** rules first, then the model. The rules' answer is kept when it is a name in the cleaned
-  roster. A bare "Mrs" or "Bennet" names no one, so the model decides those lines. Otherwise the
+  roster. A bare "Mrs" names no one, so the model decides those lines. Otherwise the
   model answers when `p_name` reaches the threshold, and says "unknown" below it.
 - **Right** means the answer is one of the PDNC speaker's names (decision 5); there is no partial credit.
-  With `--bare-surnames` (a proposal, not the decided judge), a bare surname also counts for the one
-  man who speaks in the novel and is listed as "Mr. <surname>": "Bounderby" for Josiah Bounderby.
-  PDNC does not list those bare surnames for the man, and some novels keep a separate,
-  never-speaking entry under the bare surname ("Bounderby", "Harthouse", "Mr. Archer").
+  A bare surname also counts for the one man who speaks in the novel and is listed as
+  "Mr. <surname>": "Bounderby" for Josiah Bounderby (decided by the owner, 2026-11-19). PDNC does not
+  list those bare surnames for the man, and some novels keep a separate, never-speaking entry under
+  the bare surname ("Bounderby", "Harthouse", "Mr. Archer"). The problem was found by reading errors
+  in a test novel, Hard Times. `--strict-names` drops this rule, to reproduce results up to v3.
 - **On PDNC novels** every line PDNC labels counts, including lines whose speaker is missing from
   the roster: those can only be "unknown" or wrong.
 - **On the 150 cast-eval lines,** `score.py`'s `verdict()` judges, against PDNC's labels
@@ -51,7 +53,7 @@ def read(run, book):
     return [json.loads(l) for l in (run / f"pred-{book}.jsonl").read_text().splitlines()]
 
 
-BARE_SURNAMES = False
+BARE_SURNAMES = True
 
 
 def aliases_for(book):
@@ -122,11 +124,14 @@ def choose_threshold(rows, aliases):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run", type=Path, required=True)
-    ap.add_argument("--bare-surnames", action="store_true", help="proposed judge, see the docstring")
+    ap.add_argument("--strict-names", action="store_true",
+                    help="PDNC's listed names only, without the bare-surname rule (results up to v3)")
+    ap.add_argument("--out", type=Path, help="results file (default: eval/results/phase1-<run>[-strict-names].json)")
     a = ap.parse_args()
     global BARE_SURNAMES
-    BARE_SURNAMES = a.bare_surnames
-    report = {"judge": "bare surnames (proposed)" if a.bare_surnames else "PDNC names (decision 5)"}
+    BARE_SURNAMES = not a.strict_names
+    report = {"judge": "PDNC names only (strict, used up to 2026-11-18)" if a.strict_names
+              else "PDNC names plus bare surnames (decided 2026-11-19)"}
 
     valid = [r for r in read(a.run, "pdnc-TheAgeOfInnocence") if r["gold"] is not None]
     v_alias = aliases_for("pdnc-TheAgeOfInnocence")
@@ -169,7 +174,7 @@ def main():
     report["cast-eval lines (PDNC labels)"] = cast_eval
     timing = json.loads((a.run / "timing.json").read_text()) if (a.run / "timing.json").exists() else {}
     report["timing"] = timing
-    out = ROOT / "eval/results" / f"phase1-{a.run.name}{'-bare-surnames' if a.bare_surnames else ''}.json"
+    out = a.out or ROOT / "eval/results" / f"phase1-{a.run.name}{'-strict-names' if a.strict_names else ''}.json"
     out.write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps(report, indent=1))
 

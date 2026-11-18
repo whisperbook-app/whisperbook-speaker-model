@@ -35,6 +35,7 @@ The goal here is a **small English model that names the speaker of the lines the
   5. A line counts as right only when the model picks the right candidate from Cast's roster. An unnamed cluster counts as "unknown".
 - **Decided (owner, 2026-11-18), LitBank follows the same EU rule:** its 8 samples by authors who may still be under copyright in the EU are neither downloaded nor trained on.
 - **Decided (owner, 2026-11-18), the held-out author:** Charles Dickens (*Hard Times*, *Oliver Twist*), for the reasons in `docs/phase-1.md`.
+- **Decided (owner, 2026-11-19), the phase-1 judge:** a bare surname also counts for the one speaking man PDNC lists as "Mr. <surname>", such as "Bounderby" for Josiah Bounderby. It was found by reading errors in a test novel, Hard Times; see `docs/phase-1.md`, "The judge".
 - **Proposed, the model:** an **Ettin encoder**, MIT licensed and trained on open data, with sizes 17M, 32M, 68M, 150M, 400M and 1B. Train at **150M** first, to find the best accuracy we can get. Then ship the smallest size that keeps it, probably 68M or 32M. **ModernBERT-base** (149M, Apache-2.0, the recipe Ettin follows, closed training data) is the fallback.
 - **Proposed, why an encoder with long context:** ModernBERT reads up to 8,192 tokens. **Measured** (read 2026-11-18): Ettin encoders read up to about 8K tokens too. The model cards say "Up to 8K tokens", and the `config.json` of every size, 17M to 1B, sets `max_position_embeddings` to 7,999, with ModernBERT's layout of local attention over 128 tokens and global attention every third layer. The measured scene windows were 1,500–2,500 tokens, so one pass reads a whole scene and scores all its lines. Older BERT models read 512 tokens and need sliding windows.
 
@@ -73,7 +74,7 @@ The goal here is a **small English model that names the speaker of the lines the
 - *Check:* the owner accepts the licences, and the floor is known. For reference, the literature reports BookNLP at about 0.61 accuracy on PDNC, and about 0.78 when trained on PDNC. These numbers come from different setups, so treat them as indicative.
 - *Status, 2026-11-18:* done. The licences were accepted by the owner, with the five decisions under "Decisions". **Measured:** BookNLP big is right on 59 and wrong on 26 of the 100 clean lines (chapters 6 and 9), never silent, at 0.029 s per line. See `docs/phase-0.md` and `LICENCES.md`.
 
-**Phase 1: train at 150M.** *Status, 2026-11-18:* the data and Ettin 150M are downloaded, and decision 3 is done: Claude's labels agree with PDNC's on all 150 cast-eval spans PDNC labels. Ranker runs v1–v3 are trained. **Measured:** v3 reaches 0.986 precision on Pride and Prejudice and 50 right with 0 wrong on the 97 clean cast-eval spans. On Dickens it gets 0.909 under the decided judge (a fail) and 0.985 under a proposed judge that counts bare surnames such as "Bounderby"; that judge is for the owner to decide. See `docs/phase-1.md` and the per-version `docs/journal.md`.
+**Phase 1: train at 150M.** *Status, 2026-11-18:* the data and Ettin 150M are downloaded, and decision 3 is done: Claude's labels agree with PDNC's on all 150 cast-eval spans PDNC labels. Ranker runs v1–v3 are trained. **Measured:** v3 reaches 0.986 precision on Pride and Prejudice and 50 right with 0 wrong on the 97 clean cast-eval spans. On Dickens it gets 0.985 under the judge decided on 2026-11-19, which counts bare surnames such as "Bounderby", so **v3 passes the check**. Under the earlier strict judge it got 0.909. See `docs/phase-1.md` and the per-version `docs/journal.md`.
 - Train on PDNC (and LitBank if its licence allows) with the test novels held out.
 - *Check, on held-out novels and on the cast-eval lines, both scored against PDNC's human labels:* it must beat both "rules" and "rules plus one pass per scene". It must reach at least 95% precision on the lines it names, and say "unknown" otherwise. A line counts as right only when the right candidate from Cast's roster is picked.
 
@@ -107,7 +108,10 @@ The goal here is a **small English model that names the speaker of the lines the
 
 1. The inference crate in Cast: `candle`, `ort` or `tract`.
 2. Whether to join aliases (Lizzy and Elizabeth) in the same project or the next one.
-The PDNC licence, the precision target and the LitBank EU rule were decided on 2026-11-18 (see "Decisions").
+3. The validation novel that sets the threshold: *The Age of Innocence* was proposed and never confirmed.
+4. Whether to train v4, with training targets that follow the decided judge.
+
+The PDNC licence, the precision target and the LitBank EU rule were decided on 2026-11-18, and the phase-1 judge on 2026-11-19 (see "Decisions").
 
 ## References
 

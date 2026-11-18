@@ -6,7 +6,7 @@ Phase 1 of [HANDOFF.md](../HANDOFF.md), under the owner's five decisions of 2026
 - The owner approved the files listed below ("Approve all"), and `scripts/fetch_phase1.sh` downloaded them, pinned to the revisions given.
 - Decision 3 is done: Claude's labels agree with PDNC's on all 150 spans PDNC labels (see "Decision 3" below).
 - Data preparation, training and the check are done for ranker runs v1–v3; see "Phase-1 work" below. Each version's config, losses, check numbers and verdict are in [journal.md](journal.md).
-- **v3 fails the check under the decided judge**: its precision on Dickens is 0.909. **It passes under a proposed judge** that counts bare surnames such as "Bounderby" for the man; that judge is for the owner to decide.
+- **The judge, decided (owner, 2026-11-19):** a bare surname such as "Bounderby" also counts for the one speaking man listed as "Mr. <surname>". **Under it, v3 passes the check** (see "The judge" below). Under the earlier judge, v3 failed on Dickens with a precision of 0.909.
 
 ## Test and training sets
 
@@ -105,22 +105,32 @@ All of it was downloaded on 2026-11-18 by `scripts/fetch_phase1.sh`: 62 PDNC fil
 - **The system** is rules first, then the model at the threshold, and "unknown" for the rest.
 - **v3,** measured:
 
-| | Precision, decided judge | Precision, proposed bare-surname judge | Coverage, proposed judge | Rules alone, coverage, proposed judge |
+| | Precision, decided judge (2026-11-19) | Coverage | Rules alone, coverage | Precision, earlier strict judge |
 |---|---|---|---|---|
-| Pride and Prejudice | **0.986** | 0.986 | 0.317 | 0.146 |
-| Dickens (Hard Times + Oliver Twist) | **0.909** (Hard Times 0.824) | **0.985** | 0.306 | 0.163 |
-| Cast-eval, 97 clean spans | 50 right / 0 wrong | the same | 50 of 97 | 30 of 97 |
+| Pride and Prejudice | **0.986** | 0.317 | 0.146 | 0.986 |
+| Dickens (Hard Times + Oliver Twist) | **0.985** | 0.306 | 0.163 | 0.909 (Hard Times 0.824) |
+| Cast-eval, 97 clean spans | **50 right / 0 wrong** | 50 of 97 | 30 of 97 | the same |
 
-**The bar:**
+**The bar, under the decided judge: v3 passes.**
 - **Pride and Prejudice:** cleared, with a precision of 0.986 and more than twice the rules' coverage.
+- **Dickens:** cleared, with a precision of 0.985 and coverage 0.306, against the rules' 0.163.
 - **Cast-eval:** cleared, with 50 right where more than 30 were needed.
-- **Dickens:** cleared only under the proposed judge. Under the decided one, Hard Times fails, because the rules and the model answer the bare "Bounderby" for Josiah Bounderby, and PDNC does not list that name for him (journal, v3).
+
+### The judge: decided (owner, 2026-11-19)
+
+- **The rule:** a bare surname also counts as right for the one man who speaks in the novel and whom PDNC lists as "Mr. <surname>". The owner adopted it ("Yes, adopt it"). `eval/phase1_check.py` uses it by default; `--strict-names` reproduces the earlier judge.
+- **Why:**
+  - PDNC lists "Mr. Bounderby" for Josiah Bounderby, but not the bare "Bounderby" that the narration uses for him.
+  - PDNC also keeps never-speaking entries under some bare surnames: "Bounderby" and "Harthouse" in Hard Times; "Mr. Archer", "Luyden" and "Luydens" in the validation novel.
+  - Under the strict judge, the rules' and the model's "Bounderby" for him counted as wrong: 225 lines.
+- **Found on a test novel.** The problem was found by reading v3's errors on Hard Times, a test novel. The rule is general, the same for every novel, but it was chosen after seeing test results, so the Dickens numbers are less independent than a check set in advance.
+- **The training targets do not follow it yet.** v3 was trained with the strict names as targets. A v4 trained on the same rule is for the owner to ask for.
 
 **Coverage:** still well below the scene pass on the cast-eval spans: 50 named here, against its 92 right and 5 wrong.
 
 **Speed:** 5–9 ms per line on MPS. CPU and phone speeds are **not measured**.
 
 **For the owner to decide:**
-1. **The judge:** whether a bare surname counts for the one speaking man listed as "Mr. <surname>" (`--bare-surnames`). It was found on a test novel, which the journal discloses. If yes, the training targets should follow it in v4.
-2. **The validation novel:** *The Age of Innocence* was proposed and never confirmed. With the model always answering, it is right on 76.6% there, against 70–81% on the test novels, so it now sits in the test novels' range.
+1. **The validation novel:** *The Age of Innocence* was proposed and never confirmed. With the model always answering, it is right on 76.6% there, against 70–81% on the test novels, so it now sits in the test novels' range.
+2. **v4:** whether to retrain with training targets that follow the decided judge.
 3. **What next:** go on to phase 2 with v3 (or v4), or first try to close the coverage gap with the scene pass. LitBank, more context or a larger encoder are untested options.
