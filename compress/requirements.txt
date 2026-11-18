@@ -1,0 +1,11 @@
+# Phase 2, on top of train/requirements.txt: installed offline from the uv cache on 2026-11-19
+#   uv pip install --offline --python .venv/bin/python -r compress/requirements.txt
+# Licences: onnx Apache-2.0, onnxruntime MIT, onnxscript MIT, onnx-ir Apache-2.0, ml-dtypes Apache-2.0,
+# protobuf BSD-3-Clause, flatbuffers Apache-2.0.
+onnx==1.23.2
+onnxruntime==1.32.0
+onnxscript==0.7.2
+onnx-ir==1.1.0
+ml-dtypes==0.6.0
+protobuf==7.36.2
+flatbuffers==25.12.19

@@ -206,3 +206,32 @@ On the 97 clean spans, for comparison:
 - **Still open:**
   - v3's training targets use the strict names. A v4 trained on the same rule is for the owner to ask for.
   - *The Age of Innocence* as the threshold novel was proposed and is still unconfirmed.
+
+## v3 as ONNX for the CPU (phase 2): 2026-11-19
+
+**What it is:**
+- v3's weights, unchanged, exported by `compress/onnx_ranker.py` as one ONNX graph at opset 18: scene in, a score per (line, candidate) and "no one" out.
+- Two files: fp32 (603 MB), and int8 with ONNX Runtime's dynamic quantisation (151 MB). The int8 file has int8 weights for every MatMul and for the token embedding, and activations quantised per call.
+- Run with ONNX Runtime 1.32.0 on the Mac's CPU, 4 threads.
+- There is no training, so there is no validation loss.
+
+**The margin** (decided by the owner, 2026-11-19; `docs/phase-2.md`):
+- at least 99% the same answers as PyTorch v3 at its threshold;
+- precision at least 0.95;
+- coverage at least 0.287 on Pride and Prejudice and 0.276 on Dickens;
+- at least 45 right on the 97 cast-eval spans.
+
+The judge is the one decided on 2026-11-19.
+
+**Measured** (`eval/results/phase1-v3-onnx-{fp32,int8}.json`, `agree-v3-onnx-{fp32,int8}.json`):
+
+| | Same answers | Threshold | Pride and Prejudice | Dickens | Cast-eval, 97 spans | Mac CPU |
+|---|---|---|---|---|---|---|
+| fp32 | 100% on every book | 0.977 | 1,136 / 16 (0.986, 0.317) | 3,208 / 48 (0.985, 0.306) | 50 / 0 | 14–26 ms per line |
+| int8, dynamic | 93.2% (validation), 95.5% (Pride and Prejudice), 94.9% (Hard Times), 97.1% (Oliver Twist), 96.3% (harness) | 0.984 | 951 / 19 (0.980, **0.266**) | 2,829 / 33 (0.988, **0.270**) | **42** / 0 | 13–24 ms per line |
+
+**Verdict:**
+- **fp32, measured: passes.** It is identical to v3, so the export is exact.
+- **int8 dynamic, measured: fails the margin** on agreement, on coverage (2.1 and 0.6 points under the floors) and on cast-eval (42 against 45). Precision holds.
+- It is kept as the CPU baseline. Following the owner's choice of the NPU (2026-11-19), no more work goes into CPU speed.
+- **Phone speed and memory: not measured.** The benchmark (`bench/`) is built and checked on the Mac, but not run on the phone.
