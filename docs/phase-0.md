@@ -104,10 +104,12 @@ A per-line number is the right comparison here: BookNLP reads the whole book onc
 - **No phone:** BookNLP's 1.2 GB of models are not a candidate for the phone, and nothing ran on one.
 - **Not checked against a source:** the death years behind "may still be under copyright in the EU".
 
-## Decisions for the owner before phase 1
+## Decisions for phase 1 (owner, 2026-11-18: "Accept all five")
 
-1. **Licences.** Accept PDNC and LitBank as CC BY 4.0, with attribution in the model card. *Recommendation:* accept, and leave the 8 PDNC novels whose texts may still be under copyright in the EU out of phase 1 training. That leaves 20 public-domain novels.
-2. **Held-out novels.** Pride and Prejudice must be held out of both PDNC and LitBank. PDNC has five other Austen novels, which would make a Pride and Prejudice test easier than a new author. *Recommendation:* also hold out one whole non-Austen author as a second test set, so the phase-1 check sees an unseen style.
-3. **Which labels to test on.** *Recommendation:* map PDNC's human labels onto Cast's spans for chapters 1, 6 and 9, and score rules, the scene pass and BookNLP against them too. Then the phase-1 check rests on human labels, not Claude's.
-4. **Precision target and abstention.** Reference points measured so far: the rules have 100% precision on 20% of lines, and the scene pass with titled names has 95% on clean chapters. BookNLP has 69%. *Recommendation:* require at least 95% precision on the lines the model names in held-out novels, and "unknown" for the rest.
-5. **Unnamed speakers.** *Recommendation:* in phase 1, score a line as right only when the model names the right candidate from Cast's roster. Treat a correct-but-unnamed cluster, as BookNLP produced, as "unknown", not as a success.
+All five recommendations below were accepted as written.
+
+1. **Licences: decided.** PDNC and LitBank are accepted under CC BY 4.0, with attribution in the model card. The 8 PDNC novels whose texts may still be under copyright in the EU are left out of training, which leaves 20 public-domain novels.
+2. **Held-out novels: decided.** Pride and Prejudice is held out of both PDNC and LitBank. PDNC has five other Austen novels, which would make a Pride and Prejudice test easier than a new author, so one whole non-Austen author is held out too, as a second test set. The author is proposed in [phase-1.md](phase-1.md): Charles Dickens.
+3. **Test labels: decided.** PDNC's human labels are mapped onto Cast's spans for chapters 1, 6 and 9. Rules, the scene pass and BookNLP are re-scored against them, so the phase-1 check rests on human labels, not Claude's.
+4. **Precision target: decided.** At least 95% precision on the lines the model names in held-out novels, and "unknown" for the rest. Reference points: the rules have 100% precision on 20% of lines; the scene pass with titled names has 95% on clean chapters; BookNLP has 69%.
+5. **Unnamed speakers: decided.** A line is right only when the model names the right candidate from Cast's roster. A correct-but-unnamed cluster, as BookNLP produced, counts as "unknown", not as a success.

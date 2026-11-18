@@ -1,0 +1,660 @@
+{
+ "rules": {
+  "spans": 150,
+  "right": 30,
+  "wrong": 0,
+  "vague": 1,
+  "silent": 119,
+  "rules_left_open": 119,
+  "open_right": 0,
+  "open_wrong": 0,
+  "precision_when_naming": 1.0,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 53,
+    "rules_left_open": 53,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 21,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 29,
+    "rules_left_open": 29,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 9,
+    "wrong": 0,
+    "vague": 1,
+    "silent": 37,
+    "rules_left_open": 37,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 30,
+    "wrong": 0,
+    "vague": 1,
+    "silent": 66,
+    "rules_left_open": 66,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   }
+  }
+ },
+ "v3 as shipped": {
+  "spans": 150,
+  "right": 0,
+  "wrong": 0,
+  "vague": 0,
+  "silent": 150,
+  "rules_left_open": 119,
+  "open_right": 0,
+  "open_wrong": 0,
+  "precision_when_naming": null,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 53,
+    "rules_left_open": 53,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 50,
+    "rules_left_open": 29,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 47,
+    "rules_left_open": 37,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 97,
+    "rules_left_open": 66,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   }
+  }
+ },
+ "v3, cleaned candidates": {
+  "spans": 150,
+  "right": 6,
+  "wrong": 0,
+  "vague": 1,
+  "silent": 143,
+  "rules_left_open": 119,
+  "open_right": 0,
+  "open_wrong": 0,
+  "precision_when_naming": 1.0,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 53,
+    "rules_left_open": 53,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 50,
+    "rules_left_open": 29,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 6,
+    "wrong": 0,
+    "vague": 1,
+    "silent": 40,
+    "rules_left_open": 37,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 6,
+    "wrong": 0,
+    "vague": 1,
+    "silent": 90,
+    "rules_left_open": 66,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   }
+  }
+ },
+ "scene pass, cleaned candidates": {
+  "spans": 150,
+  "right": 70,
+  "wrong": 6,
+  "vague": 74,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 41,
+  "open_wrong": 5,
+  "precision_when_naming": 0.921,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 0,
+    "wrong": 0,
+    "vague": 53,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 47,
+    "wrong": 1,
+    "vague": 2,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 26,
+    "open_wrong": 1,
+    "precision_when_naming": 0.979
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 23,
+    "wrong": 5,
+    "vague": 19,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 15,
+    "open_wrong": 4,
+    "precision_when_naming": 0.821
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 70,
+    "wrong": 6,
+    "vague": 21,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 41,
+    "open_wrong": 5,
+    "precision_when_naming": 0.921
+   }
+  }
+ },
+ "scene pass, titled names": {
+  "spans": 150,
+  "right": 99,
+  "wrong": 51,
+  "vague": 0,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 68,
+  "open_wrong": 51,
+  "precision_when_naming": 0.66,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 7,
+    "wrong": 46,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 7,
+    "open_wrong": 46,
+    "precision_when_naming": 0.132
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 49,
+    "wrong": 1,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 28,
+    "open_wrong": 1,
+    "precision_when_naming": 0.98
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 43,
+    "wrong": 4,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 33,
+    "open_wrong": 4,
+    "precision_when_naming": 0.915
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 92,
+    "wrong": 5,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 61,
+    "open_wrong": 5,
+    "precision_when_naming": 0.948
+   }
+  }
+ },
+ "BookNLP 1.0.8 big": {
+  "spans": 150,
+  "right": 71,
+  "wrong": 28,
+  "vague": 51,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 43,
+  "open_wrong": 25,
+  "precision_when_naming": 0.717,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 12,
+    "wrong": 5,
+    "vague": 36,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 12,
+    "open_wrong": 5,
+    "precision_when_naming": 0.706
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 36,
+    "wrong": 14,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 15,
+    "open_wrong": 14,
+    "precision_when_naming": 0.72
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 23,
+    "wrong": 9,
+    "vague": 15,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 16,
+    "open_wrong": 6,
+    "precision_when_naming": 0.719
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 59,
+    "wrong": 23,
+    "vague": 15,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 31,
+    "open_wrong": 20,
+    "precision_when_naming": 0.72
+   }
+  }
+ },
+ "rules first, then v3, cleaned candidates": {
+  "spans": 150,
+  "right": 30,
+  "wrong": 0,
+  "vague": 1,
+  "silent": 119,
+  "rules_left_open": 119,
+  "open_right": 0,
+  "open_wrong": 0,
+  "precision_when_naming": 1.0,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 53,
+    "rules_left_open": 53,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 21,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 29,
+    "rules_left_open": 29,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 9,
+    "wrong": 0,
+    "vague": 1,
+    "silent": 37,
+    "rules_left_open": 37,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 30,
+    "wrong": 0,
+    "vague": 1,
+    "silent": 66,
+    "rules_left_open": 66,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   }
+  }
+ },
+ "rules first, then scene pass, cleaned candidates": {
+  "spans": 150,
+  "right": 71,
+  "wrong": 5,
+  "vague": 74,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 41,
+  "open_wrong": 5,
+  "precision_when_naming": 0.934,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 0,
+    "wrong": 0,
+    "vague": 53,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 0,
+    "open_wrong": 0,
+    "precision_when_naming": null
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 47,
+    "wrong": 1,
+    "vague": 2,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 26,
+    "open_wrong": 1,
+    "precision_when_naming": 0.979
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 24,
+    "wrong": 4,
+    "vague": 19,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 15,
+    "open_wrong": 4,
+    "precision_when_naming": 0.857
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 71,
+    "wrong": 5,
+    "vague": 21,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 41,
+    "open_wrong": 5,
+    "precision_when_naming": 0.934
+   }
+  }
+ },
+ "rules first, then scene pass, titled names": {
+  "spans": 150,
+  "right": 98,
+  "wrong": 51,
+  "vague": 1,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 68,
+  "open_wrong": 51,
+  "precision_when_naming": 0.658,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 7,
+    "wrong": 46,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 7,
+    "open_wrong": 46,
+    "precision_when_naming": 0.132
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 49,
+    "wrong": 1,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 28,
+    "open_wrong": 1,
+    "precision_when_naming": 0.98
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 42,
+    "wrong": 4,
+    "vague": 1,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 33,
+    "open_wrong": 4,
+    "precision_when_naming": 0.913
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 91,
+    "wrong": 5,
+    "vague": 1,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 61,
+    "open_wrong": 5,
+    "precision_when_naming": 0.948
+   }
+  }
+ },
+ "rules first, then BookNLP 1.0.8 big": {
+  "spans": 150,
+  "right": 73,
+  "wrong": 25,
+  "vague": 52,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 43,
+  "open_wrong": 25,
+  "precision_when_naming": 0.745,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 12,
+    "wrong": 5,
+    "vague": 36,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 12,
+    "open_wrong": 5,
+    "precision_when_naming": 0.706
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 36,
+    "wrong": 14,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 15,
+    "open_wrong": 14,
+    "precision_when_naming": 0.72
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 25,
+    "wrong": 6,
+    "vague": 16,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 16,
+    "open_wrong": 6,
+    "precision_when_naming": 0.806
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 61,
+    "wrong": 20,
+    "vague": 16,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 31,
+    "open_wrong": 20,
+    "precision_when_naming": 0.753
+   }
+  }
+ },
+ "Claude's labels (gold.json)": {
+  "spans": 150,
+  "right": 150,
+  "wrong": 0,
+  "vague": 0,
+  "silent": 0,
+  "rules_left_open": 119,
+  "open_right": 119,
+  "open_wrong": 0,
+  "precision_when_naming": 1.0,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 53,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 53,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 50,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 29,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapter-9": {
+    "spans": 47,
+    "right": 47,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 37,
+    "open_right": 37,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   },
+   "chapters 6 + 9": {
+    "spans": 97,
+    "right": 97,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 66,
+    "open_right": 66,
+    "open_wrong": 0,
+    "precision_when_naming": 1.0
+   }
+  }
+ },
+ "notes": {
+  "pdnc_source": "data/pdnc/data/PrideAndPrejudice (PDNC commit e507a27), CC BY 4.0",
+  "labelled_spans": 153,
+  "scored_spans": 150,
+  "alignment": {
+   "align_ends": 14,
+   "align_fuzzy": 8,
+   "align_head": 9,
+   "align_not found": 3,
+   "align_tail": 14,
+   "align_whole": 685,
+   "labelled_align_ends": 5,
+   "labelled_align_fuzzy": 2,
+   "labelled_align_head": 1,
+   "labelled_align_tail": 2,
+   "labelled_align_whole": 143,
+   "labelled_over_two_speakers": 1,
+   "labelled_without_pdnc_quote": 3
+  },
+  "pdnc_speaker_to_person": {
+   "Charlotte Lucas": "Charlotte",
+   "Elizabeth": "Elizabeth",
+   "Miss Bingley": "MissBingley",
+   "Mr. Bennet": "MrBennet",
+   "Mr. Bingley": "Bingley",
+   "Mr. Darcy": "Darcy",
+   "Mrs. Bennet": "MrsBennet",
+   "Sir William Lucas": "SirWilliam"
+  },
+  "claude_vs_pdnc_disagreements": {}
+ }
+}

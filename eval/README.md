@@ -15,5 +15,6 @@ python3 eval/score_booknlp.py                          # -> eval/results/booknlp
 | `run_booknlp.py` | Runs the `entity,quote,coref` pipeline, which quote attribution needs, and writes `timing.json`. Three shims (in its docstring) keep BookNLP's code and weights unchanged on current libraries. |
 | `score_booknlp.py` | Places Cast's spans and BookNLP's quotations in the book file by byte position, and takes the speaker of the most-overlapping quotation. It names BookNLP's characters by their most frequent proper name and imports `score.py`'s `verdict()`. Standard library only. |
 | `results/booknlp-en.json` | Counts only, no book text: right / wrong / vague / silent, the same on the lines the rules leave open, per chapter, and seconds per line. |
+| `pdnc_rescore.py` | Phase 1, decision 3. Finds every Cast span in PDNC's own edition of Pride and Prejudice (by letters and digits) and takes PDNC's human speaker label. Re-scores every cast-eval set-up, BookNLP and Claude's labels against it. Needs `scripts/fetch_phase1.sh`. Writes `results/pdnc-rescore-en.json`, plus `work/pdnc/pdnc-gold-en.json` (the PDNC labels by span id) and a per-span detail file. |
 
 Everything under `rune-whisperbook/` is read, never written: `score.py` is imported with bytecode writing off. Book text, BookNLP's outputs and the models stay in the ignored `work/` and `models/` folders.

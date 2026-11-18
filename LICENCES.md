@@ -26,7 +26,18 @@ The index gives first-publication years from 1811 to 1934. Most of the novels ar
 - *The Sun Also Rises* (Ernest Hemingway);
 - *Winnie-the-Pooh* (A. A. Milne).
 
-**Not checked today:** the authors' death years come from general knowledge, not from a source read on 2026-11-18. Whether training on these texts is acceptable is the owner's decision. The cautious choice is to leave these eight novels out of training.
+**Not checked today:** the authors' death years come from general knowledge, not from a source read on 2026-11-18. **Decided (owner, 2026-11-18):** these eight novels are left out of training, and are not downloaded.
+
+The same rule applies to LitBank (decided by the owner on 2026-11-18). Its 8 samples by authors who may still be under copyright in the EU are neither downloaded nor trained on:
+- Forster: *A Room with a View*, *Howards End*;
+- Wodehouse: *Piccadilly Jim*;
+- Christie: *The Secret Adversary*;
+- Maugham: *Of Human Bondage*;
+- Du Bois: *The Quest of the Silver Fleece*;
+- Ferber: *Personality Plus*;
+- Rinehart: *The Circular Staircase*.
+
+Downloaded revisions: PDNC `e507a27b89a8…`, LitBank `3e50db0ffc03…`, Ettin 150M `45d08642849e…` (`scripts/fetch_phase1.sh`).
 
 ### LitBank: overlap with the test chapters
 

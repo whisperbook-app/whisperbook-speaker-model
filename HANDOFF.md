@@ -27,6 +27,14 @@ The goal here is a **small English model that names the speaker of the lines the
 - **Decided:** English only. French has no labelled training data; FRACAS is French but it is news.
 - **Decided:** training lives in this repository. The Cast profile and the Android model pack each go on their own branch of their own repository. Repositories share only contracts (`rune-whisperbook/docs/adr/0007-independent-repositories-and-contracts.md`).
 - **Decided:** licences follow `rune-whisperbook/docs/adr/0002-permissive-licences-restricted-allowed-for-now.md`. Permissive is preferred; a restricted licence is allowed while the project is non-commercial. Every model manifest records its licence, whether it blocks commercial use, and the permissive replacement.
+- **Decided (owner, 2026-11-18), the five phase-0 recommendations** of `docs/phase-0.md`:
+  1. PDNC and LitBank are accepted under CC BY 4.0, with attribution in the model card. The 8 PDNC novels whose texts may still be under copyright in the EU are left out of training.
+  2. Pride and Prejudice is held out of PDNC and LitBank. One whole non-Austen author is held out as a second test set.
+  3. Tests use PDNC's human labels, mapped onto Cast's spans, not Claude's.
+  4. The model must reach at least 95% precision on the lines it names in held-out novels, and say "unknown" for the rest.
+  5. A line counts as right only when the model picks the right candidate from Cast's roster. An unnamed cluster counts as "unknown".
+- **Decided (owner, 2026-11-18), LitBank follows the same EU rule:** its 8 samples by authors who may still be under copyright in the EU are neither downloaded nor trained on.
+- **Decided (owner, 2026-11-18), the held-out author:** Charles Dickens (*Hard Times*, *Oliver Twist*), for the reasons in `docs/phase-1.md`.
 - **Proposed, the model:** an **Ettin encoder**, MIT licensed and trained on open data, with sizes 17M, 32M, 68M, 150M, 400M and 1B. Train at **150M** first, to find the best accuracy we can get. Then ship the smallest size that keeps it, probably 68M or 32M. **ModernBERT-base** (149M, Apache-2.0, the recipe Ettin follows, closed training data) is the fallback.
 - **Proposed, why an encoder with long context:** ModernBERT reads up to 8,192 tokens. **Measured** (read 2026-11-18): Ettin encoders read up to about 8K tokens too. The model cards say "Up to 8K tokens", and the `config.json` of every size, 17M to 1B, sets `max_position_embeddings` to 7,999, with ModernBERT's layout of local attention over 128 tokens and global attention every third layer. The measured scene windows were 1,500–2,500 tokens, so one pass reads a whole scene and scores all its lines. Older BERT models read 512 tokens and need sliding windows.
 
@@ -63,11 +71,11 @@ The goal here is a **small English model that names the speaker of the lines the
 - Read the PDNC and LitBank licences, and record them in a licence ledger in this repository.
 - Run off-the-shelf BookNLP (English, BERT-based) on the 153 labelled English lines, scored exactly as `cast-eval/score.py` scores the other set-ups.
 - *Check:* the owner accepts the licences, and the floor is known. For reference, the literature reports BookNLP at about 0.61 accuracy on PDNC, and about 0.78 when trained on PDNC. These numbers come from different setups, so treat them as indicative.
-- *Status, 2026-11-18:* the floor is measured and the licences are read; the owner's acceptance is pending. **Measured:** BookNLP big is right on 59 and wrong on 26 of the 100 clean lines (chapters 6 and 9), never silent, at 0.029 s per line. See `docs/phase-0.md` and `LICENCES.md`.
+- *Status, 2026-11-18:* done. The licences were accepted by the owner, with the five decisions under "Decisions". **Measured:** BookNLP big is right on 59 and wrong on 26 of the 100 clean lines (chapters 6 and 9), never silent, at 0.029 s per line. See `docs/phase-0.md` and `LICENCES.md`.
 
-**Phase 1: train at 150M.**
+**Phase 1: train at 150M.** *Status, 2026-11-18:* the data and Ettin 150M are downloaded, and decision 3 is done: Claude's labels agree with PDNC's on all 150 cast-eval spans PDNC labels. Ranker runs v1 and v2 are trained and fail the check; v3 is training. See `docs/phase-1.md` and the per-version `docs/journal.md`.
 - Train on PDNC (and LitBank if its licence allows) with the test novels held out.
-- *Check, on held-out novels and on the cast-eval lines:* it must beat both "rules" and "rules plus one pass per scene". It must reach the precision the owner sets on the lines it names, and say "unknown" otherwise.
+- *Check, on held-out novels and on the cast-eval lines, both scored against PDNC's human labels:* it must beat both "rules" and "rules plus one pass per scene". It must reach at least 95% precision on the lines it names, and say "unknown" otherwise. A line counts as right only when the right candidate from Cast's roster is picked.
 
 **Phase 2: small and fast.**
 - Shrink to 68M or 32M (smaller Ettin, or distilling the 150M model), export to ONNX at 8-bit, and verify it gives the same answers as the original.
@@ -97,10 +105,9 @@ The goal here is a **small English model that names the speaker of the lines the
 
 ## Open decisions for the owner
 
-1. Whether PDNC is acceptable: its annotations are CC BY 4.0 (known since 2026-11-18). What remains open is whether to train on the up to 8 novels whose texts may still be under copyright in the EU (`LICENCES.md`).
-2. The precision required on lines the model names, and therefore the abstention threshold.
-3. The inference crate in Cast: `candle`, `ort` or `tract`.
-4. Whether to join aliases (Lizzy and Elizabeth) in the same project or the next one.
+1. The inference crate in Cast: `candle`, `ort` or `tract`.
+2. Whether to join aliases (Lizzy and Elizabeth) in the same project or the next one.
+The PDNC licence, the precision target and the LitBank EU rule were decided on 2026-11-18 (see "Decisions").
 
 ## References
 

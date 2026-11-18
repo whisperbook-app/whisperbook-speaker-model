@@ -7,6 +7,8 @@
 *.safetensors
 *.gguf
 *.bin
+*.pt
+*.pth
 .venv/
 __pycache__/
 *.pyc

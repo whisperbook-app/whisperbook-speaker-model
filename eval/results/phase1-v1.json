@@ -1,0 +1,297 @@
+{
+ "threshold": {
+  "p_name": 1.01,
+  "set_on": "pdnc-TheAgeOfInnocence (validation)",
+  "open_lines_named": 0,
+  "open_lines_right": 0
+ },
+ "pdnc-TheAgeOfInnocence": {
+  "rules": {
+   "lines": 2477,
+   "right": 12,
+   "wrong": 11,
+   "vague": 77,
+   "silent": 2377,
+   "precision": 0.522,
+   "coverage": 0.005,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "model alone, at threshold": {
+   "lines": 2477,
+   "right": 0,
+   "wrong": 0,
+   "vague": 0,
+   "silent": 2477,
+   "precision": null,
+   "coverage": 0.0,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model at threshold": {
+   "lines": 2477,
+   "right": 12,
+   "wrong": 11,
+   "vague": 0,
+   "silent": 2454,
+   "precision": 0.522,
+   "coverage": 0.005,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model always": {
+   "lines": 2477,
+   "right": 722,
+   "wrong": 1755,
+   "vague": 0,
+   "silent": 0,
+   "precision": 0.291,
+   "coverage": 0.291,
+   "model_right": 710,
+   "model_wrong": 1744
+  },
+  "speaker in roster": 2157
+ },
+ "pdnc-PrideAndPrejudice": {
+  "rules": {
+   "lines": 3579,
+   "right": 422,
+   "wrong": 3,
+   "vague": 195,
+   "silent": 2959,
+   "precision": 0.993,
+   "coverage": 0.118,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "model alone, at threshold": {
+   "lines": 3579,
+   "right": 0,
+   "wrong": 0,
+   "vague": 0,
+   "silent": 3579,
+   "precision": null,
+   "coverage": 0.0,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model at threshold": {
+   "lines": 3579,
+   "right": 422,
+   "wrong": 3,
+   "vague": 0,
+   "silent": 3154,
+   "precision": 0.993,
+   "coverage": 0.118,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model always": {
+   "lines": 3579,
+   "right": 1891,
+   "wrong": 1688,
+   "vague": 0,
+   "silent": 0,
+   "precision": 0.528,
+   "coverage": 0.528,
+   "model_right": 1469,
+   "model_wrong": 1685
+  },
+  "speaker in roster": 3504
+ },
+ "pdnc-HardTimes": {
+  "rules": {
+   "lines": 4350,
+   "right": 396,
+   "wrong": 24,
+   "vague": 530,
+   "silent": 3400,
+   "precision": 0.943,
+   "coverage": 0.091,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "model alone, at threshold": {
+   "lines": 4350,
+   "right": 0,
+   "wrong": 0,
+   "vague": 0,
+   "silent": 4350,
+   "precision": null,
+   "coverage": 0.0,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model at threshold": {
+   "lines": 4350,
+   "right": 396,
+   "wrong": 24,
+   "vague": 0,
+   "silent": 3930,
+   "precision": 0.943,
+   "coverage": 0.091,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model always": {
+   "lines": 4350,
+   "right": 2494,
+   "wrong": 1856,
+   "vague": 0,
+   "silent": 0,
+   "precision": 0.573,
+   "coverage": 0.573,
+   "model_right": 2098,
+   "model_wrong": 1832
+  },
+  "speaker in roster": 4190
+ },
+ "pdnc-OliverTwist": {
+  "rules": {
+   "lines": 6139,
+   "right": 970,
+   "wrong": 2,
+   "vague": 689,
+   "silent": 4478,
+   "precision": 0.998,
+   "coverage": 0.158,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "model alone, at threshold": {
+   "lines": 6139,
+   "right": 0,
+   "wrong": 0,
+   "vague": 0,
+   "silent": 6139,
+   "precision": null,
+   "coverage": 0.0,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model at threshold": {
+   "lines": 6139,
+   "right": 970,
+   "wrong": 2,
+   "vague": 0,
+   "silent": 5167,
+   "precision": 0.998,
+   "coverage": 0.158,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model always": {
+   "lines": 6139,
+   "right": 3176,
+   "wrong": 2963,
+   "vague": 0,
+   "silent": 0,
+   "precision": 0.517,
+   "coverage": 0.517,
+   "model_right": 2206,
+   "model_wrong": 2961
+  },
+  "speaker in roster": 5725
+ },
+ "Dickens (both)": {
+  "rules": {
+   "lines": 10489,
+   "right": 1366,
+   "wrong": 26,
+   "vague": 1219,
+   "silent": 7878,
+   "precision": 0.981,
+   "coverage": 0.13,
+   "model_right": 0,
+   "model_wrong": 0
+  },
+  "rules first, then model at threshold": {
+   "lines": 10489,
+   "right": 1366,
+   "wrong": 26,
+   "vague": 0,
+   "silent": 9097,
+   "precision": 0.981,
+   "coverage": 0.13,
+   "model_right": 0,
+   "model_wrong": 0
+  }
+ },
+ "cast-eval lines (PDNC labels)": {
+  "model alone, at threshold": {
+   "all": {
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 150
+   },
+   "chapters 6 + 9": {
+    "right": 0,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 97
+   }
+  },
+  "rules first, then model at threshold": {
+   "all": {
+    "right": 24,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 126
+   },
+   "chapters 6 + 9": {
+    "right": 24,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 73
+   }
+  },
+  "rules first, then model always": {
+   "all": {
+    "right": 82,
+    "wrong": 68,
+    "vague": 0,
+    "silent": 0
+   },
+   "chapters 6 + 9": {
+    "right": 62,
+    "wrong": 35,
+    "vague": 0,
+    "silent": 0
+   }
+  },
+  "lines": 150
+ },
+ "timing": {
+  "pdnc-TheAgeOfInnocence": {
+   "lines": 2873,
+   "seconds": 24.32,
+   "device": "mps",
+   "threads": null
+  },
+  "pdnc-PrideAndPrejudice": {
+   "lines": 3906,
+   "seconds": 24.01,
+   "device": "mps",
+   "threads": null
+  },
+  "pdnc-HardTimes": {
+   "lines": 4427,
+   "seconds": 23.47,
+   "device": "mps",
+   "threads": null
+  },
+  "pdnc-OliverTwist": {
+   "lines": 6195,
+   "seconds": 33.09,
+   "device": "mps",
+   "threads": null
+  },
+  "harness-en12": {
+   "lines": 733,
+   "seconds": 3.5,
+   "device": "mps",
+   "threads": null
+  }
+ }
+}

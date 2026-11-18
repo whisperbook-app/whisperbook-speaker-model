@@ -120,6 +120,30 @@ def booknlp_quotes(out: Path, book_id: str, text: str) -> tuple[list[tuple[int, 
     return quotes, names, {"tokens": len(tokens), "tokens_misplaced": bad, "quotes": len(quotes)}
 
 
+def booknlp_labels(span_ids, spans, quotes, names):
+    """span_id -> label (None when silent), per-span detail rows, and matching counters."""
+    labels, detail, extra = {}, [], Counter()
+    for sid in span_ids:
+        s, e, chapter = spans[sid]
+        best = max(quotes, key=lambda q: min(e, q[1]) - max(s, q[0]))
+        overlap = min(e, best[1]) - max(s, best[0])
+        n_over = sum(min(e, q[1]) - max(s, q[0]) > 0 for q in quotes)
+        name = None
+        if overlap <= 0:
+            label, how = None, "no BookNLP quotation"
+        elif best[2] < 0:
+            label, how = None, "quotation without speaker"
+        else:
+            name = names.get(best[2])
+            label = EXTRA_NAMES.get(name, name) if name else UNNAMED
+            how = f"char {best[2]} via '{best[3]}'"
+        if n_over > 1:
+            extra["spans_over_two_quotations"] += 1
+        labels[sid] = label
+        detail.append((sid, chapter, name or "", label or "", how))
+    return labels, detail, extra
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, default=OUT, help="BookNLP output folder")
@@ -137,24 +161,8 @@ def main() -> None:
     spans = cast_spans(rules, raw)
     quotes, names, diag = booknlp_quotes(args.out, args.id, text)
 
-    labels, detail, extra = {}, [], Counter()
-    for sid in gold:
-        s, e, chapter = spans[sid]
-        best = max(quotes, key=lambda q: min(e, q[1]) - max(s, q[0]))
-        overlap = min(e, best[1]) - max(s, best[0])
-        n_over = sum(min(e, q[1]) - max(s, q[0]) > 0 for q in quotes)
-        if overlap <= 0:
-            label, how = None, "no BookNLP quotation"
-        elif best[2] < 0:
-            label, how = None, "quotation without speaker"
-        else:
-            name = names.get(best[2])
-            label = EXTRA_NAMES.get(name, name) if name else UNNAMED
-            how = f"char {best[2]} via '{best[3]}'"
-        if n_over > 1:
-            extra["spans_over_two_quotations"] += 1
-        labels[sid] = label
-        detail.append((sid, chapter, gold[sid], name if overlap > 0 and best[2] >= 0 else "", label or "", how))
+    labels, rows, extra = booknlp_labels(list(gold), spans, quotes, names)
+    detail = [(sid, ch, gold[sid], name, label, how) for sid, ch, name, label, how in rows]
 
     rules_labels = score.from_measure("out/en-rules.json", "en")[0]
     rules_named = {s for s in gold if rules_labels.get(s)}
