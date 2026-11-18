@@ -1,0 +1,19 @@
+# eval: the BookNLP floor on Cast's labelled English lines
+
+Phase 0 of [HANDOFF.md](../HANDOFF.md). Off-the-shelf BookNLP 1.0.8 ("big" English models) runs on the harness's 12-chapter extract of Pride and Prejudice. Its quote attributions are then scored on the 153 labelled spans of `rune-whisperbook/integration/cast-eval/`, exactly as `score.py` scores the other set-ups. Results and reading: [docs/phase-0.md](../docs/phase-0.md).
+
+```sh
+eval/setup_booknlp.sh                                  # once: uv venv in work/booknlp/.venv, models in models/booknlp/ (downloads ~1.2 GB)
+work/booknlp/.venv/bin/python eval/run_booknlp.py      # BookNLP on book_en_12.txt, offline, 4 CPU threads -> work/booknlp/out/
+python3 eval/score_booknlp.py                          # -> eval/results/booknlp-en.json, per-span detail in work/booknlp/score-detail.tsv
+```
+
+| File | What |
+|---|---|
+| `requirements-booknlp.txt` | Pinned runtime, resolved for Python 3.13 on macOS arm64. `booknlp` itself is installed with `--no-deps`, because it lists TensorFlow but never imports it. |
+| `setup_booknlp.sh` | Creates the virtual environment and downloads the three BookNLP model files, plus config and vocabulary of the two Google BERTs they are built on. Writes `models/booknlp/SHA256SUMS`. |
+| `run_booknlp.py` | Runs the `entity,quote,coref` pipeline, which quote attribution needs, and writes `timing.json`. Three shims (in its docstring) keep BookNLP's code and weights unchanged on current libraries. |
+| `score_booknlp.py` | Places Cast's spans and BookNLP's quotations in the book file by byte position, and takes the speaker of the most-overlapping quotation. It names BookNLP's characters by their most frequent proper name and imports `score.py`'s `verdict()`. Standard library only. |
+| `results/booknlp-en.json` | Counts only, no book text: right / wrong / vague / silent, the same on the lines the rules leave open, per chapter, and seconds per line. |
+
+Everything under `rune-whisperbook/` is read, never written: `score.py` is imported with bytecode writing off. Book text, BookNLP's outputs and the models stay in the ignored `work/` and `models/` folders.

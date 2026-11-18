@@ -28,7 +28,7 @@ The goal here is a **small English model that names the speaker of the lines the
 - **Decided:** training lives in this repository. The Cast profile and the Android model pack each go on their own branch of their own repository. Repositories share only contracts (`rune-whisperbook/docs/adr/0007-independent-repositories-and-contracts.md`).
 - **Decided:** licences follow `rune-whisperbook/docs/adr/0002-permissive-licences-restricted-allowed-for-now.md`. Permissive is preferred; a restricted licence is allowed while the project is non-commercial. Every model manifest records its licence, whether it blocks commercial use, and the permissive replacement.
 - **Proposed, the model:** an **Ettin encoder**, MIT licensed and trained on open data, with sizes 17M, 32M, 68M, 150M, 400M and 1B. Train at **150M** first, to find the best accuracy we can get. Then ship the smallest size that keeps it, probably 68M or 32M. **ModernBERT-base** (149M, Apache-2.0, the recipe Ettin follows, closed training data) is the fallback.
-- **Proposed, why an encoder with long context:** ModernBERT reads up to 8,192 tokens; Ettin's context length is **unknown** here and must be checked on its model card. The measured scene windows were 1,500–2,500 tokens, so with a long enough context one pass reads a whole scene and scores all its lines. Older BERT models read 512 tokens and need sliding windows.
+- **Proposed, why an encoder with long context:** ModernBERT reads up to 8,192 tokens. **Measured** (read 2026-11-18): Ettin encoders read up to about 8K tokens too. The model cards say "Up to 8K tokens", and the `config.json` of every size, 17M to 1B, sets `max_position_embeddings` to 7,999, with ModernBERT's layout of local attention over 128 tokens and global attention every third layer. The measured scene windows were 1,500–2,500 tokens, so one pass reads a whole scene and scores all its lines. Older BERT models read 512 tokens and need sliding windows.
 
 ## The task, precisely
 
@@ -47,12 +47,13 @@ The goal here is a **small English model that names the speaker of the lines the
 
 | Source | What | Licence | Status |
 |---|---|---|---|
-| PDNC, Project Dialogism Novel Corpus (`github.com/Priya22/project-dialogism-novel-corpus`) | about 36,000 quotations in 22 full English novels, each labelled by people with speaker, addressees, quote type and mentions | **unknown**: not found in the paper or the search results | Read the repository's LICENSE before any use |
-| LitBank quotations (`github.com/dbamman/litbank`) | the first ~2,000 tokens of 100 novels, with quotes linked to speakers | CC BY 4.0, from a secondary source | Confirm in the repository |
+| PDNC, Project Dialogism Novel Corpus (`github.com/Priya22/project-dialogism-novel-corpus`) | full English novels, each quotation labelled by people with speaker, addressees, quote type and mentions: about 36,000 quotations in the paper's 22 novels; the repository now lists 28 (six added on 2023-06-29) | **CC BY 4.0** for the annotations, stated in the README (there is no LICENSE file). The texts keep their own copyright, and up to 8 novels may still be under copyright in the EU | Read 2026-11-18; see `LICENCES.md` |
+| LitBank quotations (`github.com/dbamman/litbank`) | the first ~2,000 tokens of 100 novels, with quotes linked to speakers | **CC BY 4.0**, stated in the repository's README; the texts are public-domain Gutenberg texts | Confirmed 2026-11-18; see `LICENCES.md` |
 | `rune-whisperbook/integration/cast-eval/gold.json` | 153 English and 150 French labelled lines from the measurement | the project's own | Labelled by Claude, not checked by a person |
 
 **Keep these rules for the data:**
-- **Hold out** every novel used for testing. **Unknown:** whether Pride and Prejudice is one of PDNC's novels. If it is, hold it out of training and use PDNC's human labels for it instead of Claude's.
+- **Hold out** every novel used for testing. **Measured** (read 2026-11-18): Pride and Prejudice is one of PDNC's novels (code `PRPR`, folder `PrideAndPrejudice`), and LitBank's sample of it covers chapters 1 and 2. Hold it out of training in both, and use PDNC's human labels for it instead of Claude's.
+- **BookNLP has seen chapter 1.** Its speaker model is trained on LitBank's quotations, which include the opening of Pride and Prejudice. Its score on chapter 1 is therefore not a clean test; chapters 6 and 9 are.
 - **No book text, dataset or weight enters git.** Some PDNC novels may still be under copyright. `data/`, `models/`, `runs/` and `work/` are ignored.
 - **Align to Cast.** Training examples must use Cast's own segmentation (dialogue spans, sentence splits), so the model learns the spans it will see on the phone.
 
@@ -62,6 +63,7 @@ The goal here is a **small English model that names the speaker of the lines the
 - Read the PDNC and LitBank licences, and record them in a licence ledger in this repository.
 - Run off-the-shelf BookNLP (English, BERT-based) on the 153 labelled English lines, scored exactly as `cast-eval/score.py` scores the other set-ups.
 - *Check:* the owner accepts the licences, and the floor is known. For reference, the literature reports BookNLP at about 0.61 accuracy on PDNC, and about 0.78 when trained on PDNC. These numbers come from different setups, so treat them as indicative.
+- *Status, 2026-11-18:* the floor is measured and the licences are read; the owner's acceptance is pending. **Measured:** BookNLP big is right on 59 and wrong on 26 of the 100 clean lines (chapters 6 and 9), never silent, at 0.029 s per line. See `docs/phase-0.md` and `LICENCES.md`.
 
 **Phase 1: train at 150M.**
 - Train on PDNC (and LitBank if its licence allows) with the test novels held out.
@@ -95,7 +97,7 @@ The goal here is a **small English model that names the speaker of the lines the
 
 ## Open decisions for the owner
 
-1. Whether PDNC's licence is acceptable, once it is known.
+1. Whether PDNC is acceptable: its annotations are CC BY 4.0 (known since 2026-11-18). What remains open is whether to train on the up to 8 novels whose texts may still be under copyright in the EU (`LICENCES.md`).
 2. The precision required on lines the model names, and therefore the abstention threshold.
 3. The inference crate in Cast: `candle`, `ort` or `tract`.
 4. Whether to join aliases (Lizzy and Elizabeth) in the same project or the next one.

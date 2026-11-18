@@ -1,0 +1,120 @@
+{
+ "BookNLP 1.0.8 big": {
+  "spans": 153,
+  "right": 71,
+  "wrong": 31,
+  "vague": 51,
+  "silent": 0,
+  "rules_left_open": 122,
+  "open_right": 43,
+  "open_wrong": 28,
+  "vague_unnamed_character": 51,
+  "seconds_per_line": 0.029,
+  "refused_lines": 0,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 12,
+    "wrong": 5,
+    "vague": 36,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 12,
+    "open_wrong": 5,
+    "vague_unnamed_character": 36
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 36,
+    "wrong": 14,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 15,
+    "open_wrong": 14,
+    "vague_unnamed_character": 0
+   },
+   "chapter-9": {
+    "spans": 50,
+    "right": 23,
+    "wrong": 12,
+    "vague": 15,
+    "silent": 0,
+    "rules_left_open": 40,
+    "open_right": 16,
+    "open_wrong": 9,
+    "vague_unnamed_character": 15
+   }
+  }
+ },
+ "rules first, then BookNLP 1.0.8 big": {
+  "spans": 153,
+  "right": 73,
+  "wrong": 28,
+  "vague": 52,
+  "silent": 0,
+  "rules_left_open": 122,
+  "open_right": 43,
+  "open_wrong": 28,
+  "vague_unnamed_character": 51,
+  "seconds_per_line": 0.029,
+  "refused_lines": 0,
+  "per_chapter": {
+   "chapter-1": {
+    "spans": 53,
+    "right": 12,
+    "wrong": 5,
+    "vague": 36,
+    "silent": 0,
+    "rules_left_open": 53,
+    "open_right": 12,
+    "open_wrong": 5,
+    "vague_unnamed_character": 36
+   },
+   "chapter-6": {
+    "spans": 50,
+    "right": 36,
+    "wrong": 14,
+    "vague": 0,
+    "silent": 0,
+    "rules_left_open": 29,
+    "open_right": 15,
+    "open_wrong": 14,
+    "vague_unnamed_character": 0
+   },
+   "chapter-9": {
+    "spans": 50,
+    "right": 25,
+    "wrong": 9,
+    "vague": 16,
+    "silent": 0,
+    "rules_left_open": 40,
+    "open_right": 16,
+    "open_wrong": 9,
+    "vague_unnamed_character": 15
+   }
+  }
+ },
+ "notes": {
+  "seconds_per_line": "BookNLP processing time for the whole 12-chapter book divided by its 733 Cast dialogue spans; model loading excluded",
+  "timing": {
+   "book": "rune-whisperbook/integration/handoff-e2e/books/book_en_12.txt",
+   "pipeline": "entity,quote,coref",
+   "model": "big",
+   "device": "cpu",
+   "torch_threads": 4,
+   "load_seconds": 3.09,
+   "process_seconds": 21.27,
+   "torch": "2.15.0",
+   "python": "3.13.13"
+  },
+  "booknlp_output": {
+   "tokens": 21834,
+   "tokens_misplaced": 0,
+   "quotes": 434
+  },
+  "matching": {},
+  "labels_not_in_score_py_tables": [],
+  "extra_names": {}
+ }
+}

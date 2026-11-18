@@ -1,0 +1,52 @@
+# Licence ledger
+
+Every dataset, model and tool this repository uses or ships, with its licence and whether that licence blocks commercial use. Licence policy: `rune-whisperbook/docs/adr/0002-permissive-licences-restricted-allowed-for-now.md` (permissive preferred; restricted allowed while the project is non-commercial).
+
+Each row says where the licence was read and when. For datasets, only the README and metadata files were read; no dataset was downloaded. This is a record of what each project states, not legal advice.
+
+## Training data
+
+| Item | Use here | Licence as stated | Blocks commercial use? | Read at | Date |
+|---|---|---|---|---|---|
+| PDNC, Project Dialogism Novel Corpus: the annotations | Training, phase 1 | **CC BY 4.0.** The README's "License" section reads: "PDNC is free to use under the CC-BY 4.0 License." The repository has no LICENSE file, and GitHub's API reports no licence (`license: null`). | No. CC BY 4.0 allows commercial use; it requires attribution (cite the LREC 2022 paper). | `https://github.com/Priya22/project-dialogism-novel-corpus`, `ReadMe.md` on `master` | 2026-11-18 |
+| PDNC: the novel texts (`data/<novel>/text.txt`) | Read during training, never committed | **Not stated.** The CC BY statement does not say it covers the texts, and the authors cannot license texts they do not own. Each novel's own copyright applies (see below). | Depends on the novel | Same | 2026-11-18 |
+| LitBank: quotation layer | Training, phase 1, if wanted | **CC BY 4.0.** The README reads: "LitBank is licensed under a Creative Commons Attribution 4.0 International License", with the CC BY 4.0 badge. No LICENSE file; GitHub's API reports no licence. | No. Attribution required. | `https://github.com/dbamman/litbank`, `README.md` on `master` | 2026-11-18 |
+| LitBank: the text samples | Read during training, never committed | The README says the texts are "drawn from the public domain texts on Project Gutenberg". | No, if they are public domain where they are used | Same | 2026-11-18 |
+| `rune-whisperbook/integration/cast-eval/gold.json` | Evaluation only | The project's own labels, made by Claude and not checked by a person | No | (sibling repository) | 2026-11-18 |
+
+### PDNC: which novels, and which may still be under copyright
+
+PDNC's `PDNC-Novel-Index.csv` lists 28 novels, and `data/` has a folder for each. The 2022 paper had 22; six were added on 2023-06-29. **Pride and Prejudice is one of them** (code `PRPR`, folder `PrideAndPrejudice`, Gutenberg 1342).
+
+The index gives first-publication years from 1811 to 1934. Most of the novels are public domain everywhere. Some are by authors who died less than 70 years ago, so their texts may still be under copyright in France and the EU (life plus 70 years), even though Project Gutenberg (US) or Gutenberg Canada publishes them:
+
+- *A Handful of Dust* (Evelyn Waugh, 1934; its source is gutenberg.ca, not gutenberg.org);
+- *A Passage to India*, *A Room With A View*, *Howards End*, *Where Angels Fear to Tread* (E. M. Forster);
+- *The Mysterious Affair at Styles* (Agatha Christie);
+- *The Sun Also Rises* (Ernest Hemingway);
+- *Winnie-the-Pooh* (A. A. Milne).
+
+**Not checked today:** the authors' death years come from general knowledge, not from a source read on 2026-11-18. Whether training on these texts is acceptable is the owner's decision. The cautious choice is to leave these eight novels out of training.
+
+### LitBank: overlap with the test chapters
+
+LitBank's sample of *Pride and Prejudice* (`1342_pride_and_prejudice_brat.txt`, 9,168 bytes according to the GitHub API) covers about the first 9,100 bytes of the novel, that is chapters 1 and 2. In the harness text, chapter 3 starts at byte 9,093. So **LitBank's quotation labels include chapter 1 of the evaluation set**.
+
+## Models
+
+| Item | Use here | Licence as stated | Blocks commercial use? | Read at | Date |
+|---|---|---|---|---|---|
+| Ettin encoders (`jhu-clsp/ettin-encoder-17m` … `-1b`) | Base model, phase 1 (proposed) | **MIT**, on the model card and in the Hub's `license:mit` tag. The card says it was trained on open data. | No | `https://huggingface.co/jhu-clsp/ettin-encoder-150m` and the Hub API for the other sizes | 2026-11-18 |
+| ModernBERT-base (`answerdotai/ModernBERT-base`) | Fallback base model (proposed) | **Apache-2.0**, from the Hub API's card data | No | `https://huggingface.co/api/models/answerdotai/ModernBERT-base` | 2026-11-18 |
+
+## Evaluation tools (not shipped)
+
+These only measure the BookNLP floor in phase 0. None of them goes into the model file or the app.
+
+| Item | Licence as stated | Blocks commercial use? | Read at | Date |
+|---|---|---|---|---|
+| BookNLP 1.0.8 (code) | **MIT**: GitHub's licence field and `setup.py` | No | `https://github.com/booknlp/booknlp` | 2026-11-18 |
+| BookNLP "big" model weights (entities, coref, speaker) | **Not stated separately** from the code. The README says the speaker model is trained on LitBank's quotations, and the entity model also on "~500 contemporary books" | Unknown; not relevant while they are used only to evaluate | `https://github.com/booknlp/booknlp` README | 2026-11-18 |
+| `google/bert_uncased_L-6_H-768_A-12`, `google/bert_uncased_L-12_H-768_A-12` (config and vocabulary only) | **Apache-2.0**, from the Hub API | No | `https://huggingface.co/api/models/google/bert_uncased_L-12_H-768_A-12` | 2026-11-18 |
+| spaCy 3.8.18, `en_core_web_sm` 3.8.0 | **MIT**: package metadata, and the model's `meta.json` | No | installed package metadata in `work/booknlp/.venv` | 2026-11-18 |
+| transformers 4.57.6, torch 2.15.0 | **Apache-2.0** (torch also bundles BSD, MIT and other permissive parts): package metadata | No | installed package metadata | 2026-11-18 |
