@@ -45,9 +45,7 @@ rk = he.rk
 KINDS = ["x", "qkv", "q", "k", "s", "p", "a", "o", "m", "wi", "gelu", "g", "mo"]
 TAU = 0.977
 EVERY = 9  # every ninth training scene
-# The GeGLU product's massive channels (Wo's input), found on 6 validation scenes: layer 7 up to 3,797, layer 11 up to
-# 4,222, layer 15 up to 6,018 / 1,537 / 795; every other channel of those layers stays under about 27.
-G_MASSIVE = {7: [1029], 11: [1079], 15: [401, 15, 305]}
+G_MASSIVE = he.G_MASSIVE  # the GeGLU product's massive channels in layers 7, 11 and 15
 
 
 def split_tag(tag: str):

@@ -505,3 +505,64 @@ Mean KL in the same order:
   - whether item 4 still passes at the new threshold;
   - the cost of the extra matmul in three MLP graphs per bucket (MLP calls take 1.0–1.9 ms).
 - Fix 3 still waits for the owner.
+
+## The g split on the phone (phase 2): 2026-11-19
+
+**What it is:**
+- The owner approved putting the g split on the phone ("Yes, g split on phone", 2026-11-19). It is a change of design, not one of the three fixes.
+- **The change:** in the MLP graphs of layers 7, 11 and 15, the GeGLU product's massive channels (`htp_encoder.G_MASSIVE`) are computed apart from the others.
+  - Wi's rows (input and gate) and Wo's columns are split the same way: two Wi matmuls, and four Wo matmuls (two output parts times two `g` parts).
+  - Each part is its own tensor with its own 16-bit range. There is no gather.
+  - The graph's inputs and outputs are unchanged, so the runner, the calibration inputs and the CPU side are the same.
+- **Weights:** fix 1's percentile weights. The other 41 graphs per bucket are fix 1's quantised DLCs, cloned: the same fp32 DLC, the same calibration and the same options give the same file.
+- **Calibration:** training and validation scenes only, as before.
+- **Test novels:** used only for this verdict, at the phone's own threshold.
+- v3's weights are unchanged. There is no training, so there is no validation loss.
+
+**Config:**
+- `compress/htp_branches.py check --g-split`: fp32 against v3. On 20 validation scenes the logits differ by at most 4.8e-4 (3.1e-4 without the split); the arithmetic is regrouped, not changed.
+- `compress/htp_branches.py export --g-split` writes `runs/v3/htp/branches-g/`: the 3 new graphs per bucket, and links to the other 41.
+- `compress/htp_branches.py calib --graphs mlp07,mlp11,mlp15` writes the 1,536 and 2,048 buckets' inputs for those three graphs only.
+- `VARIANT=g-split MODEL=branches-g QARGS="--param_quantizer_calibration percentile" compress/qnn/convert_branches.sh <T>` builds the contexts. `MODEL` keeps the new graphs' fp32 DLCs apart from the old ones.
+- `VARIANT=g-split bench/htp/check.sh <serial> g-split` runs all 757 scenes in two processes, as before.
+
+**Measured** (`eval/results/g-split-phone.json`, `agree-` and `phase1-v3-htp-phone-g-split.json`):
+
+| Item, at the phone's own threshold | Fix 1 (e0e37a2) | g split | Bar |
+|---|---|---|---|
+| Threshold set on validation | 0.974 | 0.981 | |
+| 2. Precision, Pride and Prejudice / Dickens | 0.986 / 0.985 | 0.987 / 0.985 | ≥ 0.95: both pass |
+| 3. Coverage, Pride and Prejudice / Dickens | 0.324 / 0.314 | 0.292 / 0.294 | ≥ 0.287 / 0.276: both pass |
+| 4. Cast-eval, 97 spans | 52 / 0: passes | **40 / 0: fails** | ≥ 45 |
+| 5. Same answers as v3 at 0.977 (validation / P&P / HT / OT / harness) | 98.26 / 98.95 / 98.96 / 99.16 / 98.77 | 98.54 / **98.69** / 99.14 / 99.45 / **98.77** | ≥ 99: both fail |
+
+- **Without a threshold, the g split brings the phone closer to v3.**
+  - Same top name: 98.78 / 98.49 / 98.60 / 97.79 / 97.95%, against 97.88 / 97.67 / 97.83 / 97.26 / 97.00% for fix 1.
+  - Largest gap in the name probability: 0.18 / 0.18 / 0.21 / 0.25 / 0.11, against 0.25 / 0.26 / 0.24 / 0.23 / 0.15. It is smaller on four of the five books.
+- **Every remaining disagreement crosses the threshold.** In both runs, on all five books, every line that differs is one where one side names a speaker and the other says "unknown". The phone never names a different speaker from v3.
+  - Pride and Prejudice: 40 of 51 differences are lines v3 names and the phone leaves unknown. Over all open lines where both name the same top speaker, the phone's name probability is 0.003 lower on average (0.0009 at the median).
+- **Item 5's bar is tight near the threshold.** In v3, 1.3% of Pride and Prejudice's lines have a name probability within ±0.002 of 0.977, and 4.0% within ±0.005. On the harness book the share within ±0.002 is 2.2%. To pass, the phone must match v3's probability to about ±0.002 on those lines.
+- **Item 4 flips with the threshold.** The rule takes the first threshold with 95% open-line precision on The Age of Innocence, and that precision hovers around 0.95 between 0.972 and 0.982. Fix 1 landed at 0.974, two lines above failing; the g split lands at 0.981, which names fewer lines.
+- **Simulation and phone:** the diagnosis predicted 98.65% → 99.12% on non-test scenes. On the phone, The Age of Innocence (the check's only non-test book) went from 98.26% to 98.54%.
+  - The phone graph differs from the simulation in two ways. Its split Wi and Wo matrices get their own per-channel 8-bit scales, and it rounds the six partial products at 16 bits. The simulation kept fix 1's unsplit weight encodings and rounded only the two parts of `g`.
+  - Which of these explains the smaller gain is not measured.
+- **Speed and memory (item 6), unchanged:**
+  - 11.56 ms per line against 11.66 ms (18,134 lines);
+  - per scene: 176.2 / 301.5 / 848.2 ms (1,024 / 1,536 / 2,048 tokens) against 171.2 / 306.7 / 871.7;
+  - context binaries +0.1%, spill-fill +1 MB;
+  - peak memory per process (VmHWM) 378 and 310 MB, against 380 and 313 MB.
+  - The phone's free memory after loading fell 0.45 GB more in the first process (2.83 against 2.38 GB). Neither the context binaries nor the process explain it; the cause is unknown.
+
+**Verdict:**
+- **Measured: the g split does not pass the margin.** Under the protocol it does worse than fix 1:
+  - its threshold lands at 0.981, so item 4 fails (40 right);
+  - item 5 still fails, on Pride and Prejudice (98.69%) and the harness book (98.77%).
+  - It brings the phone's distributions closer to v3, but not its answers at 0.977.
+- **Measured:** the remaining item-5 failures are near-threshold crossings, not different names.
+- **Proposed:**
+  - fix 1 stays the HTP recipe, as the only one that passes items 2–4;
+  - the g split is kept as an option (`--g-split`, `MODEL=branches-g`);
+  - the next step is the owner's choice. Fix 3 would have to match v3's probabilities to about ±0.002 near 0.977. Or the owner could look again at item 5, whose remaining failures never change a named speaker.
+- **Unknown:**
+  - why the phone gains less than the simulation;
+  - whether fix 3 can reach the ±0.002 match.

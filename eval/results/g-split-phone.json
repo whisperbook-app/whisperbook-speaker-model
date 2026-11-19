@@ -1,0 +1,195 @@
+{
+ "what": "the g split on the phone (layers 7, 11, 15; percentile weights), against fix 1 (percentile weights, no g split)",
+ "device": "Nothing Phone (3), SM8735, Android 17",
+ "threshold for item 5": 0.977,
+ "runs": {
+  "fix1-w-percentile": {
+   "own threshold": 0.974,
+   "item 2-3 P&P precision/coverage": [
+    0.986,
+    0.324
+   ],
+   "item 2-3 Dickens precision/coverage": [
+    0.985,
+    0.314
+   ],
+   "item 4 cast-eval right/wrong": [
+    52,
+    0
+   ],
+   "item 5 same answers at 0.977": {
+    "pdnc-TheAgeOfInnocence": 0.9826,
+    "pdnc-PrideAndPrejudice": 0.9895,
+    "pdnc-HardTimes": 0.9896,
+    "pdnc-OliverTwist": 0.9916,
+    "harness-en12": 0.9877
+   },
+   "same top name": {
+    "pdnc-TheAgeOfInnocence": 0.9788,
+    "pdnc-PrideAndPrejudice": 0.9767,
+    "pdnc-HardTimes": 0.9783,
+    "pdnc-OliverTwist": 0.9726,
+    "harness-en12": 0.97
+   },
+   "max p_name difference": {
+    "pdnc-TheAgeOfInnocence": 0.2486,
+    "pdnc-PrideAndPrejudice": 0.2645,
+    "pdnc-HardTimes": 0.2416,
+    "pdnc-OliverTwist": 0.2337,
+    "harness-en12": 0.1492
+   },
+   "differences": {
+    "pdnc-TheAgeOfInnocence": {
+     "phone names, v3 unknown": 23,
+     "phone unknown, v3 names": 27,
+     "different names": 0
+    },
+    "pdnc-PrideAndPrejudice": {
+     "phone names, v3 unknown": 9,
+     "phone unknown, v3 names": 32,
+     "different names": 0
+    },
+    "pdnc-HardTimes": {
+     "phone names, v3 unknown": 17,
+     "phone unknown, v3 names": 29,
+     "different names": 0
+    },
+    "pdnc-OliverTwist": {
+     "phone names, v3 unknown": 29,
+     "phone unknown, v3 names": 23,
+     "different names": 0
+    },
+    "harness-en12": {
+     "phone names, v3 unknown": 3,
+     "phone unknown, v3 names": 6,
+     "different names": 0
+    }
+   },
+   "phone summaries (process a: 1,024 and 1,536; process b: 2,048)": {
+    "a": [
+     "summary: 741 scenes, 17636 lines, 197.6 s; 266.7 ms per scene (median 299.4), 11.20 ms per line; without the first (warm-up) scene 11.20 ms per line",
+     "summary: per scene, embed 0.8 ms, HTP calls 214.7 ms (44 per scene, 4.88 ms per call), CPU norms and quantisation 29.7 ms, heads 21.5 ms",
+     "summary: T1024: 219 scenes, 171.2 ms per scene",
+     "summary: T1536: 522 scenes, 306.7 ms per scene",
+     "summary: VmHWM 379756 kB, VmRSS 378660 kB, MemAvailable at start 8931736 kB, after loading 6550096 kB, at the end 6362224 kB; first scene 179.1 ms"
+    ],
+    "b": [
+     "summary: 16 scenes, 498 lines, 13.9 s; 871.7 ms per scene (median 871.8), 28.01 ms per line; without the first (warm-up) scene 27.43 ms per line",
+     "summary: per scene, embed 2.0 ms, HTP calls 527.5 ms (44 per scene, 11.99 ms per call), CPU norms and quantisation 295.0 ms, heads 47.1 ms",
+     "summary: T2048: 16 scenes, 871.7 ms per scene",
+     "summary: VmHWM 312680 kB, VmRSS 312680 kB, MemAvailable at start 9003320 kB, after loading 7257272 kB, at the end 7056064 kB; first scene 891.2 ms"
+    ]
+   }
+  },
+  "g-split": {
+   "own threshold": 0.981,
+   "item 2-3 P&P precision/coverage": [
+    0.987,
+    0.292
+   ],
+   "item 2-3 Dickens precision/coverage": [
+    0.985,
+    0.294
+   ],
+   "item 4 cast-eval right/wrong": [
+    40,
+    0
+   ],
+   "item 5 same answers at 0.977": {
+    "pdnc-TheAgeOfInnocence": 0.9854,
+    "pdnc-PrideAndPrejudice": 0.9869,
+    "pdnc-HardTimes": 0.9914,
+    "pdnc-OliverTwist": 0.9945,
+    "harness-en12": 0.9877
+   },
+   "same top name": {
+    "pdnc-TheAgeOfInnocence": 0.9878,
+    "pdnc-PrideAndPrejudice": 0.9849,
+    "pdnc-HardTimes": 0.986,
+    "pdnc-OliverTwist": 0.9779,
+    "harness-en12": 0.9795
+   },
+   "max p_name difference": {
+    "pdnc-TheAgeOfInnocence": 0.1763,
+    "pdnc-PrideAndPrejudice": 0.175,
+    "pdnc-HardTimes": 0.207,
+    "pdnc-OliverTwist": 0.2536,
+    "harness-en12": 0.1101
+   },
+   "differences": {
+    "pdnc-TheAgeOfInnocence": {
+     "phone names, v3 unknown": 24,
+     "phone unknown, v3 names": 18,
+     "different names": 0
+    },
+    "pdnc-PrideAndPrejudice": {
+     "phone names, v3 unknown": 11,
+     "phone unknown, v3 names": 40,
+     "different names": 0
+    },
+    "pdnc-HardTimes": {
+     "phone names, v3 unknown": 19,
+     "phone unknown, v3 names": 19,
+     "different names": 0
+    },
+    "pdnc-OliverTwist": {
+     "phone names, v3 unknown": 21,
+     "phone unknown, v3 names": 13,
+     "different names": 0
+    },
+    "harness-en12": {
+     "phone names, v3 unknown": 2,
+     "phone unknown, v3 names": 7,
+     "different names": 0
+    }
+   },
+   "phone summaries (process a: 1,024 and 1,536; process b: 2,048)": {
+    "a": [
+     "summary: 741 scenes, 17636 lines, 196.0 s; 264.5 ms per scene (median 295.2), 11.11 ms per line; without the first (warm-up) scene 11.11 ms per line",
+     "summary: per scene, embed 0.8 ms, HTP calls 210.7 ms (44 per scene, 4.79 ms per call), CPU norms and quantisation 27.3 ms, heads 25.8 ms",
+     "summary: T1024: 219 scenes, 176.2 ms per scene",
+     "summary: T1536: 522 scenes, 301.5 ms per scene",
+     "summary: VmHWM 378140 kB, VmRSS 377448 kB, MemAvailable at start 9062404 kB, after loading 6229052 kB, at the end 6047936 kB; first scene 214.9 ms"
+    ],
+    "b": [
+     "summary: 16 scenes, 498 lines, 13.6 s; 848.2 ms per scene (median 852.6), 27.25 ms per line; without the first (warm-up) scene 26.76 ms per line",
+     "summary: per scene, embed 2.4 ms, HTP calls 494.7 ms (44 per scene, 11.24 ms per call), CPU norms and quantisation 301.5 ms, heads 49.5 ms",
+     "summary: T2048: 16 scenes, 848.2 ms per scene",
+     "summary: VmHWM 309564 kB, VmRSS 309564 kB, MemAvailable at start 9207504 kB, after loading 7477596 kB, at the end 7290504 kB; first scene 834.7 ms"
+    ]
+   }
+  }
+ },
+ "v3 open lines near 0.977": {
+  "pdnc-TheAgeOfInnocence": {
+   "lines": 2873,
+   "within \u00b10.002": 52,
+   "within \u00b10.005": 160,
+   "within \u00b10.01": 325
+  },
+  "pdnc-PrideAndPrejudice": {
+   "lines": 3906,
+   "within \u00b10.002": 50,
+   "within \u00b10.005": 158,
+   "within \u00b10.01": 318
+  },
+  "pdnc-HardTimes": {
+   "lines": 4427,
+   "within \u00b10.002": 52,
+   "within \u00b10.005": 152,
+   "within \u00b10.01": 330
+  },
+  "pdnc-OliverTwist": {
+   "lines": 6195,
+   "within \u00b10.002": 53,
+   "within \u00b10.005": 155,
+   "within \u00b10.01": 332
+  },
+  "harness-en12": {
+   "lines": 733,
+   "within \u00b10.002": 16,
+   "within \u00b10.005": 30,
+   "within \u00b10.01": 57
+  }
+ }
+}

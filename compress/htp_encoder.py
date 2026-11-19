@@ -51,6 +51,9 @@ CALIB_SCENES = 48  # per bucket, from training and validation novels only
 # Ettin 150M's massive activations: made by the MLPs of layers 7, 11 and 15 at frequent tokens (".", "the",
 # "[SEP]", ","), up to ±37,000 in the residual stream, on these channels (found on calibration scenes only).
 MASSIVE_CHANNELS = [256, 289, 239, 108, 45, 147]
+# The GeGLU product's massive channels (Wo's input), found on 6 validation scenes: layer 7 up to 3,797, layer 11 up to
+# 4,222, layer 15 up to 6,018 / 1,537 / 795; every other channel of those layers stays under about 27.
+G_MASSIVE = {7: [1029], 11: [1079], 15: [401, 15, 305]}
 
 
 def bucket_for(n: int) -> int:

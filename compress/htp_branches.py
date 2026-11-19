@@ -3,6 +3,7 @@ the CPU in fp32.
 
     .venv/bin/python compress/htp_branches.py check   --run runs/v3        # branch pipeline vs. the static encoder
     .venv/bin/python compress/htp_branches.py export  --run runs/v3        # runs/v3/htp/branches/
+    .venv/bin/python compress/htp_branches.py export  --run runs/v3 --g-split   # runs/v3/htp/branches-g/ (see below)
     .venv/bin/python compress/htp_branches.py calib   --run runs/v3 --bucket 1024   # inputs for qairt-quantizer
     .venv/bin/python compress/htp_branches.py scenes  --run runs/v3        # work/htp/phone/scenes/ for the phone
     .venv/bin/python compress/htp_branches.py collect --run runs/v3 --logits work/htp/phone/out/logits.bin \
@@ -14,7 +15,9 @@ the CPU in fp32.
 - HTP: `o = attn_i(x, bias)`: Wqkv, rotary, attention, Wo;
 - CPU: `h = h + o`, then `m = mlp_norm_i(h)`;
 - HTP: `mo = mlp_i(m)`: Wi, GeGLU, Wo. In layers 7, 11 and 15, Wo is split in two outputs: the 6 massive channels
-  (up to ±37,000) and the other 762, so each has its own 16-bit range;
+  (up to ±37,000) and the other 762, so each has its own 16-bit range. With `--g-split`, the GeGLU product's own
+  massive channels (1 in layers 7 and 11, 3 in layer 15; up to 6,018 where the others stay under about 27) are
+  computed apart from the rest, through split Wi rows and Wo columns, so they too get their own 16-bit range;
 - CPU: `h = h + mo`.
 Before the layers, the CPU looks up the token embeddings and applies their norm; after them, `heads.onnx` (ONNX
 Runtime, fp32) applies the final norm, the pooling and the pair and "no one" heads to the real tokens.
@@ -51,6 +54,7 @@ SPLIT_LAYERS = (7, 11, 15)  # whose MLP output carries the massive channels
 WINDOW = 64
 OPSET = 18
 OUT = "htp/branches"  # under the run folder
+OUT_G = "htp/branches-g"  # the g split: its MLP graphs for layers 7, 11 and 15, links to OUT for the rest
 PHONE = ROOT / "work/htp/phone"
 
 
@@ -86,26 +90,64 @@ class AttnBranch(nn.Module):
 
 
 class MlpBranch(nn.Module):
-    """Layer i's MLP branch, from its normed input to Wo's output; split on the massive channels if asked."""
+    """Layer i's MLP branch, from its normed input to Wo's output; split on the massive channels if asked.
 
-    def __init__(self, layer, split: bool):
+    `split`: Wo's output in two, the residual stream's 6 massive channels and the other 762 (two graph outputs).
+    `g_channels` (the g split): the GeGLU product's own massive channels (htp_encoder.G_MASSIVE) computed apart from
+    the others, so that each part is its own tensor with its own 16-bit range on the HTP. Wi's rows (input and gate)
+    and Wo's columns are split the same way, so the arithmetic is v3's, regrouped: no gather, only smaller matmuls.
+    """
+
+    def __init__(self, layer, split: bool, g_channels: list[int] | None = None):
         super().__init__()
-        self.Wi, self.act, self.split = layer.mlp.Wi, layer.mlp.act, split
+        self.act, self.split, self.g_split = layer.mlp.act, split, bool(g_channels)
         w = layer.mlp.Wo.weight.detach()
+        massive = torch.zeros(w.shape[0], dtype=torch.bool)
+        massive[he.MASSIVE_CHANNELS] = True
         if split:
-            massive = torch.zeros(w.shape[0], dtype=torch.bool)
-            massive[he.MASSIVE_CHANNELS] = True
+            self.register_buffer("main_idx", torch.nonzero(~massive).flatten())
+            self.register_buffer("massive_idx", torch.tensor(he.MASSIVE_CHANNELS))
+        if self.g_split:
+            assert layer.mlp.Wi.bias is None and layer.mlp.Wo.bias is None
+            wi, inter = layer.mlp.Wi.weight.detach(), w.shape[1]
+            gm = torch.zeros(inter, dtype=torch.bool)
+            gm[g_channels] = True
+            gparts = [torch.nonzero(~gm).flatten(), torch.tensor(g_channels)]  # g's main channels, then its massive
+            rows = [torch.nonzero(~massive).flatten(), torch.tensor(he.MASSIVE_CHANNELS)] if split \
+                else [torch.arange(w.shape[0])]
+            self.Wi_parts = nn.ModuleList()
+            for gi in gparts:  # each part's input rows, then its gate rows
+                lin = nn.Linear(wi.shape[1], 2 * len(gi), bias=False)
+                with torch.no_grad():
+                    lin.weight.copy_(torch.cat([wi[gi], wi[inter + gi]]))
+                self.Wi_parts.append(lin)
+            self.Wo_parts = nn.ModuleList()  # [output part][g part]
+            for r in rows:
+                pair = nn.ModuleList()
+                for gi in gparts:
+                    lin = nn.Linear(len(gi), len(r), bias=False)
+                    with torch.no_grad():
+                        lin.weight.copy_(w[r][:, gi])
+                    pair.append(lin)
+                self.Wo_parts.append(pair)
+        elif split:
+            self.Wi = layer.mlp.Wi
             self.main = nn.Linear(w.shape[1], int((~massive).sum()), bias=False)
             self.massive = nn.Linear(w.shape[1], len(he.MASSIVE_CHANNELS), bias=False)
             with torch.no_grad():
                 self.main.weight.copy_(w[~massive])
                 self.massive.weight.copy_(w[he.MASSIVE_CHANNELS])
-            self.register_buffer("main_idx", torch.nonzero(~massive).flatten())
-            self.register_buffer("massive_idx", torch.tensor(he.MASSIVE_CHANNELS))
         else:
-            self.Wo = layer.mlp.Wo
+            self.Wi, self.Wo = layer.mlp.Wi, layer.mlp.Wo
 
     def forward(self, m):
+        if self.g_split:
+            g = []
+            for lin in self.Wi_parts:
+                inp, gate = lin(m).chunk(2, dim=-1)
+                g.append(self.act(inp) * gate)
+            outs = tuple(pair[0](g[0]) + pair[1](g[1]) for pair in self.Wo_parts)
+            return outs if self.split else outs[0]
         inp, gate = self.Wi(m).chunk(2, dim=-1)
         g = self.act(inp) * gate
         return (self.main(g), self.massive(g)) if self.split else self.Wo(g)
@@ -123,13 +165,14 @@ class MlpBranch(nn.Module):
 class Branches(nn.Module):
     """The whole encoder as the runner computes it: CPU residual stream and norms, branch graphs in between."""
 
-    def __init__(self, enc, T: int):
+    def __init__(self, enc, T: int, g_split: bool = False):
         super().__init__()
         self.static = he.StaticEncoder(enc, T)
         self.enc, self.T = enc, T
         L = len(enc.layers)
         self.attn = nn.ModuleList(AttnBranch(self.static, i) for i in range(L))
-        self.mlp = nn.ModuleList(MlpBranch(enc.layers[i], i in SPLIT_LAYERS) for i in range(L))
+        self.mlp = nn.ModuleList(MlpBranch(enc.layers[i], i in SPLIT_LAYERS, he.G_MASSIVE.get(i) if g_split else None)
+                                 for i in range(L))
 
     def forward(self, input_ids, key_bias, hook=None, graphs=None):
         """`hook(kind, i, tensor)` sees each graph's inputs; `graphs` replaces branch calls (kind, i, inputs)."""
@@ -182,7 +225,7 @@ def check(a):
     model = he.load(run)
     tok = rk.AutoTokenizer.from_pretrained(rk.BASE)
     cfg = json.loads((run / "config.json").read_text())
-    branches = {T: Branches(model.enc, T).eval() for T in he.BUCKETS}
+    branches = {T: Branches(model.enc, T, a.g_split).eval() for T in he.BUCKETS}
     heads = Heads(model).eval()
     wrapped = ox.Exportable(model).eval()
     worst_h, worst_l, n = 0.0, 0.0, 0
@@ -205,14 +248,27 @@ def check(a):
 def export(a):
     """Every branch graph as ONNX, the heads as ONNX, and the CPU side's weights and manifest."""
     run = Path(a.run)
-    out = run / OUT
+    out = run / (OUT_G if a.g_split else OUT)
     model = he.load(run)
     enc = model.enc
     for T in he.BUCKETS:
         d = out / f"T{T}"
         d.mkdir(parents=True, exist_ok=True)
-        br = Branches(enc, T).eval()
+        br = Branches(enc, T, a.g_split).eval()
         x = torch.zeros(1, T, enc.config.hidden_size)
+        if a.g_split:  # only the g-split MLP graphs are new; every other graph links to the baseline's ONNX
+            for f in sorted((run / OUT / f"T{T}").glob("*.onnx")):
+                link = d / f.name
+                if link.is_symlink() or link.exists():
+                    link.unlink()
+                if not any(f.name == f"{graph_name('mlp', i, T)}.onnx" for i in he.G_MASSIVE):
+                    link.symlink_to(Path("../..") / Path(OUT).name / f"T{T}" / f.name)
+            for i in he.G_MASSIVE:
+                torch.onnx.export(br.mlp[i], (x,), str(d / f"{graph_name('mlp', i, T)}.onnx"), input_names=["m"],
+                                  output_names=["mo", "mo_massive"], opset_version=OPSET, dynamo=False,
+                                  do_constant_folding=True)
+            print(f"T{T}: {len(he.G_MASSIVE)} g-split MLP graphs in {d}, the others linked to {OUT}", flush=True)
+            continue
         for i in range(len(enc.layers)):
             local = br.attn[i].local
             bias = torch.zeros(1, 1, T, T) if local else torch.zeros(1, 1, 1, T)
@@ -223,6 +279,8 @@ def export(a):
             torch.onnx.export(br.mlp[i], (x,), str(d / f"{graph_name('mlp', i, T)}.onnx"), input_names=["m"],
                               output_names=outs, opset_version=OPSET, dynamo=False, do_constant_folding=True)
         print(f"T{T}: {2 * len(enc.layers)} graphs in {d}", flush=True)
+    if a.g_split:  # the heads and the CPU side are the baseline's (the graphs' inputs and outputs do not change)
+        return
 
     heads = Heads(model).eval()
     e = ox.sample_scene(run)
@@ -283,6 +341,7 @@ def calib(a):
     tok = rk.AutoTokenizer.from_pretrained(rk.BASE)
     cfg = json.loads((run / "config.json").read_text())
     dev = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    only = set(a.graphs.split(",")) if a.graphs else set()  # e.g. mlp07,mlp11,mlp15
     for T in ([a.bucket] if a.bucket else he.BUCKETS):
         root = ROOT / "work/htp/branches/calib" / f"T{T}"
         root.mkdir(parents=True, exist_ok=True)
@@ -294,11 +353,14 @@ def calib(a):
             ids = torch.from_numpy(feed["input_ids"]).to(dev)
             kb = torch.from_numpy(feed["key_bias"]).to(dev)
             lb = local_bias(kb)
-            kb.cpu().numpy().astype("<f4").tofile(root / f"{k:03d}-key_bias.raw")
-            lb.cpu().numpy().astype("<f4").tofile(root / f"{k:03d}-local_bias.raw")
+            if not only or any(g.startswith("attn") for g in only):
+                kb.cpu().numpy().astype("<f4").tofile(root / f"{k:03d}-key_bias.raw")
+                lb.cpu().numpy().astype("<f4").tofile(root / f"{k:03d}-local_bias.raw")
 
             def hook(kind, i, inputs):
                 g = graph_name(kind, i, T)
+                if only and g.split("_")[0] not in only:
+                    return
                 (root / g).mkdir(exist_ok=True)
                 inputs[0].cpu().numpy().astype("<f4").tofile(root / g / f"{k:03d}.raw")
                 first = "x" if kind == "attn" else "m"
@@ -455,6 +517,8 @@ def main():
     ap.add_argument("--scene")
     ap.add_argument("--dump")
     ap.add_argument("--partial", action="store_true", help="collect: leave out scenes without logits")
+    ap.add_argument("--g-split", action="store_true", help="check, export: the GeGLU product split (G_MASSIVE)")
+    ap.add_argument("--graphs", default="", help="calib: only these graphs, e.g. mlp07,mlp11,mlp15")
     a = ap.parse_args()
     if a.command == "check" and not a.limit:
         a.limit = 40

@@ -198,6 +198,13 @@ MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy.
 - **Fix 1's percentile weights stay ahead of min-max** on non-test novels in every setting (by 0.19–0.34 points).
 - **Proposed (a design change, the owner's call):** the `g` split on the phone, with percentile weights. Unknown until measured on the phone.
 
+**The g split on the phone (owner, 2026-11-19, "Yes, g split on phone"; measured).** Details are in the journal's entry "The g split on the phone".
+- **The margin is not met:** the threshold lands at 0.981, and item 4 fails (40 right). Item 5 fails on Pride and Prejudice (98.69%) and the harness book (98.77%). Items 2–3 pass.
+- **It is closer to v3 without a threshold:** the same top name on 97.8–98.8% of lines against 97.0–97.9% for fix 1. But it is not closer at 0.977.
+- **Every remaining disagreement, in fix 1 and here, is a named-or-unknown crossing at the threshold.** The phone never names a different speaker from v3. In v3, 1.3% of Pride and Prejudice's lines sit within ±0.002 of 0.977.
+- **Speed and memory are unchanged:** 11.6 ms per line.
+- **Fix 1 stays the recipe.** The next step is the owner's.
+
 **Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
 
 **Unknown:**
@@ -248,6 +255,7 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - 292 ms per scene, 12.2 ms per line, about 2.2–2.6 GB per process;
   - **fix 1 tried (2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold of 0.974, and item 5 still fails (98.77–98.96% on three test sets);
   - **fix 2 checked (2026-11-19):** its simulated ceiling, confirmed on the phone, is 98.92% on Pride and Prejudice, so it cannot pass item 5;
-  - **activations diagnosed on non-test novels (2026-11-19):** `g` in layers 7, 11 and 15 costs the most; splitting its massive channels gives 99.12% in simulation with percentile weights. Putting the split on the phone is a design change and waits for the owner;
+  - **activations diagnosed on non-test novels (2026-11-19):** `g` in layers 7, 11 and 15 costs the most; splitting its massive channels gives 99.12% in simulation with percentile weights. The owner approved putting it on the phone;
+  - **g split on the phone (2026-11-19):** it fails items 4 (40 right at threshold 0.981) and 5 (Pride and Prejudice 98.69%, harness 98.77%). Every remaining disagreement is a named-or-unknown crossing at 0.977, never a different name. Fix 1 stays the recipe;
   - fix 3 waits for the owner's decision.
 - **Downloads 1–2:** on hold.

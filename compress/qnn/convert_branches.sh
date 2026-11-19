@@ -11,6 +11,8 @@
 #   ONLY="g1 g2"   quantise only these graphs, and build no context binary (for comparing encodings), or with
 #                  ONLY_CTX=name one context binary of just those graphs
 #   PARTS=N        N context binaries of consecutive layers instead of one (see below)
+#   MODEL=name     the ONNX folder under <run>/htp (default branches); branches-g is the g split
+#                  (compress/htp_branches.py export --g-split). Its fp32 DLCs are kept apart, in fp32/<name>/T<T>/.
 # The fp32 DLCs are kept in fp32/T<T>/ and reused, and every quantised DLC's encodings are dumped as JSON
 # (--dump_encoding_json) next to it.
 #
@@ -29,18 +31,20 @@ T=${1:?usage: $0 <T> [jobs]}
 JOBS=${2:-3}
 WORK=$ROOT/work/htp
 B=$WORK/branches
-SRC=$ROOT/$RUN/htp/branches/T$T
+MODEL=${MODEL:-branches}
+SRC=$ROOT/$RUN/htp/$MODEL/T$T
 [ -d "$SRC" ] || { echo "missing $SRC: run compress/htp_branches.py export" >&2; exit 1; }
 n_onnx=$(ls "$SRC"/*.onnx | wc -l); n_dlc=$(ls "$B/dlc${VARIANT:+/$VARIANT}/T$T"/*.dlc 2>/dev/null | wc -l || true)
 [ "$n_dlc" -ge "$n_onnx" ] || [ -d "$B/calib/T$T" ] \
   || { echo "missing $B/calib/T$T: run compress/htp_branches.py calib --bucket $T" >&2; exit 1; }
 V=${VARIANT:+/$VARIANT}
 DLC=$B/dlc$V/T$T CTXD=$B/ctx$V LOGS=$B/logs$V/T$T CFG=$B/cfg$V
+FP32=fp32/T$T; [ "$MODEL" = branches ] || FP32=fp32/$MODEL/T$T  # under /work/branches
 QARGS=${QARGS:-}
-mkdir -p "$B/fp32/T$T" "$DLC" "$CTXD" "$CFG" "$LOGS"
+mkdir -p "$B/$FP32" "$DLC" "$CTXD" "$CFG" "$LOGS"
 
 qairt() {
-  docker run --rm --platform linux/amd64 -v "$QNN_SDK_ROOT:/qairt:ro" -v "$ROOT/$RUN/htp/branches:/model:ro" \
+  docker run --rm --platform linux/amd64 -v "$QNN_SDK_ROOT:/qairt:ro" -v "$ROOT/$RUN/htp:/model:ro" \
     -v "$WORK:/work" -w /work -e PYTHONPATH=/qairt/lib/python -e LD_LIBRARY_PATH=/qairt/lib/x86_64-linux-clang \
     -e PATH=/qairt/bin/x86_64-linux-clang:/usr/local/bin:/usr/bin:/bin "$IMAGE" "$@"
 }
@@ -49,9 +53,9 @@ one() {  # one graph: convert (once; the fp32 DLC is kept), then quantise with t
   local g=$1 c=/work/branches
   local log=${LOGS#$WORK/} dlc=${DLC#$WORK/}
   [ -f "$DLC/$g.dlc" ] && { echo "$g: done before"; return 0; }
-  qairt sh -c "cd /work && { [ -f $c/fp32/T$T/$g.dlc ] || qairt-converter -i /model/T$T/$g.onnx --preserve_io_datatype \
-      --onnx_skip_simplification -o $c/fp32/T$T/$g.dlc > $log/${g}_convert.log 2>&1; } && \
-    qairt-quantizer -i $c/fp32/T$T/$g.dlc -l $c/calib/T$T/$g/input_list.txt \
+  qairt sh -c "cd /work && { [ -f $c/$FP32/$g.dlc ] || qairt-converter -i /model/$MODEL/T$T/$g.onnx --preserve_io_datatype \
+      --onnx_skip_simplification -o $c/$FP32/$g.dlc > $log/${g}_convert.log 2>&1; } && \
+    qairt-quantizer -i $c/$FP32/$g.dlc -l $c/calib/T$T/$g/input_list.txt \
       --weights_bitwidth 8 --act_bitwidth 16 --bias_bitwidth 32 --use_per_channel_quantization \
       --use_per_row_quantization --dump_encoding_json $QARGS -o $dlc/$g.dlc > $log/${g}_quantize.log 2>&1" \
     || { echo "$g: FAILED (see $LOGS/${g}_*.log)" >&2; return 1; }
@@ -60,7 +64,7 @@ one() {  # one graph: convert (once; the fp32 DLC is kept), then quantise with t
 
 if [ "${ONE:-}" ]; then one "$ONE"; exit; fi  # one graph, for xargs below
 version=$(awk '/^version:/ {print $2}' "$QNN_SDK_ROOT/sdk.yaml")
-echo "QAIRT $version, image $IMAGE, T$T, $JOBS jobs${VARIANT:+, variant $VARIANT}${QARGS:+, quantizer options: $QARGS}"
+echo "QAIRT $version, image $IMAGE, T$T, $JOBS jobs, model $MODEL${VARIANT:+, variant $VARIANT}${QARGS:+, quantizer options: $QARGS}"
 graphs=()
 if [ -n "${ONLY:-}" ]; then graphs=($ONLY); else for f in "$SRC"/*.onnx; do graphs+=("$(basename "${f%.onnx}")"); done; fi
 t0=$(date +%s)
