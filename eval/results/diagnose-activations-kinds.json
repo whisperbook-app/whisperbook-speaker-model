@@ -1,0 +1,151 @@
+{
+ "weights": "exact",
+ "scenes": 112,
+ "books": [
+  "pdnc-PrideAndPrejudice",
+  "pdnc-HardTimes"
+ ],
+ "threshold": 0.977,
+ "results": {
+  "activations fp32": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "all activations at 16 bits": {
+   "same_answer": 0.9928,
+   "lines": 2771,
+   "kl_mean": 0.00285
+  },
+  "all but x": {
+   "same_answer": 0.9931,
+   "lines": 2771,
+   "kl_mean": 0.00259
+  },
+  "all but qkv": {
+   "same_answer": 0.9931,
+   "lines": 2771,
+   "kl_mean": 0.00247
+  },
+  "all but q": {
+   "same_answer": 0.9931,
+   "lines": 2771,
+   "kl_mean": 0.00276
+  },
+  "all but k": {
+   "same_answer": 0.991,
+   "lines": 2771,
+   "kl_mean": 0.00312
+  },
+  "all but s": {
+   "same_answer": 0.9931,
+   "lines": 2771,
+   "kl_mean": 0.00263
+  },
+  "all but p": {
+   "same_answer": 0.9924,
+   "lines": 2771,
+   "kl_mean": 0.00227
+  },
+  "all but a": {
+   "same_answer": 0.9939,
+   "lines": 2771,
+   "kl_mean": 0.00221
+  },
+  "all but o": {
+   "same_answer": 0.9931,
+   "lines": 2771,
+   "kl_mean": 0.003
+  },
+  "all but m": {
+   "same_answer": 0.9928,
+   "lines": 2771,
+   "kl_mean": 0.00275
+  },
+  "all but wi": {
+   "same_answer": 0.9928,
+   "lines": 2771,
+   "kl_mean": 0.00251
+  },
+  "all but gelu": {
+   "same_answer": 0.9935,
+   "lines": 2771,
+   "kl_mean": 0.00242
+  },
+  "all but g": {
+   "same_answer": 0.9986,
+   "lines": 2771,
+   "kl_mean": 0.00065
+  },
+  "all but mo": {
+   "same_answer": 0.9935,
+   "lines": 2771,
+   "kl_mean": 0.0024
+  },
+  "only x": {
+   "same_answer": 0.9996,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only qkv": {
+   "same_answer": 0.9989,
+   "lines": 2771,
+   "kl_mean": 0.0001
+  },
+  "only q": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only k": {
+   "same_answer": 0.9989,
+   "lines": 2771,
+   "kl_mean": 0.0001
+  },
+  "only s": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only p": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only a": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only o": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only m": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only wi": {
+   "same_answer": 0.9996,
+   "lines": 2771,
+   "kl_mean": 0.0
+  },
+  "only gelu": {
+   "same_answer": 1.0,
+   "lines": 2771,
+   "kl_mean": 1e-05
+  },
+  "only g": {
+   "same_answer": 0.9942,
+   "lines": 2771,
+   "kl_mean": 0.00235
+  },
+  "only mo": {
+   "same_answer": 0.9989,
+   "lines": 2771,
+   "kl_mean": 0.0004
+  }
+ }
+}

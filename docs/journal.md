@@ -440,3 +440,68 @@ Not tried:
 - **Unknown:**
   - which activations cost the most;
   - whether a fine-tune recovers item 5.
+
+## Activation diagnosis on non-test novels (phase 2): 2026-11-19
+
+**What it is:**
+- The owner chose to diagnose the activations before fix 3 ("Diagnose activations first", 2026-11-19). The owner then ruled that no design choice may rest on the test novels ("Yes, send it", 2026-11-19).
+- **The earlier `kinds` diagnosis used two test novels.** `eval/results/diagnose-activations-kinds.json` holds 112 scenes (2,771 lines) of Pride and Prejudice and Hard Times. It pointed at the GeGLU product `g` (Wo's input).
+  - Its per-layer follow-up was stopped before it produced anything.
+  - The massive channels of `g` (`G_MASSIVE`: layer 7 [1029], layer 11 [1079], layer 15 [401, 15, 305]) were found on 6 validation scenes, not on test novels.
+- **Fix 1's percentile choice was also screened on all five books, the test novels included** (entry "Fix 1"). It is re-checked here.
+- No training and no change to v3's weights. Agreement with v3 at 0.977 needs no labels.
+
+**Config:**
+- **Command:** `.venv/bin/python compress/htp_diagnose.py --run runs/v3`, 2.6 hours on the Mac (MPS).
+- **Scenes:** all of The Age of Innocence and every ninth scene of the 16 training novels, leaving out the 144 calibration scenes. That is 368 scenes and 7,399 lines, 2,655 of them from The Age of Innocence.
+- **The simulation:** torch QuantSim with the residual stream in fp32, as in the branch design. The 1,024 and 1,536 buckets use QAIRT's own activation ranges (variant w-minmax); the 2,048 bucket uses the simulation's own min-max ranges.
+- **Precision:** on 7,399 lines, a rate near 1% has a standard error of about 0.12 points. Every set-up runs on the same lines.
+- **A bug, found and fixed:** the first run rounded no activation, because the simulated group (`other`) was never set, so every activation set-up gave 100%. Only its 8-bit weight rows were valid, and they are repeated in the second run. The script now stops if "all at 16 bits" matches fp32.
+
+**Measured** (`eval/results/diagnose-activations-nontest.json`): same answers as v3 at 0.977, lines that differ out of 7,399, and the mean KL divergence. All rows use exact weights.
+
+| Set-up | Non-test novels | Differ | KL | Test novels (earlier run, 2,771 lines) |
+|---|---|---|---|---|
+| Activations in fp32 (check) | 100% | 0 | 0 | 100% |
+| All activations at 16 bits | 99.09% | 67 | 0.00155 | 99.28% |
+| All but `g` | **99.59%** | 30 | 0.00020 | 99.86% |
+| Only `g` | **99.14%** | 64 | 0.00141 | 99.42% |
+| All but `mo` (MLP output) | 99.22% | 58 | 0.00145 | 99.35% |
+| Only `mo` | 99.58% | 31 | 0.00020 | 99.89% |
+| Any other kind alone | 99.96–100% | 0–3 | ≤ 0.000001 | 99.89–100% |
+| Any other kind left in fp32 | 98.95–99.15% | 63–78 | 0.00152–0.00175 | 99.10–99.39% |
+
+**`g` alone, one layer at a time:** layer 7 makes 50 differences, layer 11 makes 43 and layer 15 makes 19. Every other layer makes at most 2.
+
+**The `g` split and 8-bit weights:** same answers, with lines that differ in brackets.
+
+| Weights | Activations fp32 | All at 16 bits | All at 16 bits, `g` split at 7, 11, 15 |
+|---|---|---|---|
+| Exact | 100% (0) | 99.09% (67) | **99.70% (22)** |
+| 8-bit min-max | 98.91% (81) | 98.46% (114) | 98.84% (86) |
+| 8-bit percentile (fix 1) | 99.24% (56) | 98.65% (100) | **99.12% (65)** |
+
+Mean KL in the same order:
+- exact weights: 0, 0.00155, 0.00023;
+- min-max: 0.00134, 0.00325, 0.00158;
+- percentile: 0.00132, 0.00353, 0.00165.
+
+**Verdict:**
+- **Measured:**
+  - **The `kinds` choice holds on non-test novels.** `g` is the costliest activation on both scene sets:
+    - alone, it makes 64 of the 67 differences;
+    - left in fp32, it takes them from 67 to 30.
+  - `mo` is second on both sets, although its massive channels are already split. Every other kind is within noise on both.
+  - **`g`'s cost is in layers 7, 11 and 15**, the three layers whose `g` has massive channels.
+  - **The split recovers what `g` costs.** With exact weights, differences go from 67 to 22. Leaving `g` in fp32 gives 30, which is the same within noise (KL 0.00023 against 0.00020).
+  - **With 8-bit weights, the split adds 0.4–0.5 points:** min-max goes from 98.46% to 98.84%, percentile from 98.65% to 99.12%. After the split, the weights carry most of what remains: percentile weights make 56 differences on their own, the split activations 22.
+  - **Fix 1's percentile choice holds on the item-5 measure.** Percentile weights give fewer differences than min-max in all three settings (56 against 81, 100 against 114, 65 against 86), gaps of 0.19–0.34 points. KL does not separate them: within 10%, and min-max is slightly lower once activations are rounded.
+- **Caveat:** most of these scenes come from novels v3 was trained on, so the levels here run higher than on unseen text. With exact weights and 16-bit activations, The Age of Innocence alone gave 98.82% in the fix-2 ceiling. This run ranks causes; it is not the verdict.
+- **Proposed, for the owner** (a design change, not one of the three fixes):
+  - split `g` on the HTP in layers 7, 11 and 15, with percentile weights. Wo becomes two matmuls in those three MLP graphs, one on the main channels and one on the massive ones, so that each input has its own 16-bit range, as the MLP outputs already do;
+  - then rebuild the three buckets and run the check on the phone. The verdict would use Pride and Prejudice, Dickens and the harness book at the phone's own threshold.
+- **Unknown:**
+  - whether the split passes item 5 on the phone. The only estimate is the simulation's cut in differences, from 100 to 65 with percentile weights;
+  - whether item 4 still passes at the new threshold;
+  - the cost of the extra matmul in three MLP graphs per bucket (MLP calls take 1.0–1.9 ms).
+- Fix 3 still waits for the owner.

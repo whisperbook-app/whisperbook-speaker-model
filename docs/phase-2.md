@@ -191,6 +191,13 @@ MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy.
 - **QAIRT 2.44 and the v73 HTP run 16-bit weights,** at 1.6 times the time (277 against 173 ms per 1,024-token scene) and twice the context size.
 - **The remaining disagreement is in the 16-bit activations.** Fix 3 is the remaining fix.
 
+**Activation diagnosis, on non-test novels (owner, 2026-11-19; measured on the Mac).** Details are in the journal's entry "Activation diagnosis on non-test novels".
+- **Scenes:** The Age of Innocence and every ninth training scene, without the calibration scenes: 7,399 lines. An earlier run on two test novels (`diagnose-activations-kinds.json`) is superseded; its choice holds.
+- **The GeGLU product `g` (Wo's input) costs the most:** alone at 16 bits it makes 64 of the 67 differences. Nearly all of it is in layers 7, 11 and 15, whose `g` has a few massive channels.
+- **Giving those channels their own 16-bit range (the `g` split) recovers it:** with exact weights, 99.09% goes to 99.70%. With fix 1's percentile weights, 98.65% goes to 99.12%.
+- **Fix 1's percentile weights stay ahead of min-max** on non-test novels in every setting (by 0.19–0.34 points).
+- **Proposed (a design change, the owner's call):** the `g` split on the phone, with percentile weights. Unknown until measured on the phone.
+
 **Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
 
 **Unknown:**
@@ -241,5 +248,6 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - 292 ms per scene, 12.2 ms per line, about 2.2–2.6 GB per process;
   - **fix 1 tried (2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold of 0.974, and item 5 still fails (98.77–98.96% on three test sets);
   - **fix 2 checked (2026-11-19):** its simulated ceiling, confirmed on the phone, is 98.92% on Pride and Prejudice, so it cannot pass item 5;
+  - **activations diagnosed on non-test novels (2026-11-19):** `g` in layers 7, 11 and 15 costs the most; splitting its massive channels gives 99.12% in simulation with percentile weights. Putting the split on the phone is a design change and waits for the owner;
   - fix 3 waits for the owner's decision.
 - **Downloads 1–2:** on hold.

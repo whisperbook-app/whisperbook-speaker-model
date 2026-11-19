@@ -1,0 +1,495 @@
+{
+ "scenes": 368,
+ "lines": {
+  "pdnc-TheAgeOfInnocence": 2655,
+  "pdnc-AlicesAdventuresInWonderland": 119,
+  "pdnc-AnneOfGreenGables": 547,
+  "pdnc-DaisyMiller": 133,
+  "pdnc-Emma": 640,
+  "pdnc-MansfieldPark": 518,
+  "pdnc-NightAndDay": 462,
+  "pdnc-NorthangerAbbey": 247,
+  "pdnc-Persuasion": 206,
+  "pdnc-SenseAndSensibility": 316,
+  "pdnc-TheAwakening": 155,
+  "pdnc-TheGambler": 233,
+  "pdnc-TheInvisibleMan": 179,
+  "pdnc-TheManWhoWasThursday": 246,
+  "pdnc-ThePictureOfDorianGray": 512,
+  "pdnc-TheSignOfTheFour": 138,
+  "pdnc-TheSportOfTheGods": 93
+ },
+ "calibration scenes left out": 144,
+ "threshold": 0.977,
+ "g massive channels": {
+  "7": [
+   1029
+  ],
+  "11": [
+   1079
+  ],
+  "15": [
+   401,
+   15,
+   305
+  ]
+ },
+ "results": {
+  "activations fp32 (check)": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all activations at 16 bits": {
+   "same_answer": 0.99094,
+   "differ": 67,
+   "lines": 7399,
+   "kl_mean": 0.001554,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but g": {
+   "same_answer": 0.99595,
+   "differ": 30,
+   "lines": 7399,
+   "kl_mean": 0.0002,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all at 16 bits, g split at 7, 11, 15": {
+   "same_answer": 0.99703,
+   "differ": 22,
+   "lines": 7399,
+   "kl_mean": 0.000229,
+   "weights": "exact",
+   "split_g": true
+  },
+  "w-minmax weights, activations fp32": {
+   "same_answer": 0.98905,
+   "differ": 81,
+   "lines": 7399,
+   "kl_mean": 0.001335,
+   "weights": "w-minmax",
+   "split_g": false
+  },
+  "w-minmax weights, all at 16 bits": {
+   "same_answer": 0.98459,
+   "differ": 114,
+   "lines": 7399,
+   "kl_mean": 0.003246,
+   "weights": "w-minmax",
+   "split_g": false
+  },
+  "w-minmax weights, all at 16 bits, g split": {
+   "same_answer": 0.98838,
+   "differ": 86,
+   "lines": 7399,
+   "kl_mean": 0.001584,
+   "weights": "w-minmax",
+   "split_g": true
+  },
+  "w-percentile weights, activations fp32": {
+   "same_answer": 0.99243,
+   "differ": 56,
+   "lines": 7399,
+   "kl_mean": 0.001318,
+   "weights": "w-percentile",
+   "split_g": false
+  },
+  "w-percentile weights, all at 16 bits": {
+   "same_answer": 0.98648,
+   "differ": 100,
+   "lines": 7399,
+   "kl_mean": 0.003527,
+   "weights": "w-percentile",
+   "split_g": false
+  },
+  "w-percentile weights, all at 16 bits, g split": {
+   "same_answer": 0.99122,
+   "differ": 65,
+   "lines": 7399,
+   "kl_mean": 0.001645,
+   "weights": "w-percentile",
+   "split_g": true
+  },
+  "only x": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only qkv": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only q": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only k": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only s": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only p": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 1e-06,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only a": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only o": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only m": {
+   "same_answer": 0.99959,
+   "differ": 3,
+   "lines": 7399,
+   "kl_mean": 1e-06,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only wi": {
+   "same_answer": 0.99973,
+   "differ": 2,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only gelu": {
+   "same_answer": 0.99959,
+   "differ": 3,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g": {
+   "same_answer": 0.99135,
+   "differ": 64,
+   "lines": 7399,
+   "kl_mean": 0.001408,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only mo": {
+   "same_answer": 0.99581,
+   "differ": 31,
+   "lines": 7399,
+   "kl_mean": 0.000204,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but x": {
+   "same_answer": 0.98986,
+   "differ": 75,
+   "lines": 7399,
+   "kl_mean": 0.001727,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but qkv": {
+   "same_answer": 0.99122,
+   "differ": 65,
+   "lines": 7399,
+   "kl_mean": 0.001646,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but q": {
+   "same_answer": 0.99149,
+   "differ": 63,
+   "lines": 7399,
+   "kl_mean": 0.001598,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but k": {
+   "same_answer": 0.99067,
+   "differ": 69,
+   "lines": 7399,
+   "kl_mean": 0.00162,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but s": {
+   "same_answer": 0.99108,
+   "differ": 66,
+   "lines": 7399,
+   "kl_mean": 0.001538,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but p": {
+   "same_answer": 0.98946,
+   "differ": 78,
+   "lines": 7399,
+   "kl_mean": 0.001581,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but a": {
+   "same_answer": 0.99,
+   "differ": 74,
+   "lines": 7399,
+   "kl_mean": 0.001699,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but o": {
+   "same_answer": 0.98973,
+   "differ": 76,
+   "lines": 7399,
+   "kl_mean": 0.001751,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but m": {
+   "same_answer": 0.99067,
+   "differ": 69,
+   "lines": 7399,
+   "kl_mean": 0.001639,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but wi": {
+   "same_answer": 0.99054,
+   "differ": 70,
+   "lines": 7399,
+   "kl_mean": 0.00152,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but gelu": {
+   "same_answer": 0.9904,
+   "differ": 71,
+   "lines": 7399,
+   "kl_mean": 0.00164,
+   "weights": "exact",
+   "split_g": false
+  },
+  "all but mo": {
+   "same_answer": 0.99216,
+   "differ": 58,
+   "lines": 7399,
+   "kl_mean": 0.00145,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g0": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 1e-06,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g1": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g2": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g3": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g4": {
+   "same_answer": 0.99973,
+   "differ": 2,
+   "lines": 7399,
+   "kl_mean": 1e-06,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g5": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g6": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g7": {
+   "same_answer": 0.99324,
+   "differ": 50,
+   "lines": 7399,
+   "kl_mean": 0.000897,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g8": {
+   "same_answer": 0.99973,
+   "differ": 2,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g9": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 1e-06,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g10": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g11": {
+   "same_answer": 0.99419,
+   "differ": 43,
+   "lines": 7399,
+   "kl_mean": 0.000471,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g12": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g13": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g14": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g15": {
+   "same_answer": 0.99743,
+   "differ": 19,
+   "lines": 7399,
+   "kl_mean": 8.8e-05,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g16": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g17": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g18": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g19": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g20": {
+   "same_answer": 0.99986,
+   "differ": 1,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  },
+  "only g21": {
+   "same_answer": 1.0,
+   "differ": 0,
+   "lines": 7399,
+   "kl_mean": 0.0,
+   "weights": "exact",
+   "split_g": false
+  }
+ }
+}

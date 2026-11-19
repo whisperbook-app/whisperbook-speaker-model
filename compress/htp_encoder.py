@@ -73,6 +73,7 @@ class FakeQuant:
         self.mode, self.groups, self.ranges = "off", set(), {}
         self.split_tags, self.split_channels = set(), []  # tensors whose massive channels get their own range
         self.T, self.bucket_ranges = None, {}  # (T, tag) -> range, from a quantiser variant's dumped encodings
+        self.split_map = {}  # tag -> its own massive channels (overrides split_tags / split_channels for that tag)
 
     def _record(self, tag, x):
         lo, hi = float(x.min()), float(x.max())
@@ -87,10 +88,11 @@ class FakeQuant:
         return (torch.clamp(torch.round(x / scale) + zero, 0, 65535) - zero) * scale
 
     def __call__(self, tag, x):
-        split = tag in self.split_tags and self.split_channels
+        channels = self.split_map.get(tag) or (self.split_channels if tag in self.split_tags else None)
+        split = bool(channels)
         if split:
             massive = torch.zeros(x.shape[-1], dtype=torch.bool, device=x.device)
-            massive[self.split_channels] = True
+            massive[channels] = True
         if self.mode == "calib":
             if split:
                 self._record(tag, x[..., ~massive])
@@ -243,7 +245,7 @@ class Calibration:
         books = rk.SPLITS["train"] + rk.SPLITS["valid"]
         pool = [(b, i) for b in books for i, _ in enumerate(rk.load(b))]
         random.Random(seed + T).shuffle(pool)
-        self.feeds, self.T = [], T
+        self.feeds, self.T, self.used = [], T, []  # used: the (book, scene index) pairs calibrated on
         cache = {}
         for b, i in pool:
             ex = cache.setdefault(b, rk.load(b))[i]
@@ -252,6 +254,7 @@ class Calibration:
                 continue
             _, _, ids, bias = padded(e, tok.pad_token_id)
             self.feeds.append({"input_ids": ids.numpy(), "key_bias": bias.numpy()})
+            self.used.append((b, i))
             if len(self.feeds) == count:
                 break
         self.set_range(0, len(self.feeds))
@@ -362,6 +365,8 @@ def load_act_encodings(fq: FakeQuant, variant: str, layers: int):
                     full = f"{tag.split('#')[0]}{i}" + ("#massive" if "#" in tag else "")
                     fq.bucket_ranges[(T, full)] = (e["min"], e["max"])
                     n += 1
+    for key in [k for k in fq.bucket_ranges if k[1] in fq.split_map]:  # a split tensor keeps its own two ranges
+        del fq.bucket_ranges[key]
     print(f"activation ranges of {variant}: {n} tensors", flush=True)
 
 
