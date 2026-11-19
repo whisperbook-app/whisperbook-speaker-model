@@ -117,14 +117,18 @@ The goal here is a **small English model that names the speaker of the lines the
 
 - **Downloads need the owner's explicit approval,** with file, source and size given. Search this Mac first: the Qwen model, for example, was already here.
 - **Never write in a main checkout of a sibling repository.** Work in worktrees under `wb-worktrees/`. Run the processors from frozen binaries (`wb-worktrees/.frozen-bins/r17` was used for the measurement). Build Rust offline with the per-module `CARGO_HOME` under `wb-worktrees/.cargo-homes/`.
-- **Rust inference in Cast needs a crate the offline cache does not have:** `candle` (pure Rust, has ModernBERT), `ort` (can use the `libonnxruntime.so` the Android app already ships), or `tract`. Choosing and downloading one is the owner's decision.
+- **Rust inference in Cast uses `ort` (decided, owner, 2026-11-19, "Yes, use ort").**
+  - It loads the ONNX Runtime library the Android app already ships (1.28.2), for the CPU part (heads, norms) and for the fp32 CPU fallback.
+  - The NPU calls need a thin bridge to QNN's C API whichever crate is used.
+  - `ort` is not in the offline cache. Its download waits for the owner's approval. Proposed, not yet checked here: `ort` and `ort-sys` 2.0.0-rc.13 with `default-features = false` and the features `std`, `load-dynamic` and `api-28`; new dependencies `libloading` 0.9.0 and `smallvec` 1.15.2.
+  - No phase-3 code until that download is approved.
 - **Python with `uv`; Docker for data preparation and tests.** Training runs natively on the Mac, because Docker on macOS cannot use the Apple GPU.
 - **Report what was measured, what is proposed and what is unknown,** each kept apart. Visually check any figure or document before calling it done.
 - **Commit only when the owner asks; never push.** Nothing is merged into another repository's `main` without the owner's go-ahead.
 
 ## Open decisions for the owner
 
-1. The inference crate in Cast: `candle`, `ort` or `tract`.
+1. The inference crate in Cast: **decided (owner, 2026-11-19, "Yes, use ort"): `ort`**, over `candle` and `tract`. Its download waits for the owner (see "Working rules").
 2. Whether to join aliases (Lizzy and Elizabeth) in the same project or the next one.
 3. The validation novel that sets the threshold: *The Age of Innocence* was proposed and never confirmed.
 4. Whether to train v4, with training targets that follow the decided judge.

@@ -656,3 +656,9 @@ Mean KL in the same order:
 - **Decided (owner, 2026-11-19, "Yes, bundle them",** relayed by the session "Long book UX and semantic sharding"): QAIRT's HTP libraries ship inside the Android app for the English speaker ranker. v3 in fp32 on the CPU (ONNX Runtime, MIT) stays the permissive fallback. The ADR is drafted in rune-whisperbook (0019).
 - **Not settled:** whether a separately installed model pack counts as "incorporated in Your software application" under the licence; which QAIRT files ship (proposed: the runtime only, never the converters or the quantiser).
 - **Recorded** in `LICENCES.md` (the QAIRT row) and `HANDOFF.md` (Decisions, Phase 3). No phase-3 code was started.
+
+## Cast's inference crate: ort (phase 3 decision): 2026-11-19
+
+- **Decided (owner, 2026-11-19, "Yes, use ort",** relayed by the session "Long book UX and semantic sharding"): Cast runs the model through `ort`. It loads the app's own ONNX Runtime 1.28.2 for the CPU part and for the fp32 CPU fallback. The NPU calls need a thin bridge to QNN's C API in any case.
+- **Not done:** nothing downloaded. The download (proposed: `ort` and `ort-sys` 2.0.0-rc.13, `load-dynamic` and `api-28`) waits for the owner's approval, and no phase-3 code starts before it.
+- **Recorded** in `HANDOFF.md` (working rules, open decision 1).
