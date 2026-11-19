@@ -185,6 +185,12 @@ MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy.
 - **Item 4 passes on a knife edge:** 781 right of 821 named at 0.974 on The Age of Innocence, two lines above failing.
 - AIMET (`--use_aimet_quantizer`) was not tried: it is not in the local image, and installing it would be a download.
 
+**Fix 2, its ceiling checked first (owner, 2026-11-19; measured).** Details are in the journal's entry "Fix 2, checked first".
+- **The ceiling misses 99% on Pride and Prejudice.** With exact weights and 16-bit activations, the simulation gives 98.82 / 98.92 / 99.16 / 99.47 / 99.05% (validation, Pride and Prejudice, Hard Times, Oliver Twist, harness). So no choice of 16-bit layers passes item 5.
+- **The simulation is confirmed on the phone:** with every graph's weights at 16 bits, the 1,024-token scenes agree on 99.24% of lines, the same as the simulation.
+- **QAIRT 2.44 and the v73 HTP run 16-bit weights,** at 1.6 times the time (277 against 173 ms per 1,024-token scene) and twice the context size.
+- **The remaining disagreement is in the 16-bit activations.** Fix 3 is the remaining fix.
+
 **Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
 
 **Unknown:**
@@ -234,5 +240,6 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - **items 4 and 5 fail:** cast-eval 41 against 45 after the threshold moves to 0.982, and 98.6–99.2% agreement against 99%;
   - 292 ms per scene, 12.2 ms per line, about 2.2–2.6 GB per process;
   - **fix 1 tried (2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold of 0.974, and item 5 still fails (98.77–98.96% on three test sets);
-  - fixes 2 and 3 wait for the owner's decision.
+  - **fix 2 checked (2026-11-19):** its simulated ceiling, confirmed on the phone, is 98.92% on Pride and Prejudice, so it cannot pass item 5;
+  - fix 3 waits for the owner's decision.
 - **Downloads 1–2:** on hold.

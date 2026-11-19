@@ -1,0 +1,65 @@
+{
+ "date": "2026-11-19",
+ "what": "phase 2, fix 2 probe: 16-bit weights",
+ "ceiling, simulated (16-bit activations with QAIRT's ranges, unrounded weights), all 757 scenes": {
+  "threshold": 0.977,
+  "base": "runs/v3",
+  "other": "runs/v3-sim-ceiling-w16",
+  "pdnc-TheAgeOfInnocence": {
+   "lines": 2873,
+   "same_answer_at_threshold": 0.9882,
+   "same_top_name": 0.9885,
+   "max_p_name_difference": 0.1652
+  },
+  "pdnc-PrideAndPrejudice": {
+   "lines": 3906,
+   "same_answer_at_threshold": 0.9892,
+   "same_top_name": 0.9821,
+   "max_p_name_difference": 0.2995
+  },
+  "pdnc-HardTimes": {
+   "lines": 4427,
+   "same_answer_at_threshold": 0.9916,
+   "same_top_name": 0.9846,
+   "max_p_name_difference": 0.3115
+  },
+  "pdnc-OliverTwist": {
+   "lines": 6195,
+   "same_answer_at_threshold": 0.9947,
+   "same_top_name": 0.9822,
+   "max_p_name_difference": 0.177
+  },
+  "harness-en12": {
+   "lines": 733,
+   "same_answer_at_threshold": 0.9905,
+   "same_top_name": 0.9809,
+   "max_p_name_difference": 0.1451
+  }
+ },
+ "phone, all graphs with 16-bit weights, bucket 1024 only (219 scenes, 3,147 lines)": {
+  "same answers as v3 at 0.977 on those lines": {
+   "phone, 16-bit weights": 99.24,
+   "sim, unrounded weights": 99.24,
+   "phone, 8-bit min-max": 99.14,
+   "sim, 8-bit min-max": 98.92
+  },
+  "ms per scene": 277.3,
+  "ms per scene with 8-bit weights (55ea70a)": 172.8,
+  "ms per call, attention / MLP": [
+   8.51,
+   2.14
+  ],
+  "ms per call with 8-bit weights, attention / MLP": [
+   5.18,
+   0.96
+  ],
+  "profile, ms per call": {
+   "wall": 5.325,
+   "accelerator": 3.512,
+   "overhead": 1.813
+  },
+  "context binary MB": 237.5,
+  "context binary MB with 8-bit weights": 127.1,
+  "MemAvailable drop after loading MB": 1017
+ }
+}

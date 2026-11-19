@@ -8,7 +8,8 @@
 # Variants (phase 2, fix 1: the quantiser's own options), all optional:
 #   VARIANT=name   outputs go to dlc/<name>/, ctx/<name>/ and logs/<name>/ instead of the baseline's folders
 #   QARGS="..."    extra qairt-quantizer options, e.g. "--param_quantizer_calibration mse"
-#   ONLY="g1 g2"   quantise only these graphs, and build no context binary (for comparing encodings)
+#   ONLY="g1 g2"   quantise only these graphs, and build no context binary (for comparing encodings), or with
+#                  ONLY_CTX=name one context binary of just those graphs
 #   PARTS=N        N context binaries of consecutive layers instead of one (see below)
 # The fp32 DLCs are kept in fp32/T<T>/ and reused, and every quantised DLC's encodings are dumped as JSON
 # (--dump_encoding_json) next to it.
@@ -66,7 +67,7 @@ t0=$(date +%s)
 printf '%s\n' "${graphs[@]}" | ONE= xargs -P "$JOBS" -I{} env ONE={} "$0" "$T" \
   || { echo "some graphs failed" >&2; exit 1; }
 echo "== T$T: ${#graphs[@]} graphs quantised in $(( $(date +%s) - t0 )) s"
-[ -z "${ONLY:-}" ] || exit 0
+[ -z "${ONLY:-}" ] || [ -n "${ONLY_CTX:-}" ] || exit 0
 
 # The context binaries: one per bucket, or with PARTS=N, N binaries of consecutive layers (branches_T<T>_p<k>.bin).
 # QNN must map a whole context into the HTP's process at once, and sizes it with every graph's own spill-fill buffer
@@ -96,9 +97,11 @@ EOF
 
 PARTS=${PARTS:-1}
 L=$(( ${#graphs[@]} / 2 ))
-rm -f "$CTXD/branches_T$T.bin" "$CTXD"/branches_T${T}_p*.bin
+[ -n "${ONLY:-}" ] || rm -f "$CTXD/branches_T$T.bin" "$CTXD"/branches_T${T}_p*.bin
 t0=$(date +%s)
-if [ "$PARTS" = 1 ]; then
+if [ -n "${ONLY:-}" ]; then  # ONLY_CTX=name: one context binary of just these graphs (a probe)
+  build "$ONLY_CTX" "${graphs[@]}"
+elif [ "$PARTS" = 1 ]; then
   build "branches_T$T" "${graphs[@]}"
 else
   for k in $(seq 0 $(( PARTS - 1 ))); do

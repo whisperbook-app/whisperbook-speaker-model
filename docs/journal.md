@@ -402,3 +402,41 @@ Not tried:
   - whether 16-bit weights (fix 2) run on v73;
   - whether a W8A16-aware fine-tune (fix 3) recovers item 5;
   - how stable item 4 is across runs.
+
+## Fix 2, checked first: the ceiling of 16-bit weights (phase 2): 2026-11-19
+
+**What it is:**
+- The owner chose fix 2, with its ceiling checked first ("okey lets go with that", 2026-11-19).
+- The check: if every weight were exact and only the activations stayed at 16 bits, would agreement reach 99%? If not, no choice of 16-bit layers can pass item 5, and the layer sweep is skipped.
+- v3's weights are unchanged. There is no training, so there is no validation loss.
+
+**Config:**
+- the Mac: `compress/htp_encoder.py predict --model torch-a16-branches --acts w-minmax` (QAIRT's own activation ranges, unrounded weights);
+- the phone: `VARIANT=w16-all QARGS="--weights_bitwidth 16" compress/qnn/convert_branches.sh 1024`, then `bench/htp/run.sh` on the 219 scenes of 1,024 tokens.
+
+**Measured** (`eval/results/fix2-w16-probe.json`, `agree-` and `phase1-v3-sim-ceiling-w16.json`):
+
+| | Validation / P&P / Hard Times / Oliver Twist / harness | Own threshold | P&P | Dickens | Cast-eval |
+|---|---|---|---|---|---|
+| Ceiling, simulated: 16-bit activations, exact weights | 98.82 / **98.92** / 99.16 / 99.47 / 99.05 | 0.975 | 0.986 / 0.320 | 0.985 / 0.311 | 50 / 0 |
+| Phone with 8-bit percentile weights (fix 1) | 98.26 / 98.95 / 98.96 / 99.16 / 98.77 | 0.974 | 0.986 / 0.324 | 0.985 / 0.314 | 52 / 0 |
+
+- **The ceiling misses 99% on Pride and Prejudice** (98.92%). Even exact weights do not pass item 5, so **fix 2 cannot pass it.** The remaining disagreement comes from the 16-bit activations.
+- **The simulation is confirmed on the phone.** On the 3,147 lines of the 1,024-token scenes:
+  - the phone with 16-bit weights in every graph: 99.24%;
+  - the simulation with exact weights: 99.24%, the same;
+  - 8-bit min-max weights: 99.14% on the phone and 98.92% in simulation.
+- **QAIRT 2.44 and the v73 HTP accept 16-bit weights** (symmetric, per channel), at a cost:
+  - 277 ms per scene against 173;
+  - attention calls 8.5 ms against 5.2, MLP calls 2.1 ms against 1.0;
+  - per-call overhead 1.81 ms against 0.18;
+  - the 1,024 context is 237 MB against 127.
+
+**Verdict:**
+- **Measured: fix 2 cannot pass item 5.** Its simulated ceiling is 98.92% on Pride and Prejudice, and the simulation reproduces the phone. The layer sweep was not run.
+- **Proposed, for the owner:**
+  - fix 3 (a fine-tune with the 16-bit activation rounding and the 8-bit weights simulated, and v3's outputs as targets) is the remaining fix of the three;
+  - a cheap Mac diagnosis would show which activation tensors cost the agreement before choosing. Keeping those tensors off the HTP, or splitting their massive channels as already done for three MLP outputs, would be a change of design, not one of the three fixes.
+- **Unknown:**
+  - which activations cost the most;
+  - whether a fine-tune recovers item 5.
