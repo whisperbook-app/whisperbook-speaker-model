@@ -1,0 +1,144 @@
+{
+ "date": "2026-11-19",
+ "device": "Nothing A024, soc SM8735, android 17",
+ "runner": "bench/htp/wb_htp_ranker.c (QAIRT 2.44.0.260225, libQnnHtp in-process; heads on ONNX Runtime 1.28.2, the app's)",
+ "design": "per layer: attention and MLP graphs on the HTP (W8A16, uint16 I/O); residual stream, norms, embedding and heads on the CPU in fp32",
+ "scenes": 757,
+ "lines": 18134,
+ "runs": {
+  "final": {
+   "setting": "1 CPU thread, burst vote (default)",
+   "processes": {
+    "1024+1536": {
+     "buckets": {
+      "T1024": {
+       "scenes": 219,
+       "lines": 3147,
+       "ms_per_scene": 172.8,
+       "median_ms_per_scene": 172.1,
+       "htp_attention_ms": 114.0,
+       "htp_mlp_ms": 21.2,
+       "cpu_norms_quantisation_ms": 19.8,
+       "heads_ms": 17.3,
+       "embedding_ms": 0.6
+      },
+      "T1536": {
+       "scenes": 522,
+       "lines": 14489,
+       "ms_per_scene": 324.1,
+       "median_ms_per_scene": 325.3,
+       "htp_attention_ms": 233.3,
+       "htp_mlp_ms": 27.9,
+       "cpu_norms_quantisation_ms": 31.7,
+       "heads_ms": 30.4,
+       "embedding_ms": 0.8
+      }
+     },
+     "seconds": 207.0,
+     "lines": 17636,
+     "context_load_ms": 1125,
+     "VmHWM_MB": 367,
+     "MemAvailable_drop_after_loading_MB": 2221,
+     "MemAvailable_drop_at_end_MB": 2612
+    },
+    "2048": {
+     "buckets": {
+      "T2048": {
+       "scenes": 16,
+       "lines": 498,
+       "ms_per_scene": 888.4,
+       "median_ms_per_scene": 887.2,
+       "htp_attention_ms": 485.0,
+       "htp_mlp_ms": 42.2,
+       "cpu_norms_quantisation_ms": 310.3,
+       "heads_ms": 48.5,
+       "embedding_ms": 2.3
+      }
+     },
+     "seconds": 14.2,
+     "lines": 498,
+     "context_load_ms": 950,
+     "VmHWM_MB": 304,
+     "MemAvailable_drop_after_loading_MB": 1729,
+     "MemAvailable_drop_at_end_MB": 1893
+    }
+   },
+   "total_seconds": 221.2,
+   "ms_per_line": 12.2,
+   "ms_per_scene": 292.2
+  },
+  "final-spin": {
+   "setting": "4 spinning CPU threads, burst vote",
+   "processes": {
+    "1024+1536": {
+     "buckets": {
+      "T1024": {
+       "scenes": 219,
+       "lines": 3147,
+       "ms_per_scene": 168.1,
+       "median_ms_per_scene": 166.1,
+       "htp_attention_ms": 117.3,
+       "htp_mlp_ms": 21.7,
+       "cpu_norms_quantisation_ms": 10.6,
+       "heads_ms": 18.0,
+       "embedding_ms": 0.5
+      },
+      "T1536": {
+       "scenes": 522,
+       "lines": 14489,
+       "ms_per_scene": 319.8,
+       "median_ms_per_scene": 319.4,
+       "htp_attention_ms": 238.0,
+       "htp_mlp_ms": 28.8,
+       "cpu_norms_quantisation_ms": 16.8,
+       "heads_ms": 35.5,
+       "embedding_ms": 0.7
+      }
+     },
+     "seconds": 203.7,
+     "lines": 17636,
+     "context_load_ms": 1097,
+     "VmHWM_MB": 372,
+     "MemAvailable_drop_after_loading_MB": 2240,
+     "MemAvailable_drop_at_end_MB": 2484
+    },
+    "2048": {
+     "buckets": {
+      "T2048": {
+       "scenes": 16,
+       "lines": 498,
+       "ms_per_scene": 609.4,
+       "median_ms_per_scene": 609.6,
+       "htp_attention_ms": 479.0,
+       "htp_mlp_ms": 39.0,
+       "cpu_norms_quantisation_ms": 46.0,
+       "heads_ms": 43.5,
+       "embedding_ms": 1.9
+      }
+     },
+     "seconds": 9.8,
+     "lines": 498,
+     "context_load_ms": 1044,
+     "VmHWM_MB": 305,
+     "MemAvailable_drop_after_loading_MB": 1695,
+     "MemAvailable_drop_at_end_MB": 1873
+    }
+   },
+   "total_seconds": 213.5,
+   "ms_per_line": 11.77,
+   "ms_per_scene": 282.0
+  }
+ },
+ "per_call_overhead": {
+  "scenes": 60,
+  "calls": 2640,
+  "wall_ms": 4.933,
+  "qnn_execute_ms": 4.928,
+  "rpc_execute_ms": 4.897,
+  "qnn_accelerator_ms": 4.794,
+  "accelerator_ms": 4.75,
+  "overhead_ms_per_call": 0.183,
+  "overhead_ms_per_scene_44_calls": 8.1,
+  "note": "QNN basic profiling, buckets 1024 and 1536, first 60 scenes in book order; overhead = wall time of graphExecute minus the HTP's 'Accelerator (execute) time'"
+ }
+}

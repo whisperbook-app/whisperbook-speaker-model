@@ -81,7 +81,12 @@ The goal here is a **small English model that names the speaker of the lines the
 **Phase 2: small and fast.** *Status, 2026-11-19:* started. **Decided (owner):** the margin against v3 (items 1–5 of `docs/phase-2.md`), and the phone's NPU (Hexagon HTP v73) as the target. **Measured:** v3 as fp32 ONNX gives PyTorch's answers on every line. Dynamic int8 for the CPU fails the margin (93–97% the same answers) and is kept as the baseline. The HTP route is QNN direct, QAIRT 2.44, W8A16 (proposed).
   - **Measured on the Mac:** QAIRT converts the encoder for v73. Ettin's massive activations (up to ±37,000) make a 16-bit residual stream too coarse.
   - **With the residual stream on the CPU** (simulated), v3's accuracy holds, but agreement is 98.7–99.2%, against the 99% bar.
-  - Nothing has run on the phone yet. See `docs/phase-2.md`.
+  - **Decided (owner, 2026-11-19):** go to the phone with that design.
+  - **Measured on the phone (Nothing Phone (3), 2026-11-19),** all 757 scenes of the check, with 22 attention and 22 MLP graphs per bucket on the HTP and the residual stream on the CPU:
+    - the phone gives the simulation's answers: 98.6–99.2% the same answers as v3;
+    - under the protocol, the threshold moves from 0.977 to 0.982. Precision and coverage pass, but cast-eval is 41 right against the 45 needed, so **items 4 and 5 of the margin fail**;
+    - 292 ms per scene, 12.2 ms per line; about 2.2–2.6 GB of memory per process. The three buckets do not fit in the HTP at once.
+  - See `docs/phase-2.md`.
 - Shrink to 68M or 32M (smaller Ettin, or distilling the 150M model), export to ONNX at 8-bit, and verify it gives the same answers as the original.
 - Measure seconds per line and peak memory on a phone.
 - *Check:* accuracy within an agreed margin of the 150M model; speed and memory acceptable on the owner's phone.

@@ -18,3 +18,5 @@ bench/android/run.sh <serial> 4 int8                                 # needs the
 | `android/run.sh` | Needs a serial and always uses `adb -s <serial>`. It pushes everything to `/data/local/tmp/wb-ranker-bench`, runs, pulls the output to `work/bench/`, and deletes the folder on the phone. No Gradle tasks. |
 
 **Not measured here:** tokenising and building Cast's inputs. Phase 3 does those in Rust.
+
+**The NPU route** (v3 on the phone's HTP, measured 2026-11-19) is in [`htp/`](htp/README.md). This CPU benchmark was prepared but never run on the phone; the owner chose the HTP instead.

@@ -275,3 +275,62 @@ Results files: `eval/results/phase1-v3-htp-{fp32,w8a16sim,branches-sim}.json`, `
   - whether qairt-quantizer's own encodings behave like these simulations;
   - the HTP's real outputs;
   - speed and memory on the phone. Nothing has run on the phone.
+
+## v3 on the phone's HTP: branch graphs and the in-process runner (phase 2): 2026-11-19
+
+**What it is:**
+- The owner's decision on 2026-11-19: "Yes, go to the phone", with the residual stream on the CPU.
+- v3's weights, unchanged, run on the Nothing Phone (3) (SM8735, HTP v73, Android 17).
+- Each layer's attention and MLP branch is its own HTP graph, 44 per bucket (1,024, 1,536 and 2,048 tokens), W8A16 by qairt-quantizer 2.44.
+- Each graph is calibrated on its own fp32 inputs from 48 training and validation scenes per bucket, never the test novels.
+- The layer-7, 11 and 15 MLPs output the 6 massive channels separately, each output with its own 16-bit range.
+- On the CPU in fp32: the embedding lookup, the norms, the residual adds, and `heads.onnx`, which is the final norm, the pooling and the heads, on the app's ONNX Runtime 1.28.2.
+- The runner (`bench/htp/wb_htp_ranker.c`) calls QNN in-process with shared rpcmem buffers and the burst power vote.
+- There is no training, so there is no validation loss.
+
+**Config:**
+- `compress/htp_branches.py export` / `calib`;
+- `compress/qnn/convert_branches.sh 1024`, `1536`, and `PARTS=4 … 2048`;
+- `bench/htp/check.sh <serial> final`;
+- `compress/htp_branches.py collect`.
+
+**Measured.** All 757 scenes of the check, 18,134 lines.
+
+| | Same answers as v3 at 0.977 | Threshold set on validation | Pride and Prejudice | Dickens | Cast-eval, 97 spans | Margin |
+|---|---|---|---|---|---|---|
+| Simulation (torch, previous entry) | 98.4% / 98.9% / 98.7% / 99.2% / 98.9% | 0.977 | 0.984 / 0.315 | 0.985 / 0.306 | 50 / 0 | items 2–4 pass; item 5 fails |
+| **Phone, HTP** | 98.2% / **98.9%** / **98.6%** / 99.2% / **98.9%** | **0.982** | 0.987 / 0.294 | 0.985 / 0.291 | **41** / 0 | items 2–3 pass; **items 4–5 fail** |
+
+The agreement figures are validation, Pride and Prejudice, Hard Times, Oliver Twist and the harness book, in that order. Results files: `eval/results/agree-v3-htp-phone.json`, `phase1-v3-htp-phone.json` and `phone-v3-htp.json` (time and memory).
+
+- **The phone matches the simulation.** It agrees with the simulation on 98.6–99.3% of answers. Its own agreement with v3 is within 0.2 points of the simulation's.
+- **Item 4 fails because the threshold moved.**
+  - At 0.977, the phone's open-line precision on The Age of Innocence is 0.949, so the protocol picks 0.982, where cast-eval is 41.
+  - v3 at 0.982 would get 42, and the simulation 43.
+  - At 0.977 (a diagnostic only), the phone gives cast-eval 49 / 0, Pride and Prejudice 0.985 / 0.315 and Dickens 0.985 / 0.307.
+- **Time (item 6):**
+  - 173 ms per scene at 1,024 tokens, 324 ms at 1,536 and 888 ms at 2,048: 292 ms per scene and **12.2 ms per line** overall;
+  - with four spinning CPU threads, 11.8 ms per line;
+  - attention is 70% of the time;
+  - the per-call overhead is **0.18 ms** (4.93 ms of wall time against 4.75 ms on the HTP), about 8 ms per scene, 3%.
+- **Memory (item 6):**
+  - VmHWM 367 MB and 304 MB in the two processes;
+  - MemAvailable falls by 2.2–2.6 GB (1,024 and 1,536 loaded) and 1.7–1.9 GB (2,048).
+- **Found on the way:**
+  - **The three buckets do not fit in the HTP at once.** The 2,048 bucket in one binary was estimated at 4.04 GB; in four parts it loads only alone.
+  - **Sharing one spill-fill buffer halves the 1,536 bucket's memory**, from 2.6 GB to 1.3 GB.
+  - **The CPU part depends on the CPU's clock.** At 2,048, attention calls outlast QNN's 10 ms polling window, the core slows down, and the CPU part goes from about 30 ms to 310 ms.
+  - **Sleeping OpenMP threads are slower than one thread.**
+
+**Verdict:**
+- **Measured: the branch design runs on the phone and gives the simulation's answers. It fails margin items 4 and 5,** as the simulation predicted for item 5. Item 4 is lost to a one-step move of the threshold.
+- **Proposed** (the three fixes, in cost order, none applied; they wait for the owner):
+  1. qairt-quantizer's calibration options;
+  2. 16-bit weights on the most sensitive matmuls;
+  3. a W8A16-aware fine-tune of v3.
+- **Proposed for speed and memory:** banded attention in the 14 local layers.
+- **Unknown:**
+  - energy and heat over a whole book;
+  - speed inside the app;
+  - whether the fixes recover item 5;
+  - whether QAIRT 2.52 does better.

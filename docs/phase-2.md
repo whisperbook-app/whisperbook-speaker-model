@@ -49,7 +49,7 @@ The owner's phone is a Nothing Phone (3) (model A024), with:
 
 The owner's `zimage-phone` project records that this SoC has FP16 disabled on the HTP, so the HTP works in fixed point only.
 
-## The HTP route: proposed
+## The HTP route: built and run on the phone
 
 **QNN direct, as `zimage-phone` runs a transformer on this phone.** Its notes and code were read on 2026-11-19, and nothing in that repository was written to.
 
@@ -65,14 +65,14 @@ The owner's `zimage-phone` project records that this SoC has FP16 disabled on th
 | QuantSim on the Mac | ONNX Runtime's static QDQ model, calibrated the same way (int8 per-channel weights, uint16 activations), run through the agreement check and the phase-1 check | A Mac-side stand-in for the HTP's arithmetic. The HTP's own output is then compared with it on the phone. |
 | Phone runs | `adb -s <serial>` only. QAIRT libraries and binaries go to `/data/local/tmp` only and are never committed. | The owner's rules |
 
-**Unknown until tried:**
-- whether QAIRT converts Ettin's rotary embeddings, its exact-erf GELU in the GeGLU, its bias-free LayerNorm and the embedding Gather;
-- the HTP's time for full 2,048² attention per head on 22 layers;
-- how far W8A16 moves the answers.
+**What was unknown, now measured (2026-11-19):**
+- QAIRT 2.44 converts every op: the rotary embeddings, the exact-erf GELU, the bias-free LayerNorm and the embedding Gather.
+- Full 2,048² attention takes 22 ms per layer on the HTP, but its spill-fill memory is too large for all three buckets to be loaded at once (see "v3 on the phone's HTP").
+- W8A16 on the phone moves the answers as much as the simulation did: 98.6–99.2% the same answers as v3.
 
-## HTP measurements so far (2026-11-19)
+## HTP measurements on the Mac (2026-11-19)
 
-**Measured on the Mac.** The HTP itself has not run yet. Details are in the journal's entry "v3 on the HTP, W8A16".
+**Measured on the Mac**, before the phone. Details are in the journal's entry "v3 on the HTP, W8A16".
 
 - **The static encoder is exact in fp32.** The three buckets, with the −40 padding bias, give v3's answers on every line.
 - **QAIRT 2.44 converts the 1,024-token encoder** for v73, with no unsupported op: a 198.5 MB W8A16 context binary.
@@ -90,13 +90,97 @@ The owner's `zimage-phone` project records that this SoC has FP16 disabled on th
   That meets items 2–4 of the margin. Agreement is 98.9% on Pride and Prejudice, 98.7% on Hard Times, 99.2% on Oliver Twist and 98.9% on the harness book: **0.1–0.3 points short of item 5's 99%**.
 - **The remaining gap is mostly the 8-bit weights.** Int8 weights alone, with fp32 activations, give 98.5–99.6%.
 
-**Proposed next steps:**
-1. **Close the last 0.1–0.3 points.** First, check whether qairt-quantizer's own encodings (it has more options than these simulations) do better. Then try 16-bit weights on the few most sensitive matmuls, if the HTP v73 accepts them; that is unknown. Then a short fine-tune of v3 with the W8A16 rounding simulated and v3's own outputs as targets.
-2. **Build the branch graphs:** 22 attention and 22 MLP graphs per bucket, with weight-sharing contexts of at most 64 graphs each.
-3. **Write the in-process runner:** C, dlopen `libQnnHtp.so`, about 44 graph calls per scene, with the residual stream in fp32.
-4. **First phone run,** with the owner's go-ahead:
-   - the 1,024-token whole-encoder binary that already exists, for a first speed reading;
-   - then the branch version, for speed and memory.
+## v3 on the phone's HTP (measured 2026-11-19)
+
+**Decided (owner, 2026-11-19):** "Yes, go to the phone", with the residual stream on the CPU. Details are in the journal's entry "v3 on the phone's HTP".
+
+**What runs** (`compress/htp_branches.py`, `compress/qnn/convert_branches.sh`, `bench/htp/`):
+- **On the HTP:** each layer's attention branch and MLP branch as separate graphs, 44 per bucket.
+  - W8A16 by qairt-quantizer, each graph calibrated on its own fp32 inputs from 48 training and validation scenes per bucket.
+  - Inputs and outputs are uint16.
+  - Context binaries: 127 MB (1,024), 147 MB (1,536), and four parts of 34–41 MB (2,048).
+- **On the CPU, fp32:** the embedding lookup, the norms and the residual adds (NEON, one thread), and `heads.onnx` on the app's ONNX Runtime 1.28.2.
+- **The runner:** QNN called in-process (`libQnnHtp.so` from QAIRT 2.44), with shared rpcmem buffers and zimage-phone's burst power vote.
+- **The phone:** Nothing Phone (3), SM8735, Android 17, over wireless adb with `-s <serial>`. Files go to `/data/local/tmp/wb-ranker-htp` only.
+- **The scenes:** all 757 of the check (18,134 lines), run in two processes. The three buckets do not fit in the HTP at once (see "Limits").
+
+**Accuracy, measured.** The phone matches the simulation, not v3:
+
+| Same answers as v3 at 0.977 | Validation | Pride and Prejudice | Hard Times | Oliver Twist | Harness book |
+|---|---|---|---|---|---|
+| Phone (HTP) | 98.2% | 98.9% | 98.6% | **99.2%** | 98.9% |
+| Simulation (torch, Mac) | 98.4% | 98.9% | 98.7% | 99.2% | 98.9% |
+| Phone against the simulation | 98.6% | 98.8% | 98.9% | 99.3% | 99.2% |
+
+**The margin, under the protocol.** The threshold is set again on The Age of Innocence, and it moves from 0.977 to **0.982**:
+
+| Item | Phone | Bar | |
+|---|---|---|---|
+| 2. Precision | Pride and Prejudice 0.987, Dickens 0.985 | ≥ 0.95 | passes |
+| 3. Coverage | Pride and Prejudice 0.294, Dickens 0.291 | ≥ 0.287 and ≥ 0.276 | passes |
+| 4. Cast-eval, 97 spans | **41** right, 0 wrong | ≥ 45 | **fails** |
+| 5. Same answers as v3 | 98.6–99.2% | ≥ 99% on each test set | **fails** on Pride and Prejudice, Hard Times and the harness book |
+
+**Why item 4 fails (measured).**
+- At 0.977, the phone's open-line precision on The Age of Innocence is **0.949**, just under 0.95, so the threshold steps up to 0.982.
+- At 0.982, cast-eval drops to 41. v3 itself would get 42 at that threshold, and the simulation 43.
+- At 0.977 (a diagnostic, not the protocol), the phone gives:
+  - Pride and Prejudice 0.985 / 0.315;
+  - Dickens 0.985 / 0.307;
+  - cast-eval 49 right, 0 wrong.
+
+**Speed, measured (item 6).** Milliseconds per scene, with one CPU thread and the burst vote:
+
+| Bucket | Scenes | Per scene | HTP attention | HTP MLP | CPU norms and quantising | Heads |
+|---|---|---|---|---|---|---|
+| 1,024 | 219 | 173 | 114 | 21 | 20 | 17 |
+| 1,536 | 522 | 324 | 233 | 28 | 32 | 30 |
+| 2,048 | 16 | 888 | 485 | 42 | 310 | 49 |
+| All | 757 | **292** (12.2 ms per line) | | | | |
+
+- **Attention takes 70% of the time.** Calls take 5.2 ms at 1,024 tokens, 10.6 ms at 1,536 and 22 ms at 2,048. MLP calls take 1.0–1.9 ms.
+- **The per-call overhead is 0.18 ms** (QNN profiling, 2,640 calls): 4.93 ms of wall time per call against 4.75 ms on the HTP. That is 8 ms per scene over 44 calls, about 3%.
+- **The CPU part depends on the CPU's clock.** At 2,048 tokens, the attention calls outlast QNN's 10 ms polling window, so the thread sleeps and the core slows down. The CPU part goes from about 30 ms to 310 ms.
+  - With four spinning threads, which keep the cores busy, the 2,048 bucket takes 609 ms per scene, and the whole check 11.8 ms per line.
+  - An app could ask for a fast clock through Android's performance hints. A shell binary cannot set a utilisation clamp ("Operation not permitted").
+- **Loading the contexts takes 1.1 s** for 1,024 and 1,536 together, and 0.95 s for 2,048.
+
+**Memory, measured (item 6):**
+
+| Process | VmHWM | Fall in MemAvailable after loading | At the end |
+|---|---|---|---|
+| Buckets 1,024 and 1,536 | 367 MB | 2.2 GB | 2.6 GB |
+| Bucket 2,048 | 304 MB | 1.7 GB | 1.9 GB |
+
+MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy. VmHWM covers the CPU side only.
+
+**Limits found on the phone:**
+- **The three buckets do not fit in the HTP at once.** QNN maps each context into an HTP process and reserves room for every graph's own spill-fill buffer, even when the runner shares one.
+  - The 2,048 bucket in one binary was estimated at 4.04 GB and did not load.
+  - Split in four parts, it loads alone but not next to the other two buckets.
+  - The 2,048 bucket's spill-fill comes from its 12 × 2,048 × 2,048 attention scores: up to 121 MB per graph.
+- **Sharing one spill-fill buffer across all graphs** (a QNN context group) halves the 1,536 bucket's memory, from 2.6 GB to 1.3 GB. The answers are identical.
+- **The local layers compute full attention.** In 14 of the 22 layers, the T × T score matrix is computed although only ±64 tokens are used.
+- **QAIRT 2.44's known miscompile** (a broadcast Mul then a residual Add) did not show. Layer by layer on one scene, the phone is 1–3% off fp32 in layers 0–6. The larger gaps from layer 7 on also appear when only the weights are rounded to 8 bits in torch. For example, at layer 15, channel 289: fp32 −19,335, torch with int8 weights −11,917, the phone −9,424.
+
+**The three fixes for agreement, in cost order (proposed, none applied):**
+1. **qairt-quantizer's options.**
+   - What: other calibration methods (percentile, SQNR), calibrating each bucket on all three buckets' scenes as the simulation did, or more calibration scenes.
+   - Cost: about 15 minutes of conversion per bucket on the Mac, then 4 minutes on the phone.
+   - It may not help much: the phone already matches the simulation, so the loss comes mostly from the 8-bit weights, not from the activation encodings.
+2. **16-bit weights on the most sensitive matmuls**, such as the MLPs of layers 7, 11 and 15, where int8 weights halve a massive value.
+   - Unknown: whether the v73 HTP runs 16-bit-weight matmuls, and at what speed.
+   - Cost: about a day.
+3. **A W8A16-aware fine-tune of v3**: train with the 8-bit rounding simulated, with v3's own outputs as targets, then export, convert and check again.
+   - Cost: the most, about days.
+
+**Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
+
+**Unknown:**
+- energy and battery use;
+- heat over a whole book;
+- speed inside the app, with performance hints;
+- whether QAIRT 2.52 does better.
 
 ## CPU baseline: v3 as ONNX (measured 2026-11-19)
 
@@ -131,11 +215,12 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
 
 ## Status
 
-- **Margin:** items 1–5 decided (owner, 2026-11-19); item 6 open until the phone is measured.
+- **Margin:** items 1–5 decided (owner, 2026-11-19). Item 6 (speed and memory) is now measured on the phone; whether it is acceptable is the owner's call.
 - **Target:** the HTP (owner, 2026-11-19).
 - **CPU int8:** measured; fails the margin. It is kept as the baseline.
-- **HTP:**
-  - converted (1,024 bucket, whole encoder);
-  - the CPU-residual design is simulated, and is 0.1–0.3 points short of 99% agreement;
-  - not run on the phone.
+- **HTP, branch design on the phone (measured 2026-11-19):**
+  - items 2 and 3 pass;
+  - **items 4 and 5 fail:** cast-eval 41 against 45 after the threshold moves to 0.982, and 98.6–99.2% agreement against 99%;
+  - 292 ms per scene, 12.2 ms per line, about 2.2–2.6 GB per process;
+  - the three fixes above wait for the owner's decision.
 - **Downloads 1–2:** on hold.
