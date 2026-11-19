@@ -662,3 +662,4 @@ Mean KL in the same order:
 - **Decided (owner, 2026-11-19, "Yes, use ort",** relayed by the session "Long book UX and semantic sharding"): Cast runs the model through `ort`. It loads the app's own ONNX Runtime 1.28.2 for the CPU part and for the fp32 CPU fallback. The NPU calls need a thin bridge to QNN's C API in any case.
 - **Not done:** nothing downloaded. The download (proposed: `ort` and `ort-sys` 2.0.0-rc.13, `load-dynamic` and `api-28`) waits for the owner's approval, and no phase-3 code starts before it.
 - **Recorded** in `HANDOFF.md` (working rules, open decision 1).
+- **Update, 2026-11-19:** the owner approved the download ("Yes, download"). `ort` and `ort-sys` 2.0.0-rc.13, `libloading` 0.9.0 and `smallvec` 1.15.2 are in Cast's offline cache (checked here: the four `.crate` files are present). Recorded in `HANDOFF.md`'s working rule. Phase-3 code waits for the owner.

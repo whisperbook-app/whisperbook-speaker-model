@@ -120,8 +120,8 @@ The goal here is a **small English model that names the speaker of the lines the
 - **Rust inference in Cast uses `ort` (decided, owner, 2026-11-19, "Yes, use ort").**
   - It loads the ONNX Runtime library the Android app already ships (1.28.2), for the CPU part (heads, norms) and for the fp32 CPU fallback.
   - The NPU calls need a thin bridge to QNN's C API whichever crate is used.
-  - `ort` is not in the offline cache. Its download waits for the owner's approval. Proposed, not yet checked here: `ort` and `ort-sys` 2.0.0-rc.13 with `default-features = false` and the features `std`, `load-dynamic` and `api-28`; new dependencies `libloading` 0.9.0 and `smallvec` 1.15.2.
-  - No phase-3 code until that download is approved.
+  - **Cached (owner approved the download, 2026-11-19, "Yes, download"):** `ort` and `ort-sys` 2.0.0-rc.13, `libloading` 0.9.0 and `smallvec` 1.15.2 are in Cast's offline cache, `wb-worktrees/.cargo-homes/cast`. Use them with `default-features = false` and the features `std`, `load-dynamic` and `api-28`. Build with `CARGO_HOME=<that path> cargo … --offline`, so that only the cached versions resolve. `cargo fetch` also cached ndarray 0.17.2 and its dependencies (about 458 KB), which are not in the build tree.
+  - Phase-3 code waits for the owner's go-ahead.
 - **Python with `uv`; Docker for data preparation and tests.** Training runs natively on the Mac, because Docker on macOS cannot use the Apple GPU.
 - **Report what was measured, what is proposed and what is unknown,** each kept apart. Visually check any figure or document before calling it done.
 - **Commit only when the owner asks; never push.** Nothing is merged into another repository's `main` without the owner's go-ahead.
