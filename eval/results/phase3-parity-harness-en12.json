@@ -1,7 +1,7 @@
 {
  "book": "harness-en12",
  "chapters": 11,
- "seconds": 327.7,
+ "seconds": 230.8,
  "scenes": {
   "scenes": 29
  },
@@ -13,7 +13,7 @@
   "same answer (rules first, 0.977)": 733
  },
  "max |p difference|": 9.953975677490234e-06,
- "median |p difference|": 7.748603820800781e-07,
+ "median |p difference|": 8.344650268554688e-07,
  "decisions": {
   "narrator": 473,
   "unknown": 489,
@@ -67,5 +67,6 @@
   "The model named 4 speaker(s) the rules left open, mapped to candidates by label 4, by the name without its title 0, by surname 0.",
   "The model named 22 speaker(s) the rules left open, mapped to candidates by label 22, by the name without its title 0, by surname 0.",
   "The model named 7 speaker(s) the rules left open, mapped to candidates by label 7, by the name without its title 0, by surname 0."
- ]
+ ],
+ "onnx_runtime_device_policy": "PreferCPU (ort's default MaxEfficiency overridden)"
 }

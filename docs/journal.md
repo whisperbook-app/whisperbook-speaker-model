@@ -718,3 +718,27 @@ Mean KL in the same order:
   - the Android build;
   - the HTP bridge.
 - **Update, 2026-11-19 (owner, "Commit Cast branch"):** committed as Cast `9b5948b` on `handoff/en-speaker-ranker`: version 1.2.0, README updated, fmt, clippy and `cargo test --locked` passing. Not pushed.
+
+## Phase 3, checkpoint 3: Cast on Android (phase 3): 2026-11-20
+
+**What it is:** Cast with `en-speaker-ranker-v1`, built for the phone (owner, "Android build next"). The harness book's whole chain was replayed in one warm process with the app's ONNX Runtime.
+
+**Config:**
+- `bench/cast/build_android.sh`: offline, the app's toolchain called directly;
+- `eval/phase3_parity.py --emit`;
+- `bench/cast/run_phone.sh <serial> work/phase3/phone-harness-en12`.
+
+**Measured** (`eval/results/phase3-cast-phone.json`, `phase3-parity-*.json`):
+- **Build:** `libwhisperbook_cast.so` is 10.7 MB, needs only `libdl`, `libm` and `libc`, and has 16 KB-aligned segments.
+- **Phone:** 25 of 25 calls complete; the 12 attribute calls take 63.0 s for 733 lines (86 ms per line, the graph's own speed) at 1.0 GB peak; all 12 attribution outputs are byte-identical to the Mac's.
+- **Bugs found and fixed (uncommitted in the Cast worktree):**
+  - warm calls failed on Cast's 32 MiB limit;
+  - `ort`'s default device policy (MaxEfficiency) put parts of the graph on Core ML on the Mac, 5 times slower. It is now `PreferCPU`, and the Mac runs at 19 ms per line.
+- **Parity after the fixes:** 2,873 of 2,873 and 733 of 733 answers equal to v3's; cast-eval 50 right, 0 wrong.
+
+**Verdict:**
+- **Measured:** the CPU path runs on the phone in Cast's own code at the graph's speed and memory, with the same answers as the Mac.
+- **Unknown:**
+  - the speed inside the app;
+  - energy;
+  - the HTP bridge.

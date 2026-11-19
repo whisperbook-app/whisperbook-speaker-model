@@ -60,8 +60,12 @@ def link_store(book: str) -> Path:
     return store
 
 
+EMIT: list = []  # (name, invocation) in run order, when --emit is given
+
+
 def call(cast: Path, store: Path, env: dict, req: dict, n: str) -> dict:
     inv = {"execution_id": f"parity-{n}", "attempt_id": "1", "request": req}
+    EMIT.append((n, inv))
     out = subprocess.run([str(cast), "execute", "--store", str(store)], input=json.dumps(inv), text=True,
                          capture_output=True, env=env, check=False)
     events = [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
@@ -129,10 +133,19 @@ def main():
     ap.add_argument("--ort", default=next(iter(glob.glob(str(ROOT / ".venv/lib/python3*/site-packages/onnxruntime/capi/libonnxruntime*.dylib"))), ""))
     ap.add_argument("--out", type=Path)
     ap.add_argument("--no-run", action="store_true", help="compare the last run's dump only")
+    ap.add_argument("--emit", type=Path, help="also write the invocations, in order, and the input objects they need")
     a = ap.parse_args()
     store = link_store(a.book)
     dump = ROOT / f"work/phase3/dump-{a.book}"
     decisions, observations, seconds, labels = ({}, [], 0.0, {}) if a.no_run else run_book(a.book, a.cast.resolve(), store, dump, a.ort)
+    if a.emit and EMIT:
+        # The chain's invocations in run order, and every object they are granted (inputs, the
+        # model assets, and what earlier steps wrote: Cast checks such objects instead of rewriting).
+        a.emit.mkdir(parents=True, exist_ok=True)
+        for k, (n, inv) in enumerate(EMIT):
+            (a.emit / f"{k:03d}-{n}.json").write_text(json.dumps(inv))
+        need = {r["sha256"]: r["byte_length"] for _, inv in EMIT for r in inv["request"]["input_artifacts"]}
+        (a.emit / "objects.json").write_text(json.dumps(sorted(need)) + "\n")
 
     # 1. Scenes against the training pipeline's examples, chapter by chapter, window by window.
     examples = [json.loads(l) for l in (ROOT / f"work/examples/{a.book}.jsonl").read_text().splitlines()]

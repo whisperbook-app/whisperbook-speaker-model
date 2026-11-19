@@ -1,0 +1,189 @@
+{
+ "what": "en-speaker-ranker-v1's whole chain (cast.mentions x12, cast.reconcile, cast.attribute x12) for the harness book, in one warm process (examples/ranker_replay.rs), Cast built for aarch64-linux-android (bench/cast/build_android.sh), the app's ONNX Runtime 1.28.2",
+ "device": "Nothing A024, soc SM8735, android 17",
+ "memavailable_before": "8613256 kB",
+ "summary": "total 63.6 s, VmHWM 1017032 kB",
+ "lines": 733,
+ "attribute_seconds": 63.0,
+ "ms_per_line": 86.0,
+ "mac_attribute_seconds": 14.0,
+ "attribution_outputs_identical_to_mac": "12 of 12",
+ "first_attribute_call_includes": "hashing (SHA-256) and loading the 603 MB graph and the tokenizer",
+ "calls": [
+  {
+   "call": "000-m0",
+   "phone_ms": 57.3,
+   "status": "completed",
+   "mac_ms": 14.9,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "001-m1",
+   "phone_ms": 33.1,
+   "status": "completed",
+   "mac_ms": 13.1,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "002-m2",
+   "phone_ms": 36.2,
+   "status": "completed",
+   "mac_ms": 12.5,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "003-m3",
+   "phone_ms": 37.4,
+   "status": "completed",
+   "mac_ms": 11.6,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "004-m4",
+   "phone_ms": 36.3,
+   "status": "completed",
+   "mac_ms": 12.0,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "005-m5",
+   "phone_ms": 39.7,
+   "status": "completed",
+   "mac_ms": 12.7,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "006-m6",
+   "phone_ms": 40.7,
+   "status": "completed",
+   "mac_ms": 12.3,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "007-m7",
+   "phone_ms": 40.6,
+   "status": "completed",
+   "mac_ms": 12.4,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "008-m8",
+   "phone_ms": 38.4,
+   "status": "completed",
+   "mac_ms": 12.3,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "009-m9",
+   "phone_ms": 39.4,
+   "status": "completed",
+   "mac_ms": 12.3,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "010-m10",
+   "phone_ms": 38.4,
+   "status": "completed",
+   "mac_ms": 12.1,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "011-m11",
+   "phone_ms": 39.6,
+   "status": "completed",
+   "mac_ms": 11.3,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "012-r",
+   "phone_ms": 68.6,
+   "status": "completed",
+   "mac_ms": 19.4,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "013-a0",
+   "phone_ms": 5163.9,
+   "status": "completed",
+   "mac_ms": 1938.6,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "014-a1",
+   "phone_ms": 2748.7,
+   "status": "completed",
+   "mac_ms": 562.2,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "015-a2",
+   "phone_ms": 6714.4,
+   "status": "completed",
+   "mac_ms": 1462.8,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "016-a3",
+   "phone_ms": 1995.5,
+   "status": "completed",
+   "mac_ms": 415.3,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "017-a4",
+   "phone_ms": 3291.3,
+   "status": "completed",
+   "mac_ms": 682.4,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "018-a5",
+   "phone_ms": 8291.8,
+   "status": "completed",
+   "mac_ms": 1731.8,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "019-a6",
+   "phone_ms": 7500.8,
+   "status": "completed",
+   "mac_ms": 1597.4,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "020-a7",
+   "phone_ms": 7062.1,
+   "status": "completed",
+   "mac_ms": 1501.3,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "021-a8",
+   "phone_ms": 6277.5,
+   "status": "completed",
+   "mac_ms": 1270.5,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "022-a9",
+   "phone_ms": 8376.5,
+   "status": "completed",
+   "mac_ms": 1714.8,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "023-a10",
+   "phone_ms": 5527.9,
+   "status": "completed",
+   "mac_ms": 1077.0,
+   "output_identical_to_mac": true
+  },
+  {
+   "call": "024-a11",
+   "phone_ms": 97.5,
+   "status": "completed",
+   "mac_ms": 28.1,
+   "output_identical_to_mac": true
+  }
+ ]
+}

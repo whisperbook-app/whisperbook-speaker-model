@@ -205,3 +205,42 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 - **README:** documents the profile and the 1.2.0 release.
 - **Checks before the commit:** `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test --locked` pass.
 - **Staged list:** no model file, tokenizer or library, and no local path.
+
+## Checkpoint 3: Cast on Android, the whole CPU path on the phone (measured 2026-11-20)
+
+**Decided (owner, 2026-11-19, "Android build next").**
+
+**Build** (`bench/cast/build_android.sh`):
+- Cast's library and a replay example for `aarch64-linux-android`, API 26, 16 KB pages, as `whisperbook-android/scripts/build-native.sh` does;
+- offline, with Cast's crate cache and the app's own Rust toolchain (1.100.0) called directly, so nothing is written in the app's checkout.
+
+**Measured (build):**
+- `libwhisperbook_cast.so` is 10.7 MB with both `llama-cpp-2` and `ort`.
+- It needs only `libdl`, `libm` and `libc`: ONNX Runtime is loaded at run time, and the C++ runtime is static.
+- Its segments are 16 KB-aligned.
+
+**Run** (`bench/cast/run_phone.sh`, `examples/ranker_replay.rs`): the harness book's whole chain under the profile, 12 `cast.mentions`, `cast.reconcile` and 12 `cast.attribute` calls.
+- All in one process, as the app's import process keeps the library loaded.
+- With the app's `libonnxruntime.so` 1.28.2.
+- The chain's invocations and objects come from `eval/phase3_parity.py --emit`.
+
+**Measured on the phone** (`eval/results/phase3-cast-phone.json`):
+
+| | Phone (Nothing Phone (3)) | Mac |
+|---|---|---|
+| The 12 attribute calls (733 lines) | **63.0 s, 86 ms per line** | 14.0 s, 19 ms per line |
+| The first call, which hashes (SHA-256) and loads the 603 MB graph | 5.2 s | 1.9 s |
+| Peak memory of the process (VmHWM) | **1.0 GB** | |
+| Attribution outputs byte-identical to the Mac's | **12 of 12** | |
+
+- The Rust side adds almost nothing: the graph alone measured 77 ms per line, or 86 ms after the warm-up scene, and 1.0 GB.
+
+**Two bugs the warm replay found, fixed in the Cast worktree (uncommitted):**
+- **A warm call refused the model.** The profile re-checked its assets with `authorize`, which applies Cast's 32 MiB artifact limit. Every attribute call after the first failed in a warm process, which is how the app runs. The per-process CLI replays never saw it. The grant is already checked on every invocation, so the warm branch no longer reads anything.
+- **`ort` chose the device itself.** It sets the policy MaxEfficiency ("currently the same as PreferNPU") on every session. On the Mac that sent parts of the graph to Core ML (Espresso in the profile samples), and scenes ran 5 times slower. The session now uses `PreferCPU`, full graph optimisation, 4 intra-op threads and 1 inter-op thread, as the phone benchmark did.
+- **Parity re-measured with this:** The Age of Innocence 2,873 of 2,873 answers and the harness book 733 of 733 equal to v3's (probabilities within 5.2e-5). cast-eval on Cast's decisions is still 50 right, 0 wrong.
+
+**Unknown:**
+- the speed inside the app (`:import` process, Android scheduling);
+- energy and heat;
+- whether the app's ONNX Runtime build has any NPU provider the default policy could have chosen (now moot: the policy is PreferCPU).
