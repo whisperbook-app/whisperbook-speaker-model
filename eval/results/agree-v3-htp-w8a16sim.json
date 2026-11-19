@@ -1,0 +1,35 @@
+{
+ "threshold": 0.977,
+ "base": "runs/v3",
+ "other": "runs/v3-htp-w8a16sim",
+ "pdnc-TheAgeOfInnocence": {
+  "lines": 2873,
+  "same_answer_at_threshold": 0.9582,
+  "same_top_name": 0.9628,
+  "max_p_name_difference": 0.3666
+ },
+ "pdnc-PrideAndPrejudice": {
+  "lines": 3906,
+  "same_answer_at_threshold": 0.9724,
+  "same_top_name": 0.9506,
+  "max_p_name_difference": 0.395
+ },
+ "pdnc-HardTimes": {
+  "lines": 4427,
+  "same_answer_at_threshold": 0.9718,
+  "same_top_name": 0.9557,
+  "max_p_name_difference": 0.376
+ },
+ "pdnc-OliverTwist": {
+  "lines": 6195,
+  "same_answer_at_threshold": 0.9813,
+  "same_top_name": 0.9437,
+  "max_p_name_difference": 0.3338
+ },
+ "harness-en12": {
+  "lines": 733,
+  "same_answer_at_threshold": 0.9836,
+  "same_top_name": 0.9345,
+  "max_p_name_difference": 0.4574
+ }
+}

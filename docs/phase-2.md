@@ -58,7 +58,7 @@ The owner's `zimage-phone` project records that this SoC has FP16 disabled on th
 | Runtime | QNN's HTP backend, dlopened in-process from the SDK's `libQnnHtp.so`, loading a context binary per shape | The app's ONNX Runtime 1.28.2 is a CPU-only build (sherpa-onnx's). ONNX Runtime's QNN execution provider would need a new ORT build or a downloaded AAR. QNN direct needs neither, and it is proven on this phone: zimage's in-process runner took 36 ms per `graphExecute`, against 103 ms through `qnn-net-run`, with bit-identical outputs. |
 | SDK version | **QAIRT 2.44.0.260225** first; 2.52.0.261104 if 2.44 miscompiles | 2.44 is the version zimage proved end to end on this phone; the converter and the phone runtime must match. On v73, zimage found a 2.44 miscompile in a broadcast Mul followed by a residual Add: an input-independent 39.5% of outputs were stuck at 0. This encoder has residual adds, so the HTP's output is checked against the Mac before any timing counts. 2.52 is installed and untested. |
 | Host tools | QAIRT's x86-64 Linux tools in Docker (`--platform linux/amd64`), with the SDK mounted read-only, using the local image `zimage-qairt:2.44` (ID `13a24b890006`) as it is | QAIRT ships no macOS tools. That image already exists here, and building a new one would download Python packages. |
-| What runs on the HTP | **The encoder only:** token embeddings, 22 layers, final norm. Out: the hidden states, as uint16. | The pooling and the pair and "no one" heads are small, and stay on the CPU in fp32. zimage likewise kept its sensitive parts on the CPU. |
+| What runs on the HTP | **Revised after measuring (below):** each layer's attention branch and MLP branch, as separate graphs. The **residual stream stays on the CPU in fp32**, together with the layer norms' inputs, the embedding lookup, the final norm, the pooling and the heads. The first plan, the whole encoder in one graph, loses too many answers. | Ettin's massive activations (up to ±37,000 on 6 channels) make a 16-bit residual stream too coarse (see "HTP measurements"). zimage-phone also kept its residual stream on the CPU. |
 | Shapes | Static buckets of **1,024, 1,536 and 2,048** tokens, padded with `[PAD]` | Measured over the scenes: median 1,094–1,145 tokens, 90th percentile 1,327–1,371. 10 of 2,657 scenes are over 2,048 and are truncated, as in training. |
 | Padding mask | An input of additive bias per key: 0 for real tokens, **−40 for padding**. The local-window mask (±64 tokens on the local layers) is a constant per bucket. | A finite −40 instead of −∞ removes padding from the softmax (e^−40 ≈ 4e−18) while keeping the 16-bit range of the attention scores narrow. |
 | Quantisation | **W8A16:** weights 8-bit per channel, activations 16-bit, bias 32-bit, with `qairt-quantizer` (`--weights_bitwidth 8 --act_bitwidth 16 --bias_bitwidth 32 --use_per_channel_quantization`). Calibrated on **training and validation scenes only**. | Dynamic int8 does not run on the HTP. 16-bit activations are what zimage shipped. |
@@ -69,6 +69,34 @@ The owner's `zimage-phone` project records that this SoC has FP16 disabled on th
 - whether QAIRT converts Ettin's rotary embeddings, its exact-erf GELU in the GeGLU, its bias-free LayerNorm and the embedding Gather;
 - the HTP's time for full 2,048² attention per head on 22 layers;
 - how far W8A16 moves the answers.
+
+## HTP measurements so far (2026-11-19)
+
+**Measured on the Mac.** The HTP itself has not run yet. Details are in the journal's entry "v3 on the HTP, W8A16".
+
+- **The static encoder is exact in fp32.** The three buckets, with the −40 padding bias, give v3's answers on every line.
+- **QAIRT 2.44 converts the 1,024-token encoder** for v73, with no unsupported op: a 198.5 MB W8A16 context binary.
+- **The whole encoder at W8A16 loses answers** (ONNX Runtime QDQ simulation):
+  - 97.2–98.4% the same answers as v3, against the 99% the margin requires;
+  - cast-eval 43 right, against 45.
+- **The cause is Ettin 150M's massive activations.**
+  - Layers 7, 11 and 15 write up to ±37,000 into the residual stream, on channels 256, 289, 239, 108, 45 and 147, at tokens such as "." and "the".
+  - At 16 bits that stream's step is 0.9. Rounding it alone costs 2.3 points of agreement.
+- **The residual stream kept on the CPU** (torch simulation, W8A16 branches, massive channels split) gives:
+  - Pride and Prejudice 0.984 / 0.315;
+  - Dickens 0.985 / 0.306;
+  - cast-eval 50 right, 0 wrong.
+
+  That meets items 2–4 of the margin. Agreement is 98.9% on Pride and Prejudice, 98.7% on Hard Times, 99.2% on Oliver Twist and 98.9% on the harness book: **0.1–0.3 points short of item 5's 99%**.
+- **The remaining gap is mostly the 8-bit weights.** Int8 weights alone, with fp32 activations, give 98.5–99.6%.
+
+**Proposed next steps:**
+1. **Close the last 0.1–0.3 points.** First, check whether qairt-quantizer's own encodings (it has more options than these simulations) do better. Then try 16-bit weights on the few most sensitive matmuls, if the HTP v73 accepts them; that is unknown. Then a short fine-tune of v3 with the W8A16 rounding simulated and v3's own outputs as targets.
+2. **Build the branch graphs:** 22 attention and 22 MLP graphs per bucket, with weight-sharing contexts of at most 64 graphs each.
+3. **Write the in-process runner:** C, dlopen `libQnnHtp.so`, about 44 graph calls per scene, with the residual stream in fp32.
+4. **First phone run,** with the owner's go-ahead:
+   - the 1,024-token whole-encoder binary that already exists, for a first speed reading;
+   - then the branch version, for speed and memory.
 
 ## CPU baseline: v3 as ONNX (measured 2026-11-19)
 
@@ -106,9 +134,8 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
 - **Margin:** items 1–5 decided (owner, 2026-11-19); item 6 open until the phone is measured.
 - **Target:** the HTP (owner, 2026-11-19).
 - **CPU int8:** measured; fails the margin. It is kept as the baseline.
+- **HTP:**
+  - converted (1,024 bucket, whole encoder);
+  - the CPU-residual design is simulated, and is 0.1–0.3 points short of 99% agreement;
+  - not run on the phone.
 - **Downloads 1–2:** on hold.
-- **Next:**
-  1. the encoder exported at static shapes with the bias mask, checked against PyTorch in fp32;
-  2. W8A16 QuantSim on the Mac;
-  3. conversion with QAIRT 2.44;
-  4. the HTP runner for the phone, prepared but not run.

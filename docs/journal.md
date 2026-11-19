@@ -235,3 +235,43 @@ The judge is the one decided on 2026-11-19.
 - **int8 dynamic, measured: fails the margin** on agreement, on coverage (2.1 and 0.6 points under the floors) and on cast-eval (42 against 45). Precision holds.
 - It is kept as the CPU baseline. Following the owner's choice of the NPU (2026-11-19), no more work goes into CPU speed.
 - **Phone speed and memory: not measured.** The benchmark (`bench/`) is built and checked on the Mac, but not run on the phone.
+
+## v3 on the HTP, W8A16: first conversion and QuantSim (phase 2): 2026-11-19
+
+**What it is:**
+- v3's weights, unchanged, prepared for the phone's NPU (Hexagon HTP v73), the target the owner chose on 2026-11-19.
+- `compress/htp_encoder.py` writes the encoder out as plain ops at three static lengths: 1,024, 1,536 and 2,048 tokens. Padding is masked by an additive bias of −40, and the local window is a constant.
+- The pooling and the heads stay on the CPU in fp32.
+- `compress/qnn/convert.sh` turns it into HTP context binaries with QAIRT 2.44.0, in the owner's local `zimage-qairt:2.44` Docker image (linux/amd64, run as it is).
+- Calibration uses 48 training and validation scenes per bucket, never the test novels.
+- There is no training, so there is no validation loss.
+
+**Measured:**
+
+| Set-up (simulated on the Mac) | Same answers as v3 at 0.977 | Pride and Prejudice | Dickens | Cast-eval, 97 spans | Margin |
+|---|---|---|---|---|---|
+| Static encoder, fp32 (ONNX Runtime) | **100%** on every book | 0.986 / 0.317 | 0.985 / 0.306 | 50 / 0 | passes |
+| Everything on the HTP, W8A16 (ONNX Runtime QDQ, min-max) | 95.8% validation, 97.2% Pride and Prejudice, 97.2% Hard Times, 98.1% Oliver Twist, 98.4% harness | 0.979 / 0.296 | 0.985 / 0.293 | **43** / 0 | fails items 4 and 5 |
+| Int8 weights only, fp32 activations (torch) | 98.5% / 99.1% / 99.0% / 99.3% / 99.6% | – | – | – | diagnostic |
+| **Residual stream on the CPU in fp32**, layers' attention and MLP branches W8A16, massive channels split (torch) | 98.4% / **98.9%** / **98.7%** / 99.2% / **98.9%** | **0.984 / 0.315** | **0.985 / 0.306** | **50 / 0** | items 2–4 pass; item 5 fails narrowly |
+
+Results files: `eval/results/phase1-v3-htp-{fp32,w8a16sim,branches-sim}.json`, `agree-v3-htp-{fp32,w8a16sim,branches-sim}.json` and `agree-v3-diag-w8only.json`.
+
+**Why the all-on-HTP version loses answers (measured):**
+- **Ettin 150M has massive activations.** The MLPs of layers 7, 11 and 15 write values up to ±37,000 into the residual stream. They sit on 6 channels (256, 289, 239, 108, 45, 147), at frequent tokens: ".", "the", "[SEP]", ",".
+- **One 16-bit range over that stream has a step of 0.9,** where the ordinary values are about 1–10.
+- **The residual stream is the larger share.** On Pride and Prejudice and Hard Times, rounding only the residual stream to 16 bits gives 97.7% the same answers. Rounding every other activation gives 98.8–99.0%.
+- **The fix simulated in the last row** keeps the residual stream, the layer norms' inputs, the embedding lookup and the final norm on the CPU in fp32. It sends each layer's attention and MLP branches to the HTP, and gives the 6 massive channels of those three MLP outputs their own 16-bit range. zimage-phone also kept its residual stream on the CPU, for another reason (a QAIRT miscompile).
+
+**QAIRT 2.44, measured:**
+- The 1,024-token all-on-HTP encoder converts, quantises (W8A16, per channel) and compiles for v73 (SM8735) with no unsupported op: a 198.5 MB context binary.
+- Under amd64 emulation, quantising took about 5 minutes.
+- Not converted yet: the 1,536 and 2,048 buckets, and the per-layer branch graphs.
+
+**Verdict:**
+- **The all-on-HTP W8A16 QuantSim, measured: fails** (agreement 97.2–98.4%; cast-eval 43).
+- **The CPU-residual W8A16 QuantSim, measured: meets the precision, coverage and cast-eval bars at v3's level.** It falls short of the 99% agreement by 0.1–0.3 points on three of the four test sets.
+- **Unknown:**
+  - whether qairt-quantizer's own encodings behave like these simulations;
+  - the HTP's real outputs;
+  - speed and memory on the phone. Nothing has run on the phone.
