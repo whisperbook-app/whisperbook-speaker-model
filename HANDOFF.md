@@ -78,7 +78,7 @@ The goal here is a **small English model that names the speaker of the lines the
 - Train on PDNC (and LitBank if its licence allows) with the test novels held out.
 - *Check, on held-out novels and on the cast-eval lines, both scored against PDNC's human labels:* it must beat both "rules" and "rules plus one pass per scene". It must reach at least 95% precision on the lines it names, and say "unknown" otherwise. A line counts as right only when the right candidate from Cast's roster is picked.
 
-**Phase 2: small and fast.** *Status, 2026-11-19:* started. **Decided (owner):** the margin against v3 (items 1–5 of `docs/phase-2.md`), and the phone's NPU (Hexagon HTP v73) as the target. **Measured:** v3 as fp32 ONNX gives PyTorch's answers on every line. Dynamic int8 for the CPU fails the margin (93–97% the same answers) and is kept as the baseline. The HTP route is QNN direct, QAIRT 2.44, W8A16 (proposed).
+**Phase 2: small and fast.** *Status, 2026-11-19:* **the check is met** on the phone's HTP by fix 1 (W8A16, percentile weights, residual stream on the CPU): items 1–5 of the margin, and speed and memory accepted by the owner. **Decided (owner):** the margin against v3 (items 1–5 of `docs/phase-2.md`), and the phone's NPU (Hexagon HTP v73) as the target. **Measured:** v3 as fp32 ONNX gives PyTorch's answers on every line. Dynamic int8 for the CPU fails the margin (93–97% the same answers) and is kept as the baseline. The HTP route is QNN direct, QAIRT 2.44, W8A16 (proposed).
   - **Measured on the Mac:** QAIRT converts the encoder for v73. Ettin's massive activations (up to ±37,000) make a 16-bit residual stream too coarse.
   - **With the residual stream on the CPU** (simulated), v3's accuracy holds, but agreement is 98.7–99.2%, against the 99% bar.
   - **Decided (owner, 2026-11-19):** go to the phone with that design.
@@ -89,7 +89,8 @@ The goal here is a **small English model that names the speaker of the lines the
   - **Fix 1, the quantiser's calibration options (measured 2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold, but **item 5 still fails** (98.8–99.0% on three test sets).
   - **Fix 2, 16-bit weights (measured 2026-11-19):** even exact weights leave Pride and Prejudice at 98.92%, confirmed on the phone, so it cannot pass item 5. The loss is in the 16-bit activations. Fix 3 is the owner's call.
   - **Activation diagnosis on non-test novels (measured on the Mac, 2026-11-19):** the GeGLU product in layers 7, 11 and 15 costs the most. Giving its massive channels their own range raises simulated agreement with percentile weights from 98.65% to 99.12%. **On the phone** (2026-11-19), it fails items 4 and 5 at its own threshold, 0.981. Every remaining disagreement is a named-or-unknown crossing at 0.977, never a different name. Fix 1 stays the recipe; the next step is the owner's.
-  - **Item 5 read as written (owner, 2026-11-19):** pooled over the three test novels. No build ever names a different speaker from v3. **Fix 1 meets items 1–5** (item 5 at 99.04%, item 4 at 52 right), narrowly on both. Item 6, speed and memory, is the owner's call.
+  - **Item 5 read as written (owner, 2026-11-19):** pooled over the three test novels. No build ever names a different speaker from v3. **Fix 1 meets items 1–5** (item 5 at 99.04%, item 4 at 52 right), narrowly on both.
+  - **Item 6 accepted (owner, 2026-11-19):** 11.7 ms per line, 279 ms per scene, 0.38 GB peak per process, 1.9–2.6 GB less free memory on the phone.
   - See `docs/phase-2.md`.
 - Shrink to 68M or 32M (smaller Ettin, or distilling the 150M model), export to ONNX at 8-bit, and verify it gives the same answers as the original.
 - Measure seconds per line and peak memory on a phone.

@@ -4,7 +4,7 @@ Phase 2 of [HANDOFF.md](../HANDOFF.md): make the phase-1 model (the 150M ranker,
 
 ## The margin against v3: decided (owner, 2026-11-19)
 
-HANDOFF's check reads "accuracy within an agreed margin of the 150M model". The owner accepted the margin as proposed ("Yes, accept it", 2026-11-19): **items 1–5 are decided; item 6 stays open** until the first phone measurement.
+HANDOFF's check reads "accuracy within an agreed margin of the 150M model". The owner accepted the margin as proposed ("Yes, accept it", 2026-11-19): **items 1–5 are decided; item 6 stays open** until the first phone measurement. Item 6 was decided on 2026-11-19 ("Acceptable"), from fix 1's phone measurement.
 
 1. **Same protocol as phase 1.**
    - The judge decided on 2026-11-19.
@@ -21,7 +21,7 @@ HANDOFF's check reads "accuracy within an agreed margin of the 150M model". The 
    - the same named answer, or both "unknown", on at least **99%** of the test-novel lines, at the PyTorch model's threshold;
    - **read as written (owner, 2026-11-19, "Pooled, as written"):** pooled over the lines of the three test novels (Pride and Prejudice, Hard Times, Oliver Twist). Per-book figures and the harness book are reported as diagnostics, not gated. `compress/onnx_ranker.py agree` reports the pooled figure as "test novels pooled (item 5)";
    - items 2–4 met on its own.
-6. **Speed and memory on the phone (open):** no target is proposed until the first measurement. The owner judges "acceptable" from seconds per line and peak memory.
+6. **Speed and memory on the phone:** no target was proposed before the first measurement; the owner judges "acceptable" from seconds per line and peak memory. **Accepted (owner, 2026-11-19, "Acceptable")** for fix 1 as measured: 11.7 ms per line, 279 ms per scene, 0.38 GB peak per process, 1.9–2.6 GB less free memory on the phone.
 
 ## What is on this Mac (searched 2026-11-19)
 
@@ -253,7 +253,8 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
 
 ## Status
 
-- **Margin:** items 1–5 decided (owner, 2026-11-19). Item 6 (speed and memory) is now measured on the phone; whether it is acceptable is the owner's call.
+- **Phase 2's check is met (2026-11-19)** by fix 1 on the HTP: items 1–5 at its own threshold (items 4 and 5 by less than their noise), and item 6 accepted by the owner.
+- **Margin:** items 1–6 decided (owner, 2026-11-19).
 - **Target:** the HTP (owner, 2026-11-19).
 - **CPU int8:** measured; fails the margin. It is kept as the baseline.
 - **HTP, branch design on the phone (measured 2026-11-19):**
@@ -266,5 +267,5 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - **g split on the phone (2026-11-19):** it fails items 4 (40 right at threshold 0.981) and 5 (Pride and Prejudice 98.69%, harness 98.77%). Every remaining disagreement is a named-or-unknown crossing at 0.977, never a different name. Fix 1 stays the recipe;
   - **item 5 read as written (owner, 2026-11-19):** pooled over the three test novels. **Fix 1 (percentile weights, no g split) meets items 1–5:** item 5 at 99.04% (6 lines of 14,528 above the bar) and item 4 at 52 right (two validation lines above failing). Both pass by less than their noise;
   - fix 3 is not needed for the margin;
-  - item 6 (speed and memory, measured: 11.7 ms per line, 279 ms per scene, 0.38 GB peak per process, 1.9–2.6 GB less free memory on the phone) is the owner's call.
+  - item 6 (speed and memory: 11.7 ms per line, 279 ms per scene, 0.38 GB peak per process, 1.9–2.6 GB less free memory on the phone): **accepted by the owner** (2026-11-19).
 - **Downloads 1–2:** on hold.

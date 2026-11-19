@@ -631,3 +631,22 @@ Mean KL in the same order:
   - fix 3 is not needed for the margin;
   - item 6, speed and memory on the phone, is the owner's call: 11.7 ms per line and 279 ms per scene over the check, 0.38 GB peak per process (VmHWM), and 1.9–2.6 GB less free memory on the phone by the end of a process. These were measured in the fix-1 run (entry "Fix 1").
 - **Unknown:** how far the pooled figure and item 4 move between rebuilds of the same recipe; no build has been repeated.
+
+## Item 6 accepted; phase 2's check is met (phase 2): 2026-11-19
+
+**Decided (owner, 2026-11-19, "Acceptable"):** item 6, speed and memory on the phone, for fix 1 as measured (entry "Fix 1"):
+- 11.7 ms per line and 279 ms per scene over the check's 757 scenes;
+- 0.38 GB peak per process (VmHWM);
+- 1.9–2.6 GB less free memory on the phone by the end of a process.
+
+**Verdict:**
+- **Phase 2's check is met** on the phone's HTP by fix 1. The recipe:
+  - v3's encoder as 22 attention and 22 MLP graphs per bucket on the HTP, W8A16;
+  - percentile weights, min-max activations, no g split;
+  - the residual stream, norms and heads on the CPU.
+- It meets items 1–5 at its own threshold (0.974); items 4 and 5 pass by less than their noise. Item 6 is accepted.
+- **Not done or unknown:**
+  - no build has been repeated, so how far items 4 and 5 move between rebuilds is unknown;
+  - energy, heat over a whole book, and speed inside the app are not measured;
+  - the runner is a shell binary in `/data/local/tmp`, not part of the app;
+  - QAIRT's libraries remain restricted (LICENCES.md).
