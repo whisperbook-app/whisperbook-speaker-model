@@ -19,6 +19,7 @@ HANDOFF's check reads "accuracy within an agreed margin of the 150M model". The 
 4. **Cast-eval, 97 clean spans:** at least **45 right**, at 95% precision or better (v3: 50 right, 0 wrong; the phase-1 bar is more than 30).
 5. **ONNX 8-bit against the PyTorch model it came from:**
    - the same named answer, or both "unknown", on at least **99%** of the test-novel lines, at the PyTorch model's threshold;
+   - **read as written (owner, 2026-11-19, "Pooled, as written"):** pooled over the lines of the three test novels (Pride and Prejudice, Hard Times, Oliver Twist). Per-book figures and the harness book are reported as diagnostics, not gated. `compress/onnx_ranker.py agree` reports the pooled figure as "test novels pooled (item 5)";
    - items 2–4 met on its own.
 6. **Speed and memory on the phone (open):** no target is proposed until the first measurement. The owner judges "acceptable" from seconds per line and peak memory.
 
@@ -209,7 +210,7 @@ MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy.
 - **No build ever names a different speaker from v3**, CPU int8 included. Every disagreement is a named-or-unknown crossing at 0.977. The crossing rate still ranks the builds: int8 95.97%, fix 1 99.04%, exact-weights ceiling 99.23% (pooled over the three test novels).
 - **Moving v3's own threshold** within the range the validation rule cannot tell apart (0.974–0.981) changes 0.9–1.3% of its answers: as many as the phone's crossings.
 - **Item 5 as written** pools "the test-novel lines". I judged it per book and counted the harness book, whose 733 lines give a standard error of 0.37 points.
-- **Proposed:** read item 5 as written, pooled over the three test novels. Then fix 1 meets items 1–5, with items 4 and 5 both passing by less than their noise. The alternative, keeping it per book, leaves only fix 3.
+- **Decided (owner, 2026-11-19, "Pooled, as written"):** item 5 is read pooled over the three test novels. **Fix 1 meets items 1–5**, with items 4 and 5 both passing by less than their noise.
 
 **Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
 
@@ -263,6 +264,7 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - **fix 2 checked (2026-11-19):** its simulated ceiling, confirmed on the phone, is 98.92% on Pride and Prejudice, so it cannot pass item 5;
   - **activations diagnosed on non-test novels (2026-11-19):** `g` in layers 7, 11 and 15 costs the most; splitting its massive channels gives 99.12% in simulation with percentile weights. The owner approved putting it on the phone;
   - **g split on the phone (2026-11-19):** it fails items 4 (40 right at threshold 0.981) and 5 (Pride and Prejudice 98.69%, harness 98.77%). Every remaining disagreement is a named-or-unknown crossing at 0.977, never a different name. Fix 1 stays the recipe;
-  - **item 5 revisited (2026-11-19, proposed):** read as written (pooled over the three test novels), fix 1 meets items 1–5, narrowly. The owner decides;
-  - fix 3 waits for the owner's decision.
+  - **item 5 read as written (owner, 2026-11-19):** pooled over the three test novels. **Fix 1 (percentile weights, no g split) meets items 1–5:** item 5 at 99.04% (6 lines of 14,528 above the bar) and item 4 at 52 right (two validation lines above failing). Both pass by less than their noise;
+  - fix 3 is not needed for the margin;
+  - item 6 (speed and memory, measured: 11.7 ms per line, 279 ms per scene, 0.38 GB peak per process, 1.9–2.6 GB less free memory on the phone) is the owner's call.
 - **Downloads 1–2:** on hold.

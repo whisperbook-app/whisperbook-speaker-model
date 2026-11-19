@@ -604,3 +604,30 @@ Mean KL in the same order:
 - **The alternative:** keep the per-book reading. Then no 16-bit-activation build passes (the exact-weights ceiling gives 98.92% on Pride and Prejudice), and fix 3 is the only remaining fix.
 
 **Unknown:** how much the pooled figure moves between rebuilds of the same recipe; no build has been repeated.
+
+## Item 5 decided: pooled, as written (phase 2): 2026-11-19
+
+**Decided (owner, 2026-11-19, "Pooled, as written"):**
+- Item 5 is read as its text says: the same named answer, or both "unknown", on at least 99% of the lines of the three test novels pooled (Pride and Prejudice, Hard Times, Oliver Twist), at v3's threshold, 0.977.
+- Per-book figures and the harness book are diagnostics, not gated.
+- Before this decision, I judged item 5 per book and counted the harness book (entries "v3 on the phone's HTP", "Fix 1", "The g split on the phone"). Those per-book numbers stand as diagnostics.
+
+**Changed:** `compress/onnx_ranker.py agree` also reports "test novels pooled (item 5)". `eval/results/agree-v3-htp-phone-w-percentile.json` was rewritten with it; the per-book values are unchanged.
+
+**The verdict under the decided margin** (`eval/results/item5-revisit.json`, `agree-` and `phase1-v3-htp-phone-w-percentile.json`):
+
+| Build (all at its own threshold) | Item 2–3 | Item 4 | Item 5, three test novels pooled | Margin |
+|---|---|---|---|---|
+| Phone, percentile weights (fix 1, e0e37a2) | pass | 52 / 0, pass | **99.04%**, pass | **met** |
+| Phone, g split (b7fb6b1) | pass | 40 / 0, fails | 99.15%, pass | not met |
+| Phone, min-max weights (55ea70a) | pass | 41 / 0, fails | 98.94%, fails | not met |
+
+- **Measured: fix 1 meets items 1–5.**
+- **Both of its narrowest items pass by less than their noise:**
+  - item 5 by 6 lines of 14,528, within one standard error (0.08 points);
+  - item 4 because the rule puts the threshold at 0.974, two validation lines above failing.
+- **Proposed:**
+  - fix 1 is the HTP recipe: percentile weights, min-max activations, no g split;
+  - fix 3 is not needed for the margin;
+  - item 6, speed and memory on the phone, is the owner's call: 11.7 ms per line and 279 ms per scene over the check, 0.38 GB peak per process (VmHWM), and 1.9–2.6 GB less free memory on the phone by the end of a process. These were measured in the fix-1 run (entry "Fix 1").
+- **Unknown:** how far the pooled figure and item 4 move between rebuilds of the same recipe; no build has been repeated.

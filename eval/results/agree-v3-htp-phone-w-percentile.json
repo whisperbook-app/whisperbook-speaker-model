@@ -31,5 +31,9 @@
   "same_answer_at_threshold": 0.9877,
   "same_top_name": 0.97,
   "max_p_name_difference": 0.1492
+ },
+ "test novels pooled (item 5)": {
+  "lines": 14528,
+  "same_answer_at_threshold": 0.9904
  }
 }

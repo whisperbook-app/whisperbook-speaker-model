@@ -171,7 +171,7 @@ def agree(a):
     """How often two runs give the same answer, rules first, at the first run's threshold."""
     base, other = Path(a.run), Path(a.other)
     tau = a.threshold
-    report = {}
+    report, pool = {}, [0, 0]
     for book in rk.SPLITS["valid"] + rk.SPLITS["test"]:
         one = {r["span_id"]: r for r in map(json.loads, (base / f"pred-{book}.jsonl").read_text().splitlines())}
         two = {r["span_id"]: r for r in map(json.loads, (other / f"pred-{book}.jsonl").read_text().splitlines())}
@@ -188,6 +188,12 @@ def agree(a):
         report[book] = {"lines": len(ids), "same_answer_at_threshold": round(same / len(ids), 4),
                         "same_top_name": round(top / len(ids), 4), "max_p_name_difference": round(dp, 4)}
         print(book, report[book])
+        if book in rk.SPLITS["test"] and book.startswith("pdnc-"):  # the test novels; the harness book is not one
+            pool[0] += same
+            pool[1] += len(ids)
+    # Item 5 of the phase-2 margin, as the owner decided to read it (2026-11-19): pooled over the test novels' lines.
+    report["test novels pooled (item 5)"] = {"lines": pool[1], "same_answer_at_threshold": round(pool[0] / pool[1], 4)}
+    print("test novels pooled (item 5)", report["test novels pooled (item 5)"])
     if a.write:
         Path(a.write).write_text(json.dumps({"threshold": tau, "base": str(base), "other": str(other), **report},
                                             indent=1) + "\n")
