@@ -205,6 +205,12 @@ MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy.
 - **Speed and memory are unchanged:** 11.6 ms per line.
 - **Fix 1 stays the recipe.** The next step is the owner's.
 
+**Item 5, revisited (owner, 2026-11-19; proposed, not decided).** Details are in the journal's entry "Item 5 of the margin, revisited"; the numbers are in `eval/results/item5-revisit.json`.
+- **No build ever names a different speaker from v3**, CPU int8 included. Every disagreement is a named-or-unknown crossing at 0.977. The crossing rate still ranks the builds: int8 95.97%, fix 1 99.04%, exact-weights ceiling 99.23% (pooled over the three test novels).
+- **Moving v3's own threshold** within the range the validation rule cannot tell apart (0.974–0.981) changes 0.9–1.3% of its answers: as many as the phone's crossings.
+- **Item 5 as written** pools "the test-novel lines". I judged it per book and counted the harness book, whose 733 lines give a standard error of 0.37 points.
+- **Proposed:** read item 5 as written, pooled over the three test novels. Then fix 1 meets items 1–5, with items 4 and 5 both passing by less than their noise. The alternative, keeping it per book, leaves only fix 3.
+
 **Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
 
 **Unknown:**
@@ -257,5 +263,6 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - **fix 2 checked (2026-11-19):** its simulated ceiling, confirmed on the phone, is 98.92% on Pride and Prejudice, so it cannot pass item 5;
   - **activations diagnosed on non-test novels (2026-11-19):** `g` in layers 7, 11 and 15 costs the most; splitting its massive channels gives 99.12% in simulation with percentile weights. The owner approved putting it on the phone;
   - **g split on the phone (2026-11-19):** it fails items 4 (40 right at threshold 0.981) and 5 (Pride and Prejudice 98.69%, harness 98.77%). Every remaining disagreement is a named-or-unknown crossing at 0.977, never a different name. Fix 1 stays the recipe;
+  - **item 5 revisited (2026-11-19, proposed):** read as written (pooled over the three test novels), fix 1 meets items 1–5, narrowly. The owner decides;
   - fix 3 waits for the owner's decision.
 - **Downloads 1–2:** on hold.

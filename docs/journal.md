@@ -566,3 +566,41 @@ Mean KL in the same order:
 - **Unknown:**
   - why the phone gains less than the simulation;
   - whether fix 3 can reach the ±0.002 match.
+
+## Item 5 of the margin, revisited (phase 2): 2026-11-19
+
+**What it is:**
+- The owner chose to revisit item 5 before fix 3 ("Revisit item 5", 2026-11-19). This entry measures; the owner decides. The margin is unchanged until then.
+- **Item 5 as decided** (`docs/phase-2.md`): "the same named answer, or both 'unknown', on at least 99% of the test-novel lines, at the PyTorch model's threshold". Since 55ea70a, I judged it per book, and I counted the harness book, which is not a novel.
+- **Caveat:** every result below was known before this revisit, so any change to item 5 is made with those results in view. To limit that, nothing here tunes a number on the test novels. The facts are the kinds of disagreement, v3's own threshold sensitivity, and line counts.
+- No model runs: `python3 eval/item5_revisit.py` reads the existing predictions.
+
+**Measured** (`eval/results/item5-revisit.json`):
+- **No build ever names a different speaker from v3.** That includes CPU int8, which failed the margin clearly. Every disagreement in every build is a crossing: one side names someone, the other says "unknown". An item that counted only different names would test nothing.
+- **The crossing rate does rank the builds by faithfulness.** Same answers at 0.977, pooled over the three test novels (14,528 lines):
+
+| Build | Three test novels | Items 2–4 at its own threshold |
+|---|---|---|
+| CPU int8 | 95.97% | fail (coverage, cast-eval) |
+| HTP simulation, 16-bit residual | 97.60% | fail (cast-eval 43) |
+| Phone, min-max weights (55ea70a) | 98.94% | fail (cast-eval 41) |
+| **Phone, percentile weights (fix 1)** | **99.04%** | **pass** |
+| Phone, g split | 99.15% | fail (cast-eval 40) |
+| Exact weights, 16-bit activations (simulation) | 99.23% | pass |
+
+- **v3 against itself.** When only v3's threshold moves, from 0.977 to:
+  - 0.974 (where the rule put fix 1), 0.87% of the test-novel answers change;
+  - 0.981 (the g split's threshold), 1.31% change;
+  - 0.982 (55ea70a's threshold), 1.71% change.
+  The validation novel cannot tell these thresholds apart: v3's open-line precision there stays within one standard error of 0.95 from 0.963 up to beyond 0.995. So the phone's 0.85–1.06% of crossings are as large as the protocol's own threshold uncertainty.
+- **Line counts.** A 1% rate has a standard error of 0.37 points on the harness book's 733 lines, 0.16 on Pride and Prejudice's 3,906, and 0.08 on the three novels pooled. A per-book bar of one point on the harness book is mostly noise.
+
+**Proposed, for the owner:**
+- **Read item 5 as written:** pooled over the three test novels' lines, at 99%. Per-book figures and the harness book become diagnostics, reported but not gated.
+- **Its consequence:** fix 1 would meet items 1–5 at its own threshold. Both of its narrowest items pass by less than their noise:
+  - item 5 at 99.04%, 6 lines of 14,528 above the bar, within one standard error (0.08 points);
+  - item 4 at 52 right, but its threshold of 0.974 is two validation lines above failing.
+  So the pass is real on paper, and a rebuild could flip it. The g split is the more faithful build (99.15%), but it fails item 4 because the rule puts its threshold at 0.981.
+- **The alternative:** keep the per-book reading. Then no 16-bit-activation build passes (the exact-weights ceiling gives 98.92% on Pride and Prejudice), and fix 3 is the only remaining fix.
+
+**Unknown:** how much the pooled figure moves between rebuilds of the same recipe; no build has been repeated.

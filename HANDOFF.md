@@ -89,6 +89,7 @@ The goal here is a **small English model that names the speaker of the lines the
   - **Fix 1, the quantiser's calibration options (measured 2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold, but **item 5 still fails** (98.8–99.0% on three test sets).
   - **Fix 2, 16-bit weights (measured 2026-11-19):** even exact weights leave Pride and Prejudice at 98.92%, confirmed on the phone, so it cannot pass item 5. The loss is in the 16-bit activations. Fix 3 is the owner's call.
   - **Activation diagnosis on non-test novels (measured on the Mac, 2026-11-19):** the GeGLU product in layers 7, 11 and 15 costs the most. Giving its massive channels their own range raises simulated agreement with percentile weights from 98.65% to 99.12%. **On the phone** (2026-11-19), it fails items 4 and 5 at its own threshold, 0.981. Every remaining disagreement is a named-or-unknown crossing at 0.977, never a different name. Fix 1 stays the recipe; the next step is the owner's.
+  - **Item 5 revisited (proposed, 2026-11-19):** no build ever names a different speaker from v3. Read as written (pooled over the three test novels), fix 1 gives 99.04% and meets items 1–5, narrowly. The owner decides the reading.
   - See `docs/phase-2.md`.
 - Shrink to 68M or 32M (smaller Ettin, or distilling the 150M model), export to ONNX at 8-bit, and verify it gives the same answers as the original.
 - Measure seconds per line and peak memory on a phone.

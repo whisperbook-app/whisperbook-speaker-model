@@ -1,0 +1,308 @@
+{
+ "threshold": 0.977,
+ "builds": {
+  "v3-onnx-int8": {
+   "what": "CPU, dynamic int8 (failed the margin)",
+   "per book": {
+    "pdnc-PrideAndPrejudice": {
+     "lines": 3906,
+     "different names": 0,
+     "crossings": 176,
+     "same answers": 0.95494
+    },
+    "pdnc-HardTimes": {
+     "lines": 4427,
+     "different names": 0,
+     "crossings": 227,
+     "same answers": 0.94872
+    },
+    "pdnc-OliverTwist": {
+     "lines": 6195,
+     "different names": 0,
+     "crossings": 182,
+     "same answers": 0.97062
+    },
+    "harness-en12": {
+     "lines": 733,
+     "different names": 0,
+     "crossings": 27,
+     "same answers": 0.96317
+    }
+   },
+   "three test novels pooled": {
+    "lines": 14528,
+    "same answers": 0.95973
+   },
+   "with the harness book": {
+    "lines": 15261,
+    "same answers": 0.9599
+   }
+  },
+  "v3-htp-w8a16sim": {
+   "what": "HTP simulation, 16-bit residual stream",
+   "per book": {
+    "pdnc-PrideAndPrejudice": {
+     "lines": 3906,
+     "different names": 0,
+     "crossings": 108,
+     "same answers": 0.97235
+    },
+    "pdnc-HardTimes": {
+     "lines": 4427,
+     "different names": 0,
+     "crossings": 125,
+     "same answers": 0.97176
+    },
+    "pdnc-OliverTwist": {
+     "lines": 6195,
+     "different names": 0,
+     "crossings": 116,
+     "same answers": 0.98128
+    },
+    "harness-en12": {
+     "lines": 733,
+     "different names": 0,
+     "crossings": 12,
+     "same answers": 0.98363
+    }
+   },
+   "three test novels pooled": {
+    "lines": 14528,
+    "same answers": 0.97598
+   },
+   "with the harness book": {
+    "lines": 15261,
+    "same answers": 0.97634
+   }
+  },
+  "v3-htp-phone": {
+   "what": "phone, min-max weights (55ea70a)",
+   "per book": {
+    "pdnc-PrideAndPrejudice": {
+     "lines": 3906,
+     "different names": 0,
+     "crossings": 43,
+     "same answers": 0.98899
+    },
+    "pdnc-HardTimes": {
+     "lines": 4427,
+     "different names": 0,
+     "crossings": 62,
+     "same answers": 0.986
+    },
+    "pdnc-OliverTwist": {
+     "lines": 6195,
+     "different names": 0,
+     "crossings": 49,
+     "same answers": 0.99209
+    },
+    "harness-en12": {
+     "lines": 733,
+     "different names": 0,
+     "crossings": 8,
+     "same answers": 0.98909
+    }
+   },
+   "three test novels pooled": {
+    "lines": 14528,
+    "same answers": 0.9894
+   },
+   "with the harness book": {
+    "lines": 15261,
+    "same answers": 0.98938
+   }
+  },
+  "v3-htp-phone-w-percentile": {
+   "what": "phone, percentile weights (fix 1, e0e37a2)",
+   "per book": {
+    "pdnc-PrideAndPrejudice": {
+     "lines": 3906,
+     "different names": 0,
+     "crossings": 41,
+     "same answers": 0.9895
+    },
+    "pdnc-HardTimes": {
+     "lines": 4427,
+     "different names": 0,
+     "crossings": 46,
+     "same answers": 0.98961
+    },
+    "pdnc-OliverTwist": {
+     "lines": 6195,
+     "different names": 0,
+     "crossings": 52,
+     "same answers": 0.99161
+    },
+    "harness-en12": {
+     "lines": 733,
+     "different names": 0,
+     "crossings": 9,
+     "same answers": 0.98772
+    }
+   },
+   "three test novels pooled": {
+    "lines": 14528,
+    "same answers": 0.99043
+   },
+   "with the harness book": {
+    "lines": 15261,
+    "same answers": 0.9903
+   }
+  },
+  "v3-htp-phone-g-split": {
+   "what": "phone, g split (b7fb6b1)",
+   "per book": {
+    "pdnc-PrideAndPrejudice": {
+     "lines": 3906,
+     "different names": 0,
+     "crossings": 51,
+     "same answers": 0.98694
+    },
+    "pdnc-HardTimes": {
+     "lines": 4427,
+     "different names": 0,
+     "crossings": 38,
+     "same answers": 0.99142
+    },
+    "pdnc-OliverTwist": {
+     "lines": 6195,
+     "different names": 0,
+     "crossings": 34,
+     "same answers": 0.99451
+    },
+    "harness-en12": {
+     "lines": 733,
+     "different names": 0,
+     "crossings": 9,
+     "same answers": 0.98772
+    }
+   },
+   "three test novels pooled": {
+    "lines": 14528,
+    "same answers": 0.99153
+   },
+   "with the harness book": {
+    "lines": 15261,
+    "same answers": 0.99135
+   }
+  },
+  "v3-sim-ceiling-w16": {
+   "what": "simulation, exact weights and 16-bit activations (fix 2's ceiling)",
+   "per book": {
+    "pdnc-PrideAndPrejudice": {
+     "lines": 3906,
+     "different names": 0,
+     "crossings": 42,
+     "same answers": 0.98925
+    },
+    "pdnc-HardTimes": {
+     "lines": 4427,
+     "different names": 0,
+     "crossings": 37,
+     "same answers": 0.99164
+    },
+    "pdnc-OliverTwist": {
+     "lines": 6195,
+     "different names": 0,
+     "crossings": 33,
+     "same answers": 0.99467
+    },
+    "harness-en12": {
+     "lines": 733,
+     "different names": 0,
+     "crossings": 7,
+     "same answers": 0.99045
+    }
+   },
+   "three test novels pooled": {
+    "lines": 14528,
+    "same answers": 0.99229
+   },
+   "with the harness book": {
+    "lines": 15261,
+    "same answers": 0.9922
+   }
+  }
+ },
+ "v3 against itself": {
+  "0.972": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.01818,
+    "pdnc-HardTimes": 0.01604,
+    "pdnc-OliverTwist": 0.01195,
+    "harness-en12": 0.02183
+   },
+   "changed answers, three test novels pooled": 0.01487
+  },
+  "0.974": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.00922,
+    "pdnc-HardTimes": 0.01016,
+    "pdnc-OliverTwist": 0.00743,
+    "harness-en12": 0.01501
+   },
+   "changed answers, three test novels pooled": 0.00874
+  },
+  "0.975": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.00435,
+    "pdnc-HardTimes": 0.00565,
+    "pdnc-OliverTwist": 0.00484,
+    "harness-en12": 0.01228
+   },
+   "changed answers, three test novels pooled": 0.00496
+  },
+  "0.976": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.00128,
+    "pdnc-HardTimes": 0.00248,
+    "pdnc-OliverTwist": 0.00178,
+    "harness-en12": 0.00955
+   },
+   "changed answers, three test novels pooled": 0.00186
+  },
+  "0.978": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.00512,
+    "pdnc-HardTimes": 0.00361,
+    "pdnc-OliverTwist": 0.0021,
+    "harness-en12": 0.00682
+   },
+   "changed answers, three test novels pooled": 0.00337
+  },
+  "0.979": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.00845,
+    "pdnc-HardTimes": 0.0061,
+    "pdnc-OliverTwist": 0.00371,
+    "harness-en12": 0.00955
+   },
+   "changed answers, three test novels pooled": 0.00571
+  },
+  "0.981": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.01664,
+    "pdnc-HardTimes": 0.01446,
+    "pdnc-OliverTwist": 0.01001,
+    "harness-en12": 0.01501
+   },
+   "changed answers, three test novels pooled": 0.01315
+  },
+  "0.982": {
+   "changed answers, per book": {
+    "pdnc-PrideAndPrejudice": 0.02227,
+    "pdnc-HardTimes": 0.0183,
+    "pdnc-OliverTwist": 0.01308,
+    "harness-en12": 0.0191
+   },
+   "changed answers, three test novels pooled": 0.01714
+  }
+ },
+ "standard error of a 1% rate (points)": {
+  "733": 0.368,
+  "3906": 0.159,
+  "4427": 0.15,
+  "6195": 0.126,
+  "14528": 0.083
+ }
+}
