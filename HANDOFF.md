@@ -86,6 +86,7 @@ The goal here is a **small English model that names the speaker of the lines the
     - the phone gives the simulation's answers: 98.6–99.2% the same answers as v3;
     - under the protocol, the threshold moves from 0.977 to 0.982. Precision and coverage pass, but cast-eval is 41 right against the 45 needed, so **items 4 and 5 of the margin fail**;
     - 292 ms per scene, 12.2 ms per line; about 2.2–2.6 GB of memory per process. The three buckets do not fit in the HTP at once.
+  - **Fix 1, the quantiser's calibration options (measured 2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold, but **item 5 still fails** (98.8–99.0% on three test sets). Fixes 2 and 3 are the owner's call.
   - See `docs/phase-2.md`.
 - Shrink to 68M or 32M (smaller Ettin, or distilling the 150M model), export to ONNX at 8-bit, and verify it gives the same answers as the original.
 - Measure seconds per line and peak memory on a phone.

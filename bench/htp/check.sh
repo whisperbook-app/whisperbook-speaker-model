@@ -7,7 +7,7 @@
 #
 # Writes work/htp/phone/out/<tag>-a/ and <tag>-b/ (bench/htp/run.sh), and <tag>/logits.bin, both runs' logits
 # together, for `compress/htp_branches.py collect --logits work/htp/phone/out/<tag>/logits.bin`. Environment settings
-# (OMP_THREADS, OMP_WAIT, TASKSET) pass through to run.sh.
+# (OMP_THREADS, OMP_WAIT, TASKSET, VARIANT) pass through to run.sh.
 set -eu
 [ $# -ge 2 ] || { echo "usage: $0 <serial> <tag> [runner options]" >&2; exit 2; }
 SERIAL=$1

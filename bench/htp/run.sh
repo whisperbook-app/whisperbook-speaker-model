@@ -37,7 +37,7 @@ done
 
 PH=$ROOT/work/htp/phone
 MODEL=$ROOT/$RUN/htp/branches
-CTX=$ROOT/work/htp/branches/ctx
+CTX=$ROOT/work/htp/branches/ctx${VARIANT:+/$VARIANT}  # VARIANT: a quantiser variant (compress/qnn/convert_branches.sh)
 for f in "$PH/wb_htp_ranker" "$ROOT/work/bench/lib/libonnxruntime.so" "$MODEL/heads.onnx" "$MODEL/cpu/manifest.txt"; do
   [ -f "$f" ] || { echo "missing $f (bench/htp/build.sh, compress/htp_branches.py export)" >&2; exit 1; }
 done
@@ -63,7 +63,7 @@ list=""
 for s in $SCENES; do list="$list scenes/$s"; done
 {
   echo "device: $(a shell getprop ro.product.manufacturer) $(a shell getprop ro.product.model), soc $(a shell getprop ro.soc.model), android $(a shell getprop ro.build.version.release)"
-  echo "options:$OPTS"
+  echo "options:$OPTS${VARIANT:+, variant $VARIANT}"
 } > "$OUT/log.txt"
 a shell "cd $DIR && chmod 755 wb_htp_ranker && LD_LIBRARY_PATH=. ADSP_LIBRARY_PATH='$DIR;/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp;/system/lib/rfsa/adsp;/dsp' \
   OMP_NUM_THREADS=${OMP_THREADS:-1} OMP_WAIT_POLICY=${OMP_WAIT:-passive} WB_PROF_DEBUG=${WB_PROF_DEBUG:-0} ${TASKSET:+taskset $TASKSET} ./wb_htp_ranker --model model --qnn . --out logits.bin$OPTS$list" \

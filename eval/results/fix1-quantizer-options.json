@@ -1,0 +1,122 @@
+{
+ "date": "2026-11-19",
+ "what": "phase 2, fix 1: qairt-quantizer 2.44 calibration options, simulated on the Mac in torch with the quantiser's own dumped encodings (compress/htp_encoder.py predict --weights / --acts); same answers as PyTorch v3 at 0.977",
+ "weights (param_quantizer_calibration), activations as the earlier simulation, all 757 scenes": {
+  "minmax": {
+   "agreement": {
+    "pdnc-TheAgeOfInnocence": 0.984,
+    "pdnc-PrideAndPrejudice": 0.989,
+    "pdnc-HardTimes": 0.9869,
+    "pdnc-OliverTwist": 0.9924,
+    "harness-en12": 0.9891
+   },
+   "own threshold": 0.977,
+   "Pride and Prejudice precision / coverage": [
+    0.984,
+    0.315
+   ],
+   "Dickens precision / coverage": [
+    0.985,
+    0.306
+   ],
+   "cast-eval right / wrong": [
+    50,
+    0
+   ]
+  },
+  "percentile": {
+   "agreement": {
+    "pdnc-TheAgeOfInnocence": 0.985,
+    "pdnc-PrideAndPrejudice": 0.989,
+    "pdnc-HardTimes": 0.988,
+    "pdnc-OliverTwist": 0.9916,
+    "harness-en12": 0.9891
+   },
+   "own threshold": 0.982,
+   "Pride and Prejudice precision / coverage": [
+    0.987,
+    0.291
+   ],
+   "Dickens precision / coverage": [
+    0.986,
+    0.288
+   ],
+   "cast-eval right / wrong": [
+    43,
+    0
+   ]
+  },
+  "sqnr": {
+   "agreement": {
+    "pdnc-TheAgeOfInnocence": 0.9784,
+    "pdnc-PrideAndPrejudice": 0.9869,
+    "pdnc-HardTimes": 0.9867,
+    "pdnc-OliverTwist": 0.991,
+    "harness-en12": 0.9864
+   },
+   "own threshold": 0.985,
+   "Pride and Prejudice precision / coverage": [
+    0.986,
+    0.276
+   ],
+   "Dickens precision / coverage": [
+    0.987,
+    0.281
+   ],
+   "cast-eval right / wrong": [
+    39,
+    0
+   ]
+  },
+  "mse": {
+   "agreement": {
+    "pdnc-TheAgeOfInnocence": 0.9791,
+    "pdnc-PrideAndPrejudice": 0.9846,
+    "pdnc-HardTimes": 0.9887,
+    "pdnc-OliverTwist": 0.9906,
+    "harness-en12": 0.9823
+   },
+   "own threshold": 0.986,
+   "Pride and Prejudice precision / coverage": [
+    0.99,
+    0.267
+   ],
+   "Dickens precision / coverage": [
+    0.988,
+    0.274
+   ],
+   "cast-eval right / wrong": [
+    36,
+    0
+   ]
+  },
+  "entropy": "not simulated: its weights' relative error is 1.24e-3, 18 times min-max's 7.0e-5"
+ },
+ "activations (act_quantizer_calibration), min-max weights, per-bucket encodings for 1,024 and 1,536 (2,048 falls back to the simulation's own min-max ranges); Pride and Prejudice, Hard Times and the harness book only": {
+  "minmax": {
+   "pdnc-PrideAndPrejudice": 0.989,
+   "pdnc-HardTimes": 0.9864,
+   "harness-en12": 0.9918
+  },
+  "entropy": {
+   "pdnc-PrideAndPrejudice": 0.989,
+   "pdnc-HardTimes": 0.9864,
+   "harness-en12": 0.9918
+  },
+  "sqnr": {
+   "pdnc-PrideAndPrejudice": 0.9667,
+   "pdnc-HardTimes": 0.9706,
+   "harness-en12": 0.9768
+  },
+  "mse": {
+   "pdnc-PrideAndPrejudice": 0.9076,
+   "pdnc-HardTimes": 0.8977,
+   "harness-en12": 0.9345
+  },
+  "percentile": {
+   "pdnc-PrideAndPrejudice": 0.8464,
+   "pdnc-HardTimes": 0.8089,
+   "harness-en12": 0.8977
+  }
+ }
+}

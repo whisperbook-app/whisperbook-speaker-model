@@ -5,6 +5,14 @@
 #
 #   compress/qnn/convert_branches.sh <T> [jobs]      # T: 1024, 1536 or 2048; jobs: parallel containers (default 3)
 #
+# Variants (phase 2, fix 1: the quantiser's own options), all optional:
+#   VARIANT=name   outputs go to dlc/<name>/, ctx/<name>/ and logs/<name>/ instead of the baseline's folders
+#   QARGS="..."    extra qairt-quantizer options, e.g. "--param_quantizer_calibration mse"
+#   ONLY="g1 g2"   quantise only these graphs, and build no context binary (for comparing encodings)
+#   PARTS=N        N context binaries of consecutive layers instead of one (see below)
+# The fp32 DLCs are kept in fp32/T<T>/ and reused, and every quantised DLC's encodings are dumped as JSON
+# (--dump_encoding_json) next to it.
+#
 # Needs work/htp/branches/calib/T<T>/ from `compress/htp_branches.py calib --bucket <T>` (training and validation
 # scenes only). Same tools, image and recipe as compress/qnn/convert.sh: QAIRT 2.44's x86-64 tools in the local
 # zimage-qairt:2.44 image with the SDK mounted read-only; weights 8-bit per channel, activations 16-bit, bias 32-bit;
@@ -22,10 +30,13 @@ WORK=$ROOT/work/htp
 B=$WORK/branches
 SRC=$ROOT/$RUN/htp/branches/T$T
 [ -d "$SRC" ] || { echo "missing $SRC: run compress/htp_branches.py export" >&2; exit 1; }
-n_onnx=$(ls "$SRC"/*.onnx | wc -l); n_dlc=$(ls "$B/dlc/T$T"/*.dlc 2>/dev/null | wc -l)
+n_onnx=$(ls "$SRC"/*.onnx | wc -l); n_dlc=$(ls "$B/dlc${VARIANT:+/$VARIANT}/T$T"/*.dlc 2>/dev/null | wc -l || true)
 [ "$n_dlc" -ge "$n_onnx" ] || [ -d "$B/calib/T$T" ] \
   || { echo "missing $B/calib/T$T: run compress/htp_branches.py calib --bucket $T" >&2; exit 1; }
-mkdir -p "$B/fp32/T$T" "$B/dlc/T$T" "$B/ctx" "$B/cfg" "$B/logs/T$T"
+V=${VARIANT:+/$VARIANT}
+DLC=$B/dlc$V/T$T CTXD=$B/ctx$V LOGS=$B/logs$V/T$T CFG=$B/cfg$V
+QARGS=${QARGS:-}
+mkdir -p "$B/fp32/T$T" "$DLC" "$CTXD" "$CFG" "$LOGS"
 
 qairt() {
   docker run --rm --platform linux/amd64 -v "$QNN_SDK_ROOT:/qairt:ro" -v "$ROOT/$RUN/htp/branches:/model:ro" \
@@ -33,28 +44,29 @@ qairt() {
     -e PATH=/qairt/bin/x86_64-linux-clang:/usr/local/bin:/usr/bin:/bin "$IMAGE" "$@"
 }
 
-one() {  # one graph: convert, quantise, drop the fp32 DLC
-  local g=$1 log=/work/branches/logs/T$T
-  [ -f "$B/dlc/T$T/$g.dlc" ] && { echo "$g: done before"; return 0; }
-  qairt sh -c "qairt-converter -i /model/T$T/$g.onnx --preserve_io_datatype --onnx_skip_simplification \
-      -o /work/branches/fp32/T$T/$g.dlc > $log/${g}_convert.log 2>&1 && \
-    qairt-quantizer -i /work/branches/fp32/T$T/$g.dlc -l /work/branches/calib/T$T/$g/input_list.txt \
+one() {  # one graph: convert (once; the fp32 DLC is kept), then quantise with the recipe and QARGS
+  local g=$1 c=/work/branches
+  local log=${LOGS#$WORK/} dlc=${DLC#$WORK/}
+  [ -f "$DLC/$g.dlc" ] && { echo "$g: done before"; return 0; }
+  qairt sh -c "cd /work && { [ -f $c/fp32/T$T/$g.dlc ] || qairt-converter -i /model/T$T/$g.onnx --preserve_io_datatype \
+      --onnx_skip_simplification -o $c/fp32/T$T/$g.dlc > $log/${g}_convert.log 2>&1; } && \
+    qairt-quantizer -i $c/fp32/T$T/$g.dlc -l $c/calib/T$T/$g/input_list.txt \
       --weights_bitwidth 8 --act_bitwidth 16 --bias_bitwidth 32 --use_per_channel_quantization \
-      --use_per_row_quantization -o /work/branches/dlc/T$T/$g.dlc > $log/${g}_quantize.log 2>&1" \
-    || { echo "$g: FAILED (see $B/logs/T$T/${g}_*.log)" >&2; return 1; }
-  rm -f "$B/fp32/T$T/$g.dlc"
-  echo "$g: $(du -h "$B/dlc/T$T/$g.dlc" | cut -f1)"
+      --use_per_row_quantization --dump_encoding_json $QARGS -o $dlc/$g.dlc > $log/${g}_quantize.log 2>&1" \
+    || { echo "$g: FAILED (see $LOGS/${g}_*.log)" >&2; return 1; }
+  echo "$g: $(du -h "$DLC/$g.dlc" | cut -f1)"
 }
 
 if [ "${ONE:-}" ]; then one "$ONE"; exit; fi  # one graph, for xargs below
 version=$(awk '/^version:/ {print $2}' "$QNN_SDK_ROOT/sdk.yaml")
-echo "QAIRT $version, image $IMAGE, T$T, $JOBS jobs"
+echo "QAIRT $version, image $IMAGE, T$T, $JOBS jobs${VARIANT:+, variant $VARIANT}${QARGS:+, quantizer options: $QARGS}"
 graphs=()
-for f in "$SRC"/*.onnx; do graphs+=("$(basename "${f%.onnx}")"); done
+if [ -n "${ONLY:-}" ]; then graphs=($ONLY); else for f in "$SRC"/*.onnx; do graphs+=("$(basename "${f%.onnx}")"); done; fi
 t0=$(date +%s)
 printf '%s\n' "${graphs[@]}" | ONE= xargs -P "$JOBS" -I{} env ONE={} "$0" "$T" \
   || { echo "some graphs failed" >&2; exit 1; }
 echo "== T$T: ${#graphs[@]} graphs quantised in $(( $(date +%s) - t0 )) s"
+[ -z "${ONLY:-}" ] || exit 0
 
 # The context binaries: one per bucket, or with PARTS=N, N binaries of consecutive layers (branches_T<T>_p<k>.bin).
 # QNN must map a whole context into the HTP's process at once, and sizes it with every graph's own spill-fill buffer
@@ -63,28 +75,28 @@ build() {  # build <name> <graph>...
   local name=$1; shift
   local names dlcs
   names=$(printf '"%s",' "$@")
-  dlcs=$(printf "/work/branches/dlc/T$T/%s.dlc," "$@")
-  cat > "$B/cfg/${name}_htp.json" <<EOF
+  dlcs=$(printf "/work/${DLC#$WORK/}/%s.dlc," "$@")
+  cat > "$CFG/${name}_htp.json" <<EOF
 {"graphs": [{"graph_names": [${names%,}], "vtcm_mb": 0, "O": 3}], "devices": [{"soc_model": 85, "dsp_arch": "v73"}]}
 EOF
-  cat > "$B/cfg/$name.json" <<EOF
+  cat > "$CFG/$name.json" <<EOF
 {"backend_extensions": {"shared_library_path": "/qairt/lib/x86_64-linux-clang/libQnnHtpNetRunExtensions.so",
-                        "config_file_path": "/work/branches/cfg/${name}_htp.json"}}
+                        "config_file_path": "/work/${CFG#$WORK/}/${name}_htp.json"}}
 EOF
-  rm -f "$B/ctx/$name.bin"
+  rm -f "$CTXD/$name.bin"
   qairt qnn-context-binary-generator --backend /qairt/lib/x86_64-linux-clang/libQnnHtp.so \
     --model /qairt/lib/x86_64-linux-clang/libQnnModelDlc.so --dlc_path "${dlcs%,}" \
-    --binary_file "$name" --output_dir /work/branches/ctx --config_file "/work/branches/cfg/$name.json" \
-    --log_level warn > "$B/logs/T$T/$name.context.log" 2>&1 \
-    || { echo "context binary failed: $B/logs/T$T/$name.context.log" >&2; exit 1; }
-  qairt qnn-context-binary-utility --context_binary "/work/branches/ctx/$name.bin" \
-    --json_file "/work/branches/logs/T$T/$name.info.json" > /dev/null 2>&1 || true
-  ls -l "$B/ctx/$name.bin"
+    --binary_file "$name" --output_dir "/work/${CTXD#$WORK/}" --config_file "/work/${CFG#$WORK/}/$name.json" \
+    --log_level warn > "$LOGS/$name.context.log" 2>&1 \
+    || { echo "context binary failed: $LOGS/$name.context.log" >&2; exit 1; }
+  qairt qnn-context-binary-utility --context_binary "/work/${CTXD#$WORK/}/$name.bin" \
+    --json_file "/work/${LOGS#$WORK/}/$name.info.json" > /dev/null 2>&1 || true
+  ls -l "$CTXD/$name.bin"
 }
 
 PARTS=${PARTS:-1}
 L=$(( ${#graphs[@]} / 2 ))
-rm -f "$B/ctx/branches_T$T.bin" "$B"/ctx/branches_T${T}_p*.bin
+rm -f "$CTXD/branches_T$T.bin" "$CTXD"/branches_T${T}_p*.bin
 t0=$(date +%s)
 if [ "$PARTS" = 1 ]; then
   build "branches_T$T" "${graphs[@]}"

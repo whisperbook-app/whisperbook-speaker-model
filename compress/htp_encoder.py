@@ -6,6 +6,8 @@
     .venv/bin/python compress/htp_encoder.py predict  --run runs/v3 --model fp32 --out runs/v3-htp-fp32
     .venv/bin/python compress/htp_encoder.py predict  --run runs/v3 --model w8a16 --out runs/v3-htp-w8a16sim
     .venv/bin/python compress/htp_encoder.py calib    --run runs/v3                 # inputs for qairt-quantizer
+    .venv/bin/python compress/htp_encoder.py predict  --run runs/v3 --model torch-w8a16-branches --weights w-mse \
+        --out runs/v3-sim-w-mse          # a qairt-quantizer variant's own int8 weights, in the torch QuantSim
 
 **What runs on the HTP:** the encoder only (token embedding, 22 layers, final norm), one graph per bucket of
 T = 1,024, 1,536 or 2,048 tokens. Inputs: `input_ids` [1, T] int32, padded with [PAD], and `key_bias` [1, 1, 1, T]
@@ -70,6 +72,7 @@ class FakeQuant:
     def __init__(self):
         self.mode, self.groups, self.ranges = "off", set(), {}
         self.split_tags, self.split_channels = set(), []  # tensors whose massive channels get their own range
+        self.T, self.bucket_ranges = None, {}  # (T, tag) -> range, from a quantiser variant's dumped encodings
 
     def _record(self, tag, x):
         lo, hi = float(x.min()), float(x.max())
@@ -77,7 +80,7 @@ class FakeQuant:
         self.ranges[tag] = (min(lo, old[0]), max(hi, old[1])) if old else (lo, hi)
 
     def _round(self, tag, x):
-        lo, hi = self.ranges[tag]
+        lo, hi = self.bucket_ranges.get((self.T, tag)) or self.ranges[tag]
         lo, hi = min(lo, 0.0), max(hi, 0.0)
         scale = max(hi - lo, 1e-12) / 65535
         zero = round(-lo / scale)
@@ -94,7 +97,8 @@ class FakeQuant:
                 self._record(tag + "#massive", x[..., massive])
             else:
                 self._record(tag, x)
-        elif self.mode == "sim" and self.group(tag) in self.groups and tag in self.ranges:
+        elif self.mode == "sim" and self.group(tag) in self.groups and (tag in self.ranges
+                                                                         or (self.T, tag) in self.bucket_ranges):
             if split:
                 x = torch.where(massive, self._round(tag + "#massive", x), self._round(tag, x))
             else:
@@ -291,6 +295,76 @@ def fake_quant_weights(enc, embedding=True):
         w.copy_(torch.round(w / scale).clamp(-127, 127) * scale)
 
 
+def quantize_with(w: torch.Tensor, encs: list) -> torch.Tensor:
+    """Rows of w [out, in] rounded with qairt-quantizer's dumped per-channel encodings (one per output row), as the HTP
+    stores them: real = scale * (q + offset), q signed for symmetric encodings and unsigned otherwise."""
+    assert len(encs) == w.shape[0], (len(encs), tuple(w.shape))
+    scale = torch.tensor([e["scale"] for e in encs], dtype=w.dtype, device=w.device)[:, None]
+    offset = torch.tensor([e["offset"] for e in encs], dtype=w.dtype, device=w.device)[:, None]
+    bits = encs[0]["bitwidth"]
+    sym = torch.tensor([str(e["is_symmetric"]).lower() == "true" for e in encs], device=w.device)[:, None]
+    lo = torch.where(sym, torch.full_like(scale, -2 ** (bits - 1)), torch.zeros_like(scale))
+    hi = torch.where(sym, torch.full_like(scale, 2 ** (bits - 1) - 1), torch.full_like(scale, 2 ** bits - 1))
+    q = torch.clamp(torch.round(w / scale) - torch.where(sym, torch.zeros_like(offset), offset), lo, hi)
+    return (q + torch.where(sym, torch.zeros_like(offset), offset)) * scale
+
+
+@torch.no_grad()
+def apply_weight_encodings(enc, folder: Path):
+    """Every branch graph's weights rounded as a qairt-quantizer variant rounded them, from its dumped encodings
+    (compress/qnn/convert_branches.sh writes <graph>_encoding.json). Weight encodings depend on the weights only, so
+    one bucket's dumps serve all buckets. Matched to the torch weights by output size."""
+    T = int(folder.name[1:])
+    for i, layer in enumerate(enc.layers):
+        pa = json.loads((folder / f"attn{i:02d}_T{T}_encoding.json").read_text())["param_encodings"]
+        pm = json.loads((folder / f"mlp{i:02d}_T{T}_encoding.json").read_text())["param_encodings"]
+        by_len = lambda p: {len(v): v for v in p.values() if len(v) > 1}  # noqa: E731
+        a, m = by_len(pa), by_len(pm)
+        layer.attn.Wqkv.weight.copy_(quantize_with(layer.attn.Wqkv.weight, a[layer.attn.Wqkv.weight.shape[0]]))
+        layer.attn.Wo.weight.copy_(quantize_with(layer.attn.Wo.weight, a[layer.attn.Wo.weight.shape[0]]))
+        layer.mlp.Wi.weight.copy_(quantize_with(layer.mlp.Wi.weight, m[layer.mlp.Wi.weight.shape[0]]))
+        w = layer.mlp.Wo.weight
+        if len(MASSIVE_CHANNELS) in m:  # split Wo: the 762 ordinary rows in order, then the massive rows in list order
+            massive = torch.zeros(w.shape[0], dtype=torch.bool, device=w.device)
+            massive[MASSIVE_CHANNELS] = True
+            q = w.clone()
+            q[~massive] = quantize_with(w[~massive], m[int((~massive).sum())])
+            q[MASSIVE_CHANNELS] = quantize_with(w[MASSIVE_CHANNELS], m[len(MASSIVE_CHANNELS)])
+            w.copy_(q)
+        else:
+            w.copy_(quantize_with(w, m[w.shape[0]]))
+
+
+# The quantiser's tensor names for the simulation's tags (compress/htp_branches.py's graphs, as exported).
+ATTN_TENSORS = {"x": ["x"], "qkv": ["/Wqkv/MatMul_output_0_fc", "/Wqkv/MatMul_output_0"], "q": ["/Mul_2_output_0"],
+                "k": ["/Mul_5_output_0"], "s": ["/Add_2_output_0"], "p": ["/Softmax_output_0"],
+                "a": ["/MatMul_1_output_0"], "o": ["o"]}
+MLP_TENSORS = {"m": ["m"], "wi": ["/Wi/MatMul_output_0_fc", "/Wi/MatMul_output_0"], "gelu": ["/act/Mul_1_output_0"],
+               "g": ["/Mul_2_output_0"], "mo": ["mo"], "mo#massive": ["mo_massive"]}
+
+
+def load_act_encodings(fq: FakeQuant, variant: str, layers: int):
+    """A quantiser variant's activation ranges per bucket, for the tags above; buckets without dumps keep the
+    simulation's own min-max ranges."""
+    n = 0
+    for T in BUCKETS:
+        folder = ROOT / "work/htp/branches/dlc" / variant / f"T{T}"
+        if not folder.exists():
+            continue
+        for i in range(layers):
+            for kind, names in (("attn", ATTN_TENSORS), ("mlp", MLP_TENSORS)):
+                enc = json.loads((folder / f"{kind}{i:02d}_T{T}_encoding.json").read_text())["activation_encodings"]
+                for tag, candidates in names.items():
+                    name = next((c for c in candidates if c in enc), None)
+                    if name is None:
+                        continue
+                    e = enc[name][0]
+                    full = f"{tag.split('#')[0]}{i}" + ("#massive" if "#" in tag else "")
+                    fq.bucket_ranges[(T, full)] = (e["min"], e["max"])
+                    n += 1
+    print(f"activation ranges of {variant}: {n} tensors", flush=True)
+
+
 def predict(a):
     import onnxruntime as ort
     run, dest = Path(a.run), Path(a.out)
@@ -311,10 +385,14 @@ def predict(a):
                     for feed in Calibration(T, tok, cfg["max_len"], a.calib).feeds:
                         statics[T](torch.from_numpy(feed["input_ids"]).to(dev), torch.from_numpy(feed["key_bias"]).to(dev))
             fq.mode = "sim"
+            if a.acts:
+                load_act_encodings(fq, a.acts, len(model.enc.layers))
             fq.groups = {"residual"} if a.model.endswith("residual") else \
                 {"other"} if a.model.endswith(("other", "branches")) else {"residual", "other"}
             print(f"activation ranges from {len(fq.ranges)} tensors; simulating groups {sorted(fq.groups)}", flush=True)
-        if "w8" in a.model:  # with the CPU residual, the embedding lookup and its norm run on the CPU in fp32
+        if "w8" in a.model and a.weights:  # a qairt-quantizer variant's own int8 weights
+            apply_weight_encodings(model.enc, ROOT / "work/htp/branches/dlc" / a.weights / "T1024")
+        elif "w8" in a.model:  # with the CPU residual, the embedding lookup and its norm run on the CPU in fp32
             fake_quant_weights(model.enc, embedding="branches" not in a.model)
 
         class Torch:
@@ -324,6 +402,7 @@ def predict(a):
             @torch.no_grad()
             def run(self, _, feed):
                 ids = torch.from_numpy(feed["input_ids"]).to(dev)
+                self.enc.fq.T = self.enc.T
                 return [self.enc(ids, torch.from_numpy(feed["key_bias"]).to(dev)).cpu().numpy()]
 
         sessions = {T: Torch(enc) for T, enc in statics.items()}
@@ -395,6 +474,10 @@ def main():
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--limit", type=int, default=40)
     ap.add_argument("--calib", type=int, default=CALIB_SCENES)
+    ap.add_argument("--acts", default="", help="predict, torch-*a16* modes: a quantiser variant's activation ranges "
+                                                "per bucket (work/htp/branches/dlc/<variant>/T*/*_encoding.json)")
+    ap.add_argument("--weights", default="", help="predict, torch-w8 modes: a quantiser variant's dumped weights "
+                                                  "(work/htp/branches/dlc/<variant>/T1024/*_encoding.json)")
     a = ap.parse_args()
     {"check": check, "export": export, "quantsim": quantsim, "predict": predict, "calib": calib}[a.command](a)
 

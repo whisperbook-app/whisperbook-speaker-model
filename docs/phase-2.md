@@ -174,6 +174,17 @@ MemAvailable is system-wide, so it includes the HTP's mappings, and it is noisy.
 3. **A W8A16-aware fine-tune of v3**: train with the 8-bit rounding simulated, with v3's own outputs as targets, then export, convert and check again.
    - Cost: the most, about days.
 
+**Fix 1, tried (owner, 2026-11-19, "Yes, try fix 1"; measured).** Details are in the journal's entry "Fix 1".
+- **On the Mac:** all five weight calibrations and all five activation calibrations, using the quantiser's own dumped encodings in torch.
+  - The weight methods barely differ (relative weight error 6.99–7.02e-5); entropy is 18 times worse.
+  - Every activation method that clips (percentile, mse, sqnr) loses 2–18 points, because it cuts the massive activations. Entropy gives min-max's ranges.
+- **On the phone:** percentile weights with min-max activations, the only candidate not worse than min-max.
+  - The threshold moves to 0.974.
+  - Items 2–4 pass: Pride and Prejudice 0.986 / 0.324, Dickens 0.985 / 0.314, cast-eval 52 / 0.
+  - **Item 5 still fails:** 98.95% (Pride and Prejudice), 98.96% (Hard Times), 98.77% (harness), against 99%.
+- **Item 4 passes on a knife edge:** 781 right of 821 named at 0.974 on The Age of Innocence, two lines above failing.
+- AIMET (`--use_aimet_quantizer`) was not tried: it is not in the local image, and installing it would be a download.
+
 **Proposed for speed and memory (separate from agreement):** banded attention in the 14 local layers, scoring each query only against its ±64 neighbours. It would cut most of the attention time and spill-fill memory, and might let all three buckets fit at once. Unknown until measured.
 
 **Unknown:**
@@ -222,5 +233,6 @@ If they are needed, the proposed order is still 32M, then 68M, with the cut-down
   - items 2 and 3 pass;
   - **items 4 and 5 fail:** cast-eval 41 against 45 after the threshold moves to 0.982, and 98.6–99.2% agreement against 99%;
   - 292 ms per scene, 12.2 ms per line, about 2.2–2.6 GB per process;
-  - the three fixes above wait for the owner's decision.
+  - **fix 1 tried (2026-11-19):** with percentile weights, items 2–4 pass at the phone's own threshold of 0.974, and item 5 still fails (98.77–98.96% on three test sets);
+  - fixes 2 and 3 wait for the owner's decision.
 - **Downloads 1–2:** on hold.

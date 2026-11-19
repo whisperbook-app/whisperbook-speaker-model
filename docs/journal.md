@@ -334,3 +334,71 @@ The agreement figures are validation, Pride and Prejudice, Hard Times, Oliver Tw
   - speed inside the app;
   - whether the fixes recover item 5;
   - whether QAIRT 2.52 does better.
+
+## Fix 1: qairt-quantizer's calibration options (phase 2): 2026-11-19
+
+**What it is:**
+- The owner's decision on 55ea70a: "Yes, try fix 1". The scope is qairt-quantizer's calibration options only. No 16-bit weights, no fine-tune.
+- The protocol is unchanged: the threshold is set again on The Age of Innocence, and items 2–5 are judged at the phone's own threshold.
+- Calibration stays on training and validation scenes (48 per bucket).
+- v3's weights are unchanged. There is no training, so there is no validation loss.
+
+**Tried:**
+- every weight calibration (`--param_quantizer_calibration` min-max, sqnr, mse, percentile, entropy);
+- every activation calibration (`--act_quantizer_calibration` min-max, sqnr, mse, percentile, entropy).
+
+Not tried:
+- `--use_aimet_quantizer`: AIMET is not in the local image, and installing it would be a download.
+- Cross-layer equalisation (`cle`), on reasoning, not a test: it rescales consecutive layers joined by ReLU-like ops, and every linear layer here sits next to a LayerNorm, the attention or the GeGLU.
+
+**Config:**
+- `VARIANT=<name> QARGS="<options>" compress/qnn/convert_branches.sh <T>`, which dumps the encodings (`--dump_encoding_json`);
+- on the Mac, `compress/htp_encoder.py predict --model torch-w8a16-branches --weights <variant> [--acts <variant>]`, which applies the quantiser's own weights and activation ranges in torch;
+- the finalist on the phone: `VARIANT=w-percentile bench/htp/check.sh`.
+
+**Measured on the Mac** (same answers as v3 at 0.977; `eval/results/fix1-quantizer-options.json`):
+
+| Weights | Validation / P&P / Hard Times / Oliver Twist / harness | Own threshold | P&P | Dickens | Cast-eval |
+|---|---|---|---|---|---|
+| min-max (55ea70a) | 98.40 / 98.90 / 98.69 / 99.24 / 98.91 | 0.977 | 0.984 / 0.315 | 0.985 / 0.306 | 50 / 0 |
+| percentile | 98.50 / 98.90 / 98.80 / 99.16 / 98.91 | 0.982 | 0.987 / 0.291 | 0.986 / 0.288 | 43 / 0 |
+| sqnr | 97.84 / 98.69 / 98.67 / 99.10 / 98.64 | 0.985 | 0.986 / 0.276 | 0.987 / 0.281 | 39 / 0 |
+| mse | 97.91 / 98.46 / 98.87 / 99.06 / 98.23 | 0.986 | 0.990 / 0.267 | 0.988 / 0.274 | 36 / 0 |
+| entropy | not simulated: its weights are 18 times further from v3's than min-max's | | | | |
+
+| Activations (min-max weights) | P&P / Hard Times / harness |
+|---|---|
+| min-max (55ea70a) | 98.90 / 98.64 / 99.18 |
+| entropy | 98.90 / 98.64 / 99.18 (the same ranges) |
+| sqnr | 96.67 / 97.06 / 97.68 |
+| mse | 90.76 / 89.77 / 93.45 |
+| percentile (99.99%) | 84.64 / 80.89 / 89.77 |
+
+- **The weight methods barely differ.** The relative weight error is 6.99–7.02e-5 for min-max, percentile, sqnr and mse.
+  - The int8 error comes from rows with a few large weights. Layer 15's Wo row 289, for example, has a largest weight of 5.7 against a median of 0.076. No choice of range helps much there.
+- **Every activation method that clips loses answers,** because it cuts the massive activations. Percentile cuts layer 7's GeGLU output from 4,943 to 13.
+- **The simulation, with the quantiser's own encodings, reproduces the phone:** Pride and Prejudice 98.90 against 98.90, Hard Times 98.64 against 98.60.
+
+**Measured on the phone,** with percentile weights and min-max activations, the only candidate not worse than min-max on the Mac. All 757 scenes; `eval/results/agree-v3-htp-phone-w-percentile.json` and `phase1-v3-htp-phone-w-percentile.json`:
+
+| Item, at the phone's own threshold | 55ea70a (min-max) | Percentile weights | Bar |
+|---|---|---|---|
+| Threshold set on validation | 0.982 | **0.974** | |
+| 2. Precision, Pride and Prejudice / Dickens | 0.987 / 0.985 | 0.986 / 0.985 | ≥ 0.95: both pass |
+| 3. Coverage, Pride and Prejudice / Dickens | 0.294 / 0.291 | **0.324 / 0.314** | ≥ 0.287 / 0.276: both pass |
+| 4. Cast-eval, 97 spans | 41 / 0: fails | **52 / 0: passes** | ≥ 45 |
+| 5. Same answers as v3 at 0.977 (validation / P&P / HT / OT / harness) | 98.19 / 98.90 / 98.60 / 99.21 / 98.91 | 98.26 / **98.95 / 98.96** / 99.16 / **98.77** | ≥ 99: both fail |
+
+- **Item 4 passes on a knife edge.** In v3, the phone and this run alike, open-line precision on The Age of Innocence is 0.945–0.955 between 0.972 and 0.982. The rule takes the first threshold at 95% or more:
+  - here 0.974, with 781 right of 821, two lines above failing;
+  - in 55ea70a 0.982, with 655 right of 689.
+- **Item 5 still fails**, by 0.04 (Pride and Prejudice), 0.04 (Hard Times) and 0.23 points (harness book).
+- **Time:** 11.7 ms per line over the check, the same as 55ea70a.
+
+**Verdict:**
+- **Measured: fix 1 does not pass the margin.** With percentile weights, items 2–4 pass at the phone's own threshold, but item 5 fails on three of the four test sets. No other quantiser option is better on the Mac.
+- **Proposed:** keep percentile weights as the HTP recipe, since they are never worse than min-max. The next lever is fix 2 or fix 3, for the owner to choose.
+- **Unknown:**
+  - whether 16-bit weights (fix 2) run on v73;
+  - whether a W8A16-aware fine-tune (fix 3) recovers item 5;
+  - how stable item 4 is across runs.

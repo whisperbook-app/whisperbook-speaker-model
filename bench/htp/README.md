@@ -33,3 +33,4 @@ bench/htp/check.sh <serial> final                                        # needs
 - **Spill-fill sharing:** on by default. All contexts join one QNN group, so the graphs share one spill-fill buffer, the largest any graph needs. Without it (`--no-shared-spill`), each graph gets its own, and the 1,536 context takes 2.6 GB instead of 1.3 GB.
 - **Power:** `--perf burst` (default), zimage-phone's timing protocol; `--perf none` leaves the vote to the system.
 - **Profiling:** `--profile` reads QNN's per-call events (the HTP's own time), for the per-call overhead.
+- **Quantiser variants:** `VARIANT=<name>` picks `work/htp/branches/ctx/<name>/`, which `compress/qnn/convert_branches.sh` builds with `VARIANT` and `QARGS`.
