@@ -663,3 +663,12 @@ Mean KL in the same order:
 - **Not done:** nothing downloaded. The download (proposed: `ort` and `ort-sys` 2.0.0-rc.13, `load-dynamic` and `api-28`) waits for the owner's approval, and no phase-3 code starts before it.
 - **Recorded** in `HANDOFF.md` (working rules, open decision 1).
 - **Update, 2026-11-19:** the owner approved the download ("Yes, download"). `ort` and `ort-sys` 2.0.0-rc.13, `libloading` 0.9.0 and `smallvec` 1.15.2 are in Cast's offline cache (checked here: the four `.crate` files are present). Recorded in `HANDOFF.md`'s working rule. Phase-3 code waits for the owner.
+
+## Phase 3 started: the design of the Cast profile (phase 3): 2026-11-19
+
+- **Decided (owner, 2026-11-19, "Yes, start phase 3",** relayed by the session "Long book UX and semantic sharding"): Cast's profile `en-speaker-ranker-v1` comes first.
+- **Written:** `docs/phase-3.md`, covering the profile's interface, the manifest and how the NPU or CPU path is chosen, each part marked measured, proposed or unknown.
+- **Measured while designing:**
+  - Reading the capitalisation count from Cast's blocks instead of the source text would change the roster in 263 of 642 chapters. In whole-book mode `attribute` is granted the source bytes, which equal the training text, so the profile can use them.
+  - 1,111 of v3's 3,083 model answers on the five check books name a titled roster entry with no Cast candidate of that label; the surname maps to one chapter candidate in all but one case.
+- **Next:** the Cast worktree, the tokenizer port and its token-by-token check.

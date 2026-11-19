@@ -1,0 +1,112 @@
+# Phase 3: the English speaker profile in Cast
+
+**Decided (owner, 2026-11-19):**
+- "Yes, start phase 3".
+- Cast first: the profile `en-speaker-ranker-v1` on branch `handoff/en-speaker-ranker`, in a worktree under `wb-worktrees/`. The Android pack, cast-eval and the ADR on the switch come after it.
+- Also decided earlier: `ort` as the inference crate, and QAIRT's HTP libraries bundled in the app, with the fp32 CPU path as the permissive fallback.
+
+Each statement below is marked **measured**, **proposed** or **unknown**. Measured facts come from the Cast source at `a54b1a0` and this repository's `work/cast` runs, dated 2026-11-19.
+
+## What the profile receives and returns
+
+**Measured, from Cast's source.**
+- A profile is a string id handled in `src/lib.rs`. There is no profile trait; the neural profile is dispatched by `p.profile_id == neural::PROFILE`.
+- `cast.attribute` receives the reading book, one chapter's segmentation (its spans, `dialogue` or `narration`) and the reconciled candidates. Before dispatch, Cast reads every mention set the candidates name, and scopes the candidates to the chapter.
+- It returns one `Decision` per span: `speaker_kind` (`candidate`, `narrator` or `unknown`), an optional `candidate_id`, `confidence` (null unless calibrated), `alternatives` and `evidence`.
+- **Errors** are one struct, `Error{code, message, retryable}`. Its codes map to the contract's enum (`unsupported`, `invalid_input`, `resource_exhausted`, `integrity_failure`, `cancelled`, …).
+- **Model files** are granted artifacts. `ExecutionContext::verified_model_path` checks the grant, the byte length and the SHA-256 of `objects/<sha256>`.
+- **In whole-book mode** (as `prep/cast_books.py` and cast-eval run Cast), `attribute`'s grants include:
+  - the reading book;
+  - the raw book and its source bytes. The source bytes are byte-identical to the text v3 was trained from (checked on four books);
+  - every chapter's segmentation and mention set.
+
+**Proposed: what `en-speaker-ranker-v1` does, per chapter.** It reproduces `prep/build_examples.py` and `train/ranker.py predict`, then decides rules first:
+1. **Narration spans:** `narrator`, as the rules profile does.
+2. **The roster:**
+   - this chapter's names: Cast's name mentions through their candidates' labels, plus titled names found in the chapter text;
+   - filtered by the book-wide count of words capitalised mid-sentence, read from the granted source bytes;
+   - then the previous chapter's names, from its mention set and text;
+   - at most 40 names, in `Counter.most_common` order.
+3. **The scenes:** windows of at most 4,000 characters of the chapter's blocks, each with up to two earlier blocks as context; the mentions; the 12 facts per (span, candidate).
+   - Rule answers come from Cast's own `rules::attribute_indexed`, the same function the `default` profile uses.
+4. **The model, per scene:**
+   - Ettin's tokenizer ported to Rust;
+   - `"<name> | <name> | …\n\n<text>"`, truncated to 2,048 tokens;
+   - the pooling matrices and facts, then one ONNX Runtime call;
+   - a softmax over the roster names and "no one".
+5. **The decision, rules first:**
+   - the rules' candidate when the rules name one;
+   - otherwise the model's best name when its probability reaches the path's threshold;
+   - otherwise `unknown`.
+   - Confidence stays null: the probability is not calibrated.
+6. **From name to candidate:**
+   - the chapter candidate whose labels contain the name;
+   - otherwise, for a titled name ("Mrs. Bennet"), the one chapter candidate whose labels contain its surname;
+   - otherwise `unknown`.
+7. **Errors:**
+   - `unsupported` for a book not in English, and in slice mode (`chapter_slice`), which has neither the source bytes nor the previous chapter;
+   - `integrity_failure` for a model file that fails its pin;
+   - `model_inference` for an ONNX Runtime error.
+
+**Measured, why steps 2 and 6 matter:**
+- **Roster source:** reading the capitalisation count from Cast's blocks instead of the source bytes changes the roster in 263 of 642 chapters (all 21 books). Blocks join a paragraph's lines with spaces, so more words count as capitalised mid-sentence. The source bytes give the training roster exactly.
+- **Titled names:** on the five check books, 1,111 of v3's 3,083 model answers name a titled roster entry ("Mrs. Bennet", "Mr. van der Luyden") with no candidate of that label. Cast's candidates use the surname ("Bennet").
+  - On the PDNC books, 1,003 of those answers are right.
+  - The surname maps to exactly one chapter candidate in all but one case.
+  - So step 6 keeps them. "Mr. Bennet" and "Mrs. Bennet" become one Cast candidate, a limit of Cast's candidates that the rules profile shares.
+
+**Unknown:**
+- how cast-eval's scorer judges those surname candidates (it maps candidate labels to people; a bare "Bennet" may count as vague);
+- whether the phone path will run whole-book mode or chapter slices.
+
+## The manifest
+
+**Proposed:** `models/en-speaker-ranker-v1.json` in Cast, shaped like `neural-qwen3-4b-instruct-q4-v3.json`.
+- As with the Qwen profile, the pins are also constants in the code; Cast parses no manifest.
+- **`profile`:** `profile_id`, `adapter_id` `whisperbook-cast`, `adapter_version` `1.0.0`, `settings` `{}`.
+- **`model_assets`:** the fp32 ONNX graph (603,161,133 bytes) and Ettin's `tokenizer.json`, each with SHA-256, media type and byte length.
+- **`source`:**
+  - this repository and commit, run `v3`;
+  - base model `jhu-clsp/ettin-encoder-150m` (MIT);
+  - training data PDNC (CC BY 4.0, attribution required).
+- **`licence`:** name, `blocks_commercial_use`, `permissive_fallback` (ADR 0002's fields).
+- **`runtime`:**
+  - crate `ort` 2.0.0-rc.13 (`load-dynamic`, `api-28`) and ONNX Runtime 1.28.2, the app's own library;
+  - threads;
+  - 2,048 tokens per scene, 4,000-character windows, 2 context blocks, 40 roster names;
+  - the tokenizer's id;
+  - the rules-first order.
+- **`paths`, each with its own threshold, never one shared value:**
+  - `cpu`: the fp32 graph through ONNX Runtime, threshold **0.977** (v3's own). Licence MIT; it is the permissive fallback.
+  - `htp`: fix 1's W8A16 build on the HTP, threshold **0.974**, as set on The Age of Innocence for that build. Its assets (six context binaries, `heads.onnx`, the CPU weights) and QAIRT's restricted licence get added when that path exists.
+- **`install`:** exact bytes stored as `objects/<sha256>` and granted; no network at run time.
+
+## Choosing the NPU or CPU path
+
+**Proposed:**
+- Two profile entries share this manifest:
+  - `en-speaker-ranker-v1`, the CPU path;
+  - `en-speaker-ranker-v1-htp`, the NPU path.
+  The paths give different answers on about 1% of lines (`docs/phase-2.md`), so the attribution artifact must record which one ran.
+- The app picks the NPU entry when the device has the Hexagon v73 HTP and the NPU pack is installed, otherwise the CPU entry.
+- Cast does not switch paths on its own after an error; it returns the error.
+
+**Unknown:**
+- the CPU path's speed and memory on the phone (never measured; 14–26 ms per line on the Mac);
+- the design of the bridge from Cast to QNN's C API (step 4, after the CPU path).
+
+## How the CPU path is checked
+
+**Proposed:**
+- **Tokenizer:** the Rust tokenizer gives the same token ids and offsets as Python's on every scene of the 21 books' examples (2,657 scenes).
+- **Scenes:** the profile's roster, text, mentions, spans and facts equal `work/examples` for one PDNC book. This checks the port of `build()` without the model.
+- **Answers:** on that book, the profile's answer equals `runs/v3/pred-*` (rules first, 0.977) on every line, and the name probability agrees within ONNX Runtime's rounding. The book is **The Age of Innocence** (validation), so no test novel is read for this.
+- **cast-eval:** run the profile through the frozen-host harness on its lines and score with `score.py`.
+- **Known gaps:**
+  - **NFC:** Python normalises the text to NFC and the Rust port cannot, since Cast's offline cache has no Unicode normalisation crate. NFC changes none of the 2,657 scenes (their only non-ASCII characters are à ê ‘ ’ “ ”). Proposed: a conservative check that abstains on a window holding characters NFC could change. Fetching `unicode-normalization` would remove the gap, but needs the owner's approval.
+  - **No regex lookarounds:** the patterns are written by hand.
+  - **Character offsets:** counted in characters, not bytes, as Python does.
+
+## Not in git
+
+Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of every repository.
