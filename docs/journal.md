@@ -696,3 +696,24 @@ Mean KL in the same order:
 - **Unknown:**
   - the Rust-side cost on the phone;
   - the Android build of Cast with `ort`.
+
+## Phase 3, checkpoint 2: titled names kept apart (phase 3): 2026-11-19
+
+**Decided (owner, 2026-11-19, "Yes, keep apart"):** under `en-speaker-ranker-v1`, "Mr. Bennet" and "Mrs. Bennet" are their own Cast candidates.
+
+**What changed in Cast** (uncommitted, branch `handoff/en-speaker-ranker`):
+- the profile's `cast.mentions` joins a bare "Mr", "Mrs", "Ms" or "Dr" mention to the name after it, within one span;
+- the ranker splits those back exactly to read Cast's default view, as v3 was trained on;
+- decisions name the titled candidates (model answers by label, rule answers by the mention in their evidence).
+
+**Measured** (`eval/results/phase3-parity-*.json`):
+- **The Age of Innocence:** 168 of 168 scenes and 2,873 of 2,873 answers equal to v3's; 267 titled candidates.
+- **Harness book:** 29 of 29 scenes and 733 of 733 answers equal; 65 titled candidates.
+- **cast-eval on Cast's decisions, chapters 6 and 9:** 50 right, 0 wrong, 0 vague (checkpoint 1: 36 right, 14 vague).
+
+**Verdict:**
+- **Measured:** the profile gives v3's answers, and Cast's output now scores what v3 scores.
+- **Unknown:**
+  - the Rust-side cost on the phone;
+  - the Android build;
+  - the HTP bridge.

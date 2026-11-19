@@ -157,9 +157,43 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 - Loading the graph takes 1.1 s.
 - The phone's logit sums equal the Mac's within 0.003; the Mac takes 14 ms per line.
 
-**Proposed, for the owner:** keep titled names apart as candidates under this profile. Cast's `cast.reconcile` would keep "Mr. Bennet" and "Mrs. Bennet" as two people, as v3 does. That is a change to Cast's identity, which voices follow, so it is the owner's decision. Without it the profile is correct, but cast-eval judges 14 of its 50 right answers vague.
+**Decided (owner, 2026-11-19, "Yes, keep apart"):** under this profile, titled names are their own candidates. Checkpoint 2 below does it.
 
 **Unknown:**
 - the Rust-side cost on the phone: the tokenizer, the scenes, and the 603 MB SHA-256 at first load;
 - building Cast for Android with both `llama-cpp-2` and `ort` (not tried yet);
+- the bridge to the HTP (step 4).
+
+## Checkpoint 2: titled names kept apart (measured 2026-11-19)
+
+**What Cast did:** its name rule stops at an abbreviated title's period. "Mr. Bennet" became a bare "Mr" mention and a separate "Bennet", and reconcile, which groups a chapter's name mentions by their text, joined every "Bennet".
+
+**What this profile does now** (`src/ranker/titles.rs`, still uncommitted on `handoff/en-speaker-ranker`):
+- **`cast.mentions`** joins a bare "Mr", "Mrs", "Ms" or "Dr" mention, its period and the spaces after it to the name that follows: "Mr. Bennet" is one mention, so reconcile makes it its own candidate.
+  - Only inside one segmentation span, as Cast requires of a mention. In the 21 books, 9,758 such pairs share a span; 301 are split by the segmenter and stay apart.
+- **v3 still reads Cast's default view.** The ranker splits each joined mention back into the two it came from, with the same ranges, texts, ids and order. It then runs Cast's own reconcile and rules on that view. This is exact because Cast's default name mentions never begin with these four titles and their period (99,837 name mentions checked).
+- **Decisions name the actual candidates:**
+  - the model's name by label ("Mrs. Bennet");
+  - a rule answer by the name mention in its evidence that reads the rule's label once untitled ("Mrs. Welland" for "Welland murmured").
+- **Whole books only:** chapter slices are refused for both operations.
+
+**Measured** (`eval/results/phase3-parity-*.json`; the replay now runs the profile's own `cast.mentions`, `cast.reconcile` and `cast.attribute`):
+
+| Book | Scenes identical | Same answer as v3 | Titled candidates |
+|---|---|---|---|
+| The Age of Innocence | 168 of 168 | 2,873 of 2,873 | 267 of 3,516 |
+| Harness book | 29 of 29 | 733 of 733 | 65 of 473 |
+
+**cast-eval on Cast's own decisions, chapters 6 and 9:** **50 right, 0 wrong, 0 vague**, the same as v3's names (checkpoint 1: 36 right, 14 vague). Item 4 passes on Cast's output.
+
+**Tests:**
+- `cargo fmt`, `clippy -D warnings` and every suite pass (42 + 34 + 14).
+- A unit test checks that joining and splitting give back the exact default mentions.
+- The tokenizer check is unchanged.
+
+**Also seen:** during the replay, the worktree's whole `target/` folder was deleted from outside this session, while the disk's free space went from 43 to 87 GB. The sources were intact, and the replay now runs a copy of the binary from `work/phase3/bin/`.
+
+**Unknown:**
+- the Rust-side cost on the phone;
+- building Cast for Android with `ort`;
 - the bridge to the HTP (step 4).

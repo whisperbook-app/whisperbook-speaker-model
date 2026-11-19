@@ -3,9 +3,9 @@
     python3 eval/phase3_parity.py --book pdnc-TheAgeOfInnocence \
         --cast ../wb-worktrees/cast-en-speaker-ranker/target/debug/whisperbook-cast
 
-For each chapter of the book, the `cast.attribute` request that `prep/cast_books.py` recorded
-(work/cast/stores/<book>/transcript/) is sent again under the ranker profile, with the two model
-assets granted. The store is a scratch copy under work/phase3/ that links the recorded objects and
+The requests `prep/cast_books.py` recorded (work/cast/stores/<book>/transcript/) are sent again
+under the ranker profile, with the two model assets granted: `cast.mentions` per chapter (titled
+names kept), `cast.reconcile`, then `cast.attribute` per chapter on the new artifacts. The store is a scratch copy under work/phase3/ that links the recorded objects and
 the model files; nothing is written to the recorded store or to any sibling repository.
 
 Three comparisons, each against the Python pipeline v3 was trained and scored with:
@@ -60,31 +60,66 @@ def link_store(book: str) -> Path:
     return store
 
 
-def run_chapters(book: str, cast: Path, store: Path, dump: Path, ort: str) -> tuple[dict, list, float]:
+def call(cast: Path, store: Path, env: dict, req: dict, n: str) -> dict:
+    inv = {"execution_id": f"parity-{n}", "attempt_id": "1", "request": req}
+    out = subprocess.run([str(cast), "execute", "--store", str(store)], input=json.dumps(inv), text=True,
+                         capture_output=True, env=env, check=False)
+    events = [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
+    last = events[-1] if events else {}
+    if "result" not in last:
+        raise SystemExit(f"{req['operation_id']} {n}: exit {out.returncode}; {last.get('error') or ''} "
+                         f"stdout {out.stdout[-1500:]!r} stderr {out.stderr[-1500:]!r}")
+    return last["result"]
+
+
+def output(result: dict, schema: str) -> dict:
+    return next(o for o in result["output_refs"] if o["schema_id"] == schema)
+
+
+def run_book(book: str, cast: Path, store: Path, dump: Path, ort: str):
+    """The profile's own chain: mentions per chapter (titles kept), reconcile, then attribute per
+    chapter, each recorded request re-pointed at the new artifacts and granted the model assets."""
     dump.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, ORT_DYLIB_PATH=ort, WB_RANKER_DEBUG_DUMP=str(dump))
-    decisions, observations, seconds = {}, [], 0.0
-    for n, f in enumerate(sorted(glob.glob(str(ROOT / f"work/cast/stores/{book}/transcript/*cast.attribute.json")))):
-        req = json.loads(Path(f).read_text())["request"]
+    transcript = sorted(glob.glob(str(ROOT / f"work/cast/stores/{book}/transcript/*.json")))
+    load = lambda f: json.loads(Path(f).read_text())  # noqa: E731
+    swap = {}  # old artifact sha -> new ref
+
+    def repoint(v):
+        if isinstance(v, dict):
+            if v.get("sha256") in swap:
+                return swap[v["sha256"]]
+            return {k: repoint(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [repoint(x) for x in v]
+        return v
+
+    def prepared(req):
+        req = repoint(req)
         req["execution_profile"] = PROFILE
         req["input_artifacts"] = req["input_artifacts"] + REFS
-        inv = {"execution_id": f"parity-{n}", "attempt_id": "1", "request": req}
+        return req
+
+    for k, f in enumerate(f for f in transcript if f.endswith("cast.mentions.json")):
+        rec = load(f)
+        old = output(rec["events"][-1]["result"], "whisperbook.mentions")
+        swap[old["sha256"]] = output(call(cast, store, env, prepared(rec["request"]), f"m{k}"), "whisperbook.mentions")
+    rec = load(next(f for f in transcript if f.endswith("cast.reconcile.json")))
+    old = output(rec["events"][-1]["result"], "whisperbook.cast_candidates")
+    cands_ref = output(call(cast, store, env, prepared(rec["request"]), "r"), "whisperbook.cast_candidates")
+    swap[old["sha256"]] = cands_ref
+    candidates = json.loads((store / "objects" / cands_ref["sha256"]).read_bytes())
+    labels = {c["candidate_id"]: c["labels"] for c in candidates["candidates"]}
+    decisions, observations, seconds = {}, [], 0.0
+    for k, f in enumerate(f for f in transcript if f.endswith("cast.attribute.json")):
         t0 = time.time()
-        out = subprocess.run([str(cast), "execute", "--store", str(store)], input=json.dumps(inv), text=True,
-                             capture_output=True, env=env, check=False)
+        result = call(cast, store, env, prepared(load(f)["request"]), f"a{k}")
         seconds += time.time() - t0
-        events = [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
-        last = events[-1] if events else {}
-        if "result" not in last:
-            raise SystemExit(f"{Path(f).name}: {last.get('error') or out.stderr[-2000:]}")
-        result = last["result"]
         observations += result.get("quality_observations", [])
-        for o in result["output_refs"]:
-            if o["schema_id"] == "whisperbook.attribution":
-                att = json.loads((store / "objects" / o["sha256"]).read_bytes())
-                for d in att["decisions"]:
-                    decisions[d["span_id"]] = d
-    return decisions, observations, seconds
+        att = json.loads((store / "objects" / output(result, "whisperbook.attribution")["sha256"]).read_bytes())
+        for d in att["decisions"]:
+            decisions[d["span_id"]] = d
+    return decisions, observations, seconds, labels
 
 
 def main():
@@ -97,7 +132,7 @@ def main():
     a = ap.parse_args()
     store = link_store(a.book)
     dump = ROOT / f"work/phase3/dump-{a.book}"
-    decisions, observations, seconds = ({}, [], 0.0) if a.no_run else run_chapters(a.book, a.cast.resolve(), store, dump, a.ort)
+    decisions, observations, seconds, labels = ({}, [], 0.0, {}) if a.no_run else run_book(a.book, a.cast.resolve(), store, dump, a.ort)
 
     # 1. Scenes against the training pipeline's examples, chapter by chapter, window by window.
     examples = [json.loads(l) for l in (ROOT / f"work/examples/{a.book}.jsonl").read_text().splitlines()]
@@ -174,7 +209,6 @@ def main():
         gold = json.loads((ROOT / "work/pdnc/pdnc-gold-en.json").read_text())["speakers"]["en"]
         chapter_of = {s: ch for ch, ids in gold.items() for s in ids}
         gold = {s: w for ch in gold.values() for s, w in ch.items()}
-        labels = json.loads((ROOT / f"work/cast/{a.book}.json").read_text())["candidates"]
         cast_eval = {}
         for how in ("Cast decision (candidate labels)", "v3 roster name"):
             per = {"all": Counter(), "chapters 6 + 9": Counter()}
@@ -196,6 +230,7 @@ def main():
         "answers": dict(ans), "max |p difference|": dp[-1] if dp else None,
         "median |p difference|": dp[len(dp) // 2] if dp else None,
         "decisions": dict(kinds), "cast-eval": cast_eval,
+        "candidates": {"all": len(labels), "titled (Mr., Mrs., Ms., Dr.)": sum(1 for v in labels.values() if any(l.split()[0] in ("Mr.", "Mrs.", "Ms.", "Dr.") for l in v))},
         "observations": Counter(o["code"] for o in observations),
         "observation messages": [o["message"] for o in observations if o["code"] != "ranker_model_answers"][:5],
         "model answers by mapping": [o["message"] for o in observations if o["code"] == "ranker_model_answers"],

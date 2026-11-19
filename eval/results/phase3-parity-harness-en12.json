@@ -1,7 +1,7 @@
 {
  "book": "harness-en12",
  "chapters": 11,
- "seconds": 299.8,
+ "seconds": 327.7,
  "scenes": {
   "scenes": 29
  },
@@ -22,15 +22,15 @@
  "cast-eval": {
   "Cast decision (candidate labels)": {
    "all": {
-    "right": 36,
+    "right": 56,
     "wrong": 0,
-    "vague": 20,
+    "vague": 0,
     "silent": 94
    },
    "chapters 6 + 9": {
-    "right": 36,
+    "right": 50,
     "wrong": 0,
-    "vague": 14,
+    "vague": 0,
     "silent": 47
    }
   },
@@ -49,18 +49,23 @@
    }
   }
  },
+ "candidates": {
+  "all": 473,
+  "titled (Mr., Mrs., Ms., Dr.)": 65
+ },
  "observations": {
   "rule_baseline": 12,
-  "ranker_model_answers": 8
+  "ranker_model_answers": 8,
+  "ranker_titled_rule_answers": 1
  },
  "model answers by mapping": [
-  "The model named 6 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 6, by surname 0.",
-  "The model named 1 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 1, by surname 0.",
-  "The model named 25 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 25, by surname 0.",
+  "The model named 6 speaker(s) the rules left open, mapped to candidates by label 6, by the name without its title 0, by surname 0.",
+  "The model named 1 speaker(s) the rules left open, mapped to candidates by label 1, by the name without its title 0, by surname 0.",
+  "The model named 25 speaker(s) the rules left open, mapped to candidates by label 25, by the name without its title 0, by surname 0.",
   "The model named 5 speaker(s) the rules left open, mapped to candidates by label 5, by the name without its title 0, by surname 0.",
-  "The model named 5 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 5, by surname 0.",
-  "The model named 4 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 4, by surname 0.",
-  "The model named 22 speaker(s) the rules left open, mapped to candidates by label 8, by the name without its title 14, by surname 0.",
-  "The model named 7 speaker(s) the rules left open, mapped to candidates by label 3, by the name without its title 4, by surname 0."
+  "The model named 5 speaker(s) the rules left open, mapped to candidates by label 5, by the name without its title 0, by surname 0.",
+  "The model named 4 speaker(s) the rules left open, mapped to candidates by label 4, by the name without its title 0, by surname 0.",
+  "The model named 22 speaker(s) the rules left open, mapped to candidates by label 22, by the name without its title 0, by surname 0.",
+  "The model named 7 speaker(s) the rules left open, mapped to candidates by label 7, by the name without its title 0, by surname 0."
  ]
 }

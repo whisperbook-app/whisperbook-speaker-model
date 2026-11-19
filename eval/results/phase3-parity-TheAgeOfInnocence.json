@@ -1,7 +1,7 @@
 {
  "book": "pdnc-TheAgeOfInnocence",
  "chapters": 34,
- "seconds": 0.0,
+ "seconds": 1210.0,
  "scenes": {
   "scenes": 168
  },
@@ -14,7 +14,52 @@
  },
  "max |p difference|": 5.1081180572509766e-05,
  "median |p difference|": 4.76837158203125e-07,
- "decisions": {},
- "observations": {},
- "model answers by mapping": []
+ "decisions": {
+  "narrator": 3533,
+  "unknown": 1973,
+  "candidate": 900
+ },
+ "cast-eval": null,
+ "candidates": {
+  "all": 3516,
+  "titled (Mr., Mrs., Ms., Dr.)": 267
+ },
+ "observations": {
+  "rule_baseline": 37,
+  "ranker_model_answers": 31,
+  "ranker_titled_rule_answers": 4
+ },
+ "model answers by mapping": [
+  "The model named 5 speaker(s) the rules left open, mapped to candidates by label 5, by the name without its title 0, by surname 0.",
+  "The model named 9 speaker(s) the rules left open, mapped to candidates by label 9, by the name without its title 0, by surname 0.",
+  "The model named 24 speaker(s) the rules left open, mapped to candidates by label 24, by the name without its title 0, by surname 0.",
+  "The model named 8 speaker(s) the rules left open, mapped to candidates by label 8, by the name without its title 0, by surname 0.",
+  "The model named 14 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 0, by surname 14.",
+  "The model named 2 speaker(s) the rules left open, mapped to candidates by label 2, by the name without its title 0, by surname 0.",
+  "The model named 53 speaker(s) the rules left open, mapped to candidates by label 53, by the name without its title 0, by surname 0.",
+  "The model named 46 speaker(s) the rules left open, mapped to candidates by label 28, by the name without its title 0, by surname 18.",
+  "The model named 4 speaker(s) the rules left open, mapped to candidates by label 4, by the name without its title 0, by surname 0.",
+  "The model named 69 speaker(s) the rules left open, mapped to candidates by label 69, by the name without its title 0, by surname 0.",
+  "The model named 3 speaker(s) the rules left open, mapped to candidates by label 3, by the name without its title 0, by surname 0.",
+  "The model named 12 speaker(s) the rules left open, mapped to candidates by label 12, by the name without its title 0, by surname 0.",
+  "The model named 22 speaker(s) the rules left open, mapped to candidates by label 22, by the name without its title 0, by surname 0.",
+  "The model named 9 speaker(s) the rules left open, mapped to candidates by label 9, by the name without its title 0, by surname 0.",
+  "The model named 43 speaker(s) the rules left open, mapped to candidates by label 43, by the name without its title 0, by surname 0.",
+  "The model named 18 speaker(s) the rules left open, mapped to candidates by label 18, by the name without its title 0, by surname 0.",
+  "The model named 14 speaker(s) the rules left open, mapped to candidates by label 14, by the name without its title 0, by surname 0.",
+  "The model named 19 speaker(s) the rules left open, mapped to candidates by label 19, by the name without its title 0, by surname 0.",
+  "The model named 48 speaker(s) the rules left open, mapped to candidates by label 48, by the name without its title 0, by surname 0.",
+  "The model named 75 speaker(s) the rules left open, mapped to candidates by label 75, by the name without its title 0, by surname 0.",
+  "The model named 30 speaker(s) the rules left open, mapped to candidates by label 29, by the name without its title 1, by surname 0.",
+  "The model named 45 speaker(s) the rules left open, mapped to candidates by label 45, by the name without its title 0, by surname 0.",
+  "The model named 14 speaker(s) the rules left open, mapped to candidates by label 14, by the name without its title 0, by surname 0.",
+  "The model named 10 speaker(s) the rules left open, mapped to candidates by label 10, by the name without its title 0, by surname 0.",
+  "The model named 6 speaker(s) the rules left open, mapped to candidates by label 6, by the name without its title 0, by surname 0.",
+  "The model named 71 speaker(s) the rules left open, mapped to candidates by label 71, by the name without its title 0, by surname 0.",
+  "The model named 35 speaker(s) the rules left open, mapped to candidates by label 35, by the name without its title 0, by surname 0.",
+  "The model named 75 speaker(s) the rules left open, mapped to candidates by label 75, by the name without its title 0, by surname 0.",
+  "The model named 17 speaker(s) the rules left open, mapped to candidates by label 17, by the name without its title 0, by surname 0.",
+  "The model named 29 speaker(s) the rules left open, mapped to candidates by label 29, by the name without its title 0, by surname 0.",
+  "The model named 6 speaker(s) the rules left open, mapped to candidates by label 6, by the name without its title 0, by surname 0."
+ ]
 }
