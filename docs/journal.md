@@ -650,3 +650,9 @@ Mean KL in the same order:
   - energy, heat over a whole book, and speed inside the app are not measured;
   - the runner is a shell binary in `/data/local/tmp`, not part of the app;
   - QAIRT's libraries remain restricted (LICENCES.md).
+
+## Qualcomm's NPU libraries in the app (phase 3 decision): 2026-11-19
+
+- **Decided (owner, 2026-11-19, "Yes, bundle them",** relayed by the session "Long book UX and semantic sharding"): QAIRT's HTP libraries ship inside the Android app for the English speaker ranker. v3 in fp32 on the CPU (ONNX Runtime, MIT) stays the permissive fallback. The ADR is drafted in rune-whisperbook (0019).
+- **Not settled:** whether a separately installed model pack counts as "incorporated in Your software application" under the licence; which QAIRT files ship (proposed: the runtime only, never the converters or the quantiser).
+- **Recorded** in `LICENCES.md` (the QAIRT row) and `HANDOFF.md` (Decisions, Phase 3). No phase-3 code was started.

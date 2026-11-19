@@ -36,6 +36,11 @@ The goal here is a **small English model that names the speaker of the lines the
 - **Decided (owner, 2026-11-18), LitBank follows the same EU rule:** its 8 samples by authors who may still be under copyright in the EU are neither downloaded nor trained on.
 - **Decided (owner, 2026-11-18), the held-out author:** Charles Dickens (*Hard Times*, *Oliver Twist*), for the reasons in `docs/phase-1.md`.
 - **Decided (owner, 2026-11-19), the phase-1 judge:** a bare surname also counts for the one speaking man PDNC lists as "Mr. <surname>", such as "Bounderby" for Josiah Bounderby. It was found by reading errors in a test novel, Hard Times; see `docs/phase-1.md`, "The judge".
+- **Decided (owner, 2026-11-19, "Yes, bundle them"), Qualcomm's NPU libraries in the app:**
+  - QAIRT's HTP libraries ship inside the Android app for the English speaker ranker. They are under Qualcomm's restricted AI Stack License (`LICENCES.md`).
+  - v3 in fp32 on the CPU (ONNX Runtime, MIT) stays the permissive fallback: it gives v3's answers on every line, and its speed on the phone is not measured.
+  - The ADR is in `rune-whisperbook/docs/adr/` (0019, being drafted).
+  - **Not settled:** whether a separately installed model pack counts as "incorporated in Your software application" under the licence; and which QAIRT files ship. Proposed: the runtime only (`libQnnHtp*`, the v73 skel and their stubs), never the converters or the quantiser.
 - **Proposed, the model:** an **Ettin encoder**, MIT licensed and trained on open data, with sizes 17M, 32M, 68M, 150M, 400M and 1B. Train at **150M** first, to find the best accuracy we can get. Then ship the smallest size that keeps it, probably 68M or 32M. **ModernBERT-base** (149M, Apache-2.0, the recipe Ettin follows, closed training data) is the fallback.
 - **Proposed, why an encoder with long context:** ModernBERT reads up to 8,192 tokens. **Measured** (read 2026-11-18): Ettin encoders read up to about 8K tokens too. The model cards say "Up to 8K tokens", and the `config.json` of every size, 17M to 1B, sets `max_position_embeddings` to 7,999, with ModernBERT's layout of local attention over 128 tokens and global attention every third layer. The measured scene windows were 1,500–2,500 tokens, so one pass reads a whole scene and scores all its lines. Older BERT models read 512 tokens and need sliding windows.
 
@@ -98,7 +103,7 @@ The goal here is a **small English model that names the speaker of the lines the
 
 **Phase 3: ship.**
 - `whisperbook-cast`, branch `handoff/en-speaker-ranker`: a profile `en-speaker-ranker-v1` that runs the model file pinned by SHA-256, with rules first and abstention, and Cast's usual typed errors and grants.
-- `whisperbook-android`, its own branch: an "English speakers" model pack in place of Qwen for English books.
+- `whisperbook-android`, its own branch: an "English speakers" model pack in place of Qwen for English books. **Decided (owner, 2026-11-19):** it runs on the phone's NPU with QAIRT's HTP libraries bundled in the app, with v3 in fp32 on the CPU as the permissive fallback. Not settled: whether a separate model pack counts as incorporated in the app under QAIRT's licence, and which QAIRT files ship (proposed: the runtime only).
 - `rune-whisperbook`: an ADR recording the switch, and `cast-eval` running the new profile.
 
 ## What this repository produces
