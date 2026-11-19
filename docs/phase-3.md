@@ -168,7 +168,7 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 
 **What Cast did:** its name rule stops at an abbreviated title's period. "Mr. Bennet" became a bare "Mr" mention and a separate "Bennet", and reconcile, which groups a chapter's name mentions by their text, joined every "Bennet".
 
-**What this profile does now** (`src/ranker/titles.rs`, still uncommitted on `handoff/en-speaker-ranker`):
+**What this profile does now** (`src/ranker/titles.rs`):
 - **`cast.mentions`** joins a bare "Mr", "Mrs", "Ms" or "Dr" mention, its period and the spaces after it to the name that follows: "Mr. Bennet" is one mention, so reconcile makes it its own candidate.
   - Only inside one segmentation span, as Cast requires of a mention. In the 21 books, 9,758 such pairs share a span; 301 are split by the segmenter and stay apart.
 - **v3 still reads Cast's default view.** The ranker splits each joined mention back into the two it came from, with the same ranges, texts, ids and order. It then runs Cast's own reconcile and rules on that view. This is exact because Cast's default name mentions never begin with these four titles and their period (99,837 name mentions checked).
@@ -197,3 +197,11 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 - the Rust-side cost on the phone;
 - building Cast for Android with `ort`;
 - the bridge to the HTP (step 4).
+
+## Cast branch committed (owner, 2026-11-19, "Commit Cast branch")
+
+- **Commit:** `9b5948b` on `handoff/en-speaker-ranker` in `wb-worktrees/cast-en-speaker-ranker`, from Cast's `main` (`a54b1a0`). Not pushed and not merged.
+- **Version:** Cast goes from 1.1.0 to 1.2.0 (a feature, as Cast's past commits bumped it).
+- **README:** documents the profile and the 1.2.0 release.
+- **Checks before the commit:** `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test --locked` pass.
+- **Staged list:** no model file, tokenizer or library, and no local path.

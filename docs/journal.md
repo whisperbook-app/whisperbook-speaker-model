@@ -717,3 +717,4 @@ Mean KL in the same order:
   - the Rust-side cost on the phone;
   - the Android build;
   - the HTP bridge.
+- **Update, 2026-11-19 (owner, "Commit Cast branch"):** committed as Cast `9b5948b` on `handoff/en-speaker-ranker`: version 1.2.0, README updated, fmt, clippy and `cargo test --locked` passing. Not pushed.
