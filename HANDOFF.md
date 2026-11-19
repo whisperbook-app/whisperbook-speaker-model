@@ -102,6 +102,7 @@ The goal here is a **small English model that names the speaker of the lines the
 - *Check:* accuracy within an agreed margin of the 150M model; speed and memory acceptable on the owner's phone.
 
 **Phase 3: ship.**
+- *Status, 2026-11-19:* started (owner). **Checkpoint 1 measured:** Cast's `en-speaker-ranker-v1` CPU path, uncommitted on branch `handoff/en-speaker-ranker`, gives v3's answer on every line of The Age of Innocence and the harness book. cast-eval judges 36 right on Cast's candidates against 50 on v3's names, because Cast joins "Mr. Bennet" and "Mrs. Bennet" as "Bennet". On the phone the CPU path takes 77 ms per line and 1.0 GB. See `docs/phase-3.md`.
 - `whisperbook-cast`, branch `handoff/en-speaker-ranker`: a profile `en-speaker-ranker-v1` that runs the model file pinned by SHA-256, with rules first and abstention, and Cast's usual typed errors and grants.
 - `whisperbook-android`, its own branch: an "English speakers" model pack in place of Qwen for English books. **Decided (owner, 2026-11-19):** it runs on the phone's NPU with QAIRT's HTP libraries bundled in the app, with v3 in fp32 on the CPU as the permissive fallback. Not settled: whether a separate model pack counts as incorporated in the app under QAIRT's licence, and which QAIRT files ship (proposed: the runtime only).
 - `rune-whisperbook`: an ADR recording the switch, and `cast-eval` running the new profile.

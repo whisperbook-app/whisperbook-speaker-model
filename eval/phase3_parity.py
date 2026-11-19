@@ -1,0 +1,210 @@
+"""Phase 3: does Cast's `en-speaker-ranker-v1` give v3's answers? A replay through Cast's own CLI.
+
+    python3 eval/phase3_parity.py --book pdnc-TheAgeOfInnocence \
+        --cast ../wb-worktrees/cast-en-speaker-ranker/target/debug/whisperbook-cast
+
+For each chapter of the book, the `cast.attribute` request that `prep/cast_books.py` recorded
+(work/cast/stores/<book>/transcript/) is sent again under the ranker profile, with the two model
+assets granted. The store is a scratch copy under work/phase3/ that links the recorded objects and
+the model files; nothing is written to the recorded store or to any sibling repository.
+
+Three comparisons, each against the Python pipeline v3 was trained and scored with:
+- scenes (roster, text, mentions, spans, rules, facts) against work/examples/<book>.jsonl, from the
+  debug build's dump (`WB_RANKER_DEBUG_DUMP`);
+- the model's best name and probability per span against runs/v3/pred-<book>.jsonl;
+- the answer, rules first, then the model at 0.977, as eval/phase1_check.py counts it.
+And the decisions Cast returns: how many model answers became a candidate, and how.
+Needs ONNX Runtime: ORT_DYLIB_PATH (default: the venv's onnxruntime library).
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TAU = 0.977
+GRAPH = ROOT / "runs/v3/onnx/ranker-fp32.onnx"
+TOKENIZER = ROOT / "models/ettin-encoder-150m/tokenizer.json"
+REFS = [
+    {"schema_id": "whisperbook.model_asset", "schema_version": 1,
+     "sha256": "2168a69e5267283c0bea760a79fad98686d74f07542eb4719d4348dbd6062b04",
+     "media_type": "application/vnd.onnx", "byte_length": 603161133},
+    {"schema_id": "whisperbook.model_asset", "schema_version": 1,
+     "sha256": "9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1",
+     "media_type": "application/json", "byte_length": 2132967},
+]
+PROFILE = {"profile_id": "en-speaker-ranker-v1", "adapter_id": "whisperbook-cast", "adapter_version": "1.0.0",
+           "model_assets": REFS, "settings": {}}
+
+
+def link_store(book: str) -> Path:
+    src = ROOT / f"work/cast/stores/{book}/stores/cast/objects"
+    store = ROOT / f"work/phase3/store-{book}"
+    objects = store / "objects"
+    objects.mkdir(parents=True, exist_ok=True)
+    for f in src.iterdir():
+        dst = objects / f.name
+        if not dst.exists():
+            os.link(f, dst)
+    for f, ref in ((GRAPH, REFS[0]), (TOKENIZER, REFS[1])):
+        dst = objects / ref["sha256"]
+        if not dst.exists():
+            os.link(f, dst)
+    return store
+
+
+def run_chapters(book: str, cast: Path, store: Path, dump: Path, ort: str) -> tuple[dict, list, float]:
+    dump.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, ORT_DYLIB_PATH=ort, WB_RANKER_DEBUG_DUMP=str(dump))
+    decisions, observations, seconds = {}, [], 0.0
+    for n, f in enumerate(sorted(glob.glob(str(ROOT / f"work/cast/stores/{book}/transcript/*cast.attribute.json")))):
+        req = json.loads(Path(f).read_text())["request"]
+        req["execution_profile"] = PROFILE
+        req["input_artifacts"] = req["input_artifacts"] + REFS
+        inv = {"execution_id": f"parity-{n}", "attempt_id": "1", "request": req}
+        t0 = time.time()
+        out = subprocess.run([str(cast), "execute", "--store", str(store)], input=json.dumps(inv), text=True,
+                             capture_output=True, env=env, check=False)
+        seconds += time.time() - t0
+        events = [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
+        last = events[-1] if events else {}
+        if "result" not in last:
+            raise SystemExit(f"{Path(f).name}: {last.get('error') or out.stderr[-2000:]}")
+        result = last["result"]
+        observations += result.get("quality_observations", [])
+        for o in result["output_refs"]:
+            if o["schema_id"] == "whisperbook.attribution":
+                att = json.loads((store / "objects" / o["sha256"]).read_bytes())
+                for d in att["decisions"]:
+                    decisions[d["span_id"]] = d
+    return decisions, observations, seconds
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--book", default="pdnc-TheAgeOfInnocence")
+    ap.add_argument("--cast", type=Path, required=True)
+    ap.add_argument("--ort", default=next(iter(glob.glob(str(ROOT / ".venv/lib/python3*/site-packages/onnxruntime/capi/libonnxruntime*.dylib"))), ""))
+    ap.add_argument("--out", type=Path)
+    ap.add_argument("--no-run", action="store_true", help="compare the last run's dump only")
+    a = ap.parse_args()
+    store = link_store(a.book)
+    dump = ROOT / f"work/phase3/dump-{a.book}"
+    decisions, observations, seconds = ({}, [], 0.0) if a.no_run else run_chapters(a.book, a.cast.resolve(), store, dump, a.ort)
+
+    # 1. Scenes against the training pipeline's examples, chapter by chapter, window by window.
+    examples = [json.loads(l) for l in (ROOT / f"work/examples/{a.book}.jsonl").read_text().splitlines()]
+    by_chapter = {}
+    for ex in examples:
+        by_chapter.setdefault(ex["chapter"], []).append(ex)
+    scene = Counter()
+    worst_fact = 0.0
+    first_diff = []
+    rust_answers = {}
+    for f in sorted(dump.glob("*.json")):
+        d = json.loads(f.read_text())
+        rust_answers.update({k: tuple(v) for k, v in d["answers"].items()})
+        want = by_chapter.get(d["chapter_id"], [])
+        if len(want) != len(d["scenes"]):
+            scene["chapters with a different number of scenes"] += 1
+        for got, ex in zip(d["scenes"], want):
+            scene["scenes"] += 1
+            for key, g, w in (("roster", got["roster"], ex["roster"]), ("text", got["text"], ex["text"]),
+                              ("mentions", [list(m) for m in got["mentions"]], [list(m) for m in ex["mentions"]])):
+                if g != w:
+                    scene[f"{key} differs"] += 1
+                    if len(first_diff) < 5:
+                        first_diff.append((d["chapter_id"], key, str(g)[:200], str(w)[:200]))
+            gs = [{k: s[k] for k in ("span_id", "start", "end", "para", "rules")} for s in got["spans"]]
+            ws = [{k: s.get(k) for k in ("span_id", "start", "end", "para", "rules")} for s in ex["spans"]]
+            if gs != ws:
+                scene["spans differ"] += 1
+                if len(first_diff) < 5:
+                    first_diff.append((d["chapter_id"], "spans", json.dumps(gs)[:400], json.dumps(ws)[:400]))
+            # Facts: the same candidates, and values equal up to the last bits of log2 (two libms).
+            for gsp, wsp in zip(got["spans"], ex["spans"]):
+                g, w = gsp["facts"], wsp["facts"]
+                if set(g) != set(w) or any(len(g[k]) != len(w[k]) for k in g):
+                    scene["fact candidates differ"] += 1
+                    continue
+                for k in g:
+                    worst_fact = max(worst_fact, max(abs(x - y) for x, y in zip(g[k], w[k])))
+
+    # 2. and 3. Model answers and the rules-first answer against v3's predictions.
+    preds = {r["span_id"]: r for r in map(json.loads, (ROOT / f"runs/v3/pred-{a.book}.jsonl").read_text().splitlines())}
+    rules_name = {}
+    for f in sorted(dump.glob("*.json")):
+        d = json.loads(f.read_text())
+        for s_ in d["scenes"]:
+            for s in s_["spans"]:
+                rules_name[s["span_id"]] = s_["roster"][s["rules"]] if s["rules"] is not None else None
+    ans = Counter()
+    dp = []
+    for sid, r in preds.items():
+        ans["v3 lines"] += 1
+        got = rust_answers.get(sid)
+        if r["rules_name"] is None and r["name"] is not None:
+            if got is None:
+                ans["model row missing"] += 1
+            else:
+                ans["same best name"] += got[0] == r["name"]
+                dp.append(abs(got[1] - r["p_name"]))
+        py = r["rules_name"] or (r["name"] if r["name"] is not None and r["p_name"] >= TAU else None)
+        rn = rules_name.get(sid)
+        rs = rn or (got[0] if got and got[1] >= TAU else None)
+        ans["same answer (rules first, 0.977)"] += py == rs
+    dp.sort()
+
+    # 4. Cast's decisions.
+    kinds = Counter(d["speaker_kind"] for d in decisions.values())
+    cast_eval = None
+    if a.book == "harness-en12" and decisions:
+        # The cast-eval lines, judged as cast-eval judges Cast's output: the candidate's labels joined
+        # by " / " (score.py), and as eval/phase1_check.py judged v3: the roster name.
+        sys.path.insert(0, str(ROOT / "eval"))
+        import phase1_check as pc
+        score = pc.score_module()
+        gold = json.loads((ROOT / "work/pdnc/pdnc-gold-en.json").read_text())["speakers"]["en"]
+        chapter_of = {s: ch for ch, ids in gold.items() for s in ids}
+        gold = {s: w for ch in gold.values() for s, w in ch.items()}
+        labels = json.loads((ROOT / f"work/cast/{a.book}.json").read_text())["candidates"]
+        cast_eval = {}
+        for how in ("Cast decision (candidate labels)", "v3 roster name"):
+            per = {"all": Counter(), "chapters 6 + 9": Counter()}
+            for sid, g in gold.items():
+                if how.startswith("Cast"):
+                    d = decisions.get(sid, {})
+                    name = " / ".join(labels.get(d.get("candidate_id"), [])) if d.get("speaker_kind") == "candidate" else None
+                else:
+                    r = preds.get(sid)
+                    name = r and (r["rules_name"] or (r["name"] if r["name"] is not None and r["p_name"] >= TAU else None))
+                v = score.verdict("en", g, name or None)
+                per["all"][v] += 1
+                if chapter_of[sid] != "chapter-1":
+                    per["chapters 6 + 9"][v] += 1
+            cast_eval[how] = {k: {x: c[x] for x in ("right", "wrong", "vague", "silent")} for k, c in per.items()}
+    report = {
+        "book": a.book, "chapters": len(list(dump.glob("*.json"))), "seconds": round(seconds, 1),
+        "scenes": dict(scene), "max |fact difference|": worst_fact, "first differences": first_diff,
+        "answers": dict(ans), "max |p difference|": dp[-1] if dp else None,
+        "median |p difference|": dp[len(dp) // 2] if dp else None,
+        "decisions": dict(kinds), "cast-eval": cast_eval,
+        "observations": Counter(o["code"] for o in observations),
+        "observation messages": [o["message"] for o in observations if o["code"] != "ranker_model_answers"][:5],
+        "model answers by mapping": [o["message"] for o in observations if o["code"] == "ranker_model_answers"],
+    }
+    text = json.dumps(report, indent=1, default=dict)
+    out = a.out or ROOT / f"work/phase3/parity-{a.book}.json"
+    out.write_text(text + "\n")
+    print(text)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

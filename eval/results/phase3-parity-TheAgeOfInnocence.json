@@ -1,0 +1,20 @@
+{
+ "book": "pdnc-TheAgeOfInnocence",
+ "chapters": 34,
+ "seconds": 0.0,
+ "scenes": {
+  "scenes": 168
+ },
+ "max |fact difference|": 1.1102230246251565e-16,
+ "first differences": [],
+ "answers": {
+  "v3 lines": 2873,
+  "same best name": 2808,
+  "same answer (rules first, 0.977)": 2873
+ },
+ "max |p difference|": 5.1081180572509766e-05,
+ "median |p difference|": 4.76837158203125e-07,
+ "decisions": {},
+ "observations": {},
+ "model answers by mapping": []
+}

@@ -1,0 +1,66 @@
+{
+ "book": "harness-en12",
+ "chapters": 11,
+ "seconds": 299.8,
+ "scenes": {
+  "scenes": 29
+ },
+ "max |fact difference|": 1.1102230246251565e-16,
+ "first differences": [],
+ "answers": {
+  "v3 lines": 733,
+  "same best name": 564,
+  "same answer (rules first, 0.977)": 733
+ },
+ "max |p difference|": 9.953975677490234e-06,
+ "median |p difference|": 7.748603820800781e-07,
+ "decisions": {
+  "narrator": 473,
+  "unknown": 489,
+  "candidate": 244
+ },
+ "cast-eval": {
+  "Cast decision (candidate labels)": {
+   "all": {
+    "right": 36,
+    "wrong": 0,
+    "vague": 20,
+    "silent": 94
+   },
+   "chapters 6 + 9": {
+    "right": 36,
+    "wrong": 0,
+    "vague": 14,
+    "silent": 47
+   }
+  },
+  "v3 roster name": {
+   "all": {
+    "right": 56,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 94
+   },
+   "chapters 6 + 9": {
+    "right": 50,
+    "wrong": 0,
+    "vague": 0,
+    "silent": 47
+   }
+  }
+ },
+ "observations": {
+  "rule_baseline": 12,
+  "ranker_model_answers": 8
+ },
+ "model answers by mapping": [
+  "The model named 6 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 6, by surname 0.",
+  "The model named 1 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 1, by surname 0.",
+  "The model named 25 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 25, by surname 0.",
+  "The model named 5 speaker(s) the rules left open, mapped to candidates by label 5, by the name without its title 0, by surname 0.",
+  "The model named 5 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 5, by surname 0.",
+  "The model named 4 speaker(s) the rules left open, mapped to candidates by label 0, by the name without its title 4, by surname 0.",
+  "The model named 22 speaker(s) the rules left open, mapped to candidates by label 8, by the name without its title 14, by surname 0.",
+  "The model named 7 speaker(s) the rules left open, mapped to candidates by label 3, by the name without its title 4, by surname 0."
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "what": "the CPU path's model cost on the phone: v3's fp32 ONNX graph through the app's own ONNX Runtime, 4 threads (bench/android, 12 Pride and Prejudice scenes)",
+ "device": "Nothing Phone (3), SM8735, Android 17",
+ "onnx_runtime": "onnxruntime 1.28.2, C API 28",
+ "load": "model loaded in 1123 ms, threads 4, RSS 17564 -> 630092 kB",
+ "summary": "12 scenes, 300 lines, 23195.0 ms total, 77.32 ms per line, median 2022.8 ms per scene, 86.42 ms per line without the first (warm-up) scene, VmHWM 1002472 kB",
+ "scenes": [
+  "scene-0000.bin: 2022.8 ms, 55 lines, logit sum -4587.4309",
+  "scene-0001.bin: 1922.3 ms, 44 lines, logit sum -4409.0082",
+  "scene-0002.bin: 587.7 ms, 6 lines, logit sum -657.1032",
+  "scene-0003.bin: 1725.9 ms, 2 lines, logit sum -363.4117",
+  "scene-0004.bin: 3352.8 ms, 19 lines, logit sum -2909.5051",
+  "scene-0005.bin: 1764.1 ms, 30 lines, logit sum -4418.0307",
+  "scene-0006.bin: 1837.2 ms, 32 lines, logit sum -4940.7012",
+  "scene-0007.bin: 2128.3 ms, 29 lines, logit sum -2908.6195",
+  "scene-0008.bin: 922.2 ms, 17 lines, logit sum -2636.0261",
+  "scene-0009.bin: 2046.1 ms, 25 lines, logit sum -5042.2653",
+  "scene-0010.bin: 2222.0 ms, 20 lines, logit sum -3553.8946",
+  "scene-0011.bin: 2663.6 ms, 21 lines, logit sum -4242.0149"
+ ],
+ "mac_same_scenes": "14.39 ms per line, median 370.5 ms per scene (ONNX Runtime 1.32, 4 threads); logit sums equal to the phone's within 0.003"
+}

@@ -672,3 +672,27 @@ Mean KL in the same order:
   - Reading the capitalisation count from Cast's blocks instead of the source text would change the roster in 263 of 642 chapters. In whole-book mode `attribute` is granted the source bytes, which equal the training text, so the profile can use them.
   - 1,111 of v3's 3,083 model answers on the five check books name a titled roster entry with no Cast candidate of that label; the surname maps to one chapter candidate in all but one case.
 - **Next:** the Cast worktree, the tokenizer port and its token-by-token check.
+
+## Phase 3, checkpoint 1: the CPU path in Cast (phase 3): 2026-11-19
+
+**What it is:** Cast's profile `en-speaker-ranker-v1`, rules first, then v3's fp32 graph through `ort` at 0.977. It is in the worktree `wb-worktrees/cast-en-speaker-ranker` (branch `handoff/en-speaker-ranker`), uncommitted. v3's weights are unchanged; there is no training, so there is no validation loss.
+
+**Config:**
+- `eval/phase3_parity.py` replays each chapter's recorded `cast.attribute` request through Cast's debug CLI under the profile. It compares the scenes with `work/examples`, the probabilities with `runs/v3/pred-*` and the answers with `eval/phase1_check.py`'s rule.
+- `bench/android/run.sh <serial> 4 fp32` measures the graph on the phone.
+
+**Measured** (`eval/results/phase3-parity-*.json`, `phase3-cpu-phone.json`; details in `docs/phase-3.md`, "Checkpoint 1"):
+- **Tokenizer:** the port gives the same ids and offsets as Python on 2,657 of 2,657 scenes.
+- **The Age of Innocence:** 168 of 168 scenes identical (facts within 1.1e-16); 2,873 of 2,873 answers equal to v3's; probabilities within 5.1e-5.
+- **Harness book:** 29 of 29 scenes and 733 of 733 answers equal.
+- **cast-eval, chapters 6 and 9:**
+  - on v3's names: 50 right, 0 wrong;
+  - on Cast's decisions: 36 right, 0 wrong, 14 vague. Cast's candidate for "Mr. Bennet" and "Mrs. Bennet" is "Bennet".
+- **CPU path on the phone:** 77 ms per line, 2.0 s per scene, 1.0 GB peak (the HTP path: 12 ms and 0.38 GB).
+
+**Verdict:**
+- **Measured:** the CPU path gives v3's answers exactly.
+- **Proposed, for the owner:** keep titled names as their own candidates under this profile, or accept 36 on cast-eval.
+- **Unknown:**
+  - the Rust-side cost on the phone;
+  - the Android build of Cast with `ort`.

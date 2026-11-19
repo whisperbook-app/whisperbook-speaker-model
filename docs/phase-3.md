@@ -40,8 +40,9 @@ Each statement below is marked **measured**, **proposed** or **unknown**. Measur
    - otherwise `unknown`.
    - Confidence stays null: the probability is not calibrated.
 6. **From name to candidate:**
-   - the chapter candidate whose labels contain the name;
-   - otherwise, for a titled name ("Mrs. Bennet"), the one chapter candidate whose labels contain its surname;
+   - the candidate whose labels contain the name;
+   - otherwise, for a titled name ("Mrs. Bennet"), its untitled form ("van der Luyden"), then its last word ("Bennet");
+   - the chapter's candidates first, then the book's, unique matches only;
    - otherwise `unknown`.
 7. **Errors:**
    - `unsupported` for a book not in English, and in slice mode (`chapter_slice`), which has neither the source bytes nor the previous chapter;
@@ -55,9 +56,7 @@ Each statement below is marked **measured**, **proposed** or **unknown**. Measur
   - The surname maps to exactly one chapter candidate in all but one case.
   - So step 6 keeps them. "Mr. Bennet" and "Mrs. Bennet" become one Cast candidate, a limit of Cast's candidates that the rules profile shares.
 
-**Unknown:**
-- how cast-eval's scorer judges those surname candidates (it maps candidate labels to people; a bare "Bennet" may count as vague);
-- whether the phone path will run whole-book mode or chapter slices.
+**Unknown:** whether the phone path will run whole-book mode or chapter slices.
 
 ## The manifest
 
@@ -91,9 +90,7 @@ Each statement below is marked **measured**, **proposed** or **unknown**. Measur
 - The app picks the NPU entry when the device has the Hexagon v73 HTP and the NPU pack is installed, otherwise the CPU entry.
 - Cast does not switch paths on its own after an error; it returns the error.
 
-**Unknown:**
-- the CPU path's speed and memory on the phone (never measured; 14–26 ms per line on the Mac);
-- the design of the bridge from Cast to QNN's C API (step 4, after the CPU path).
+**Unknown:** the design of the bridge from Cast to QNN's C API (step 4, after the CPU path).
 
 ## How the CPU path is checked
 
@@ -110,3 +107,59 @@ Each statement below is marked **measured**, **proposed** or **unknown**. Measur
 ## Not in git
 
 Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of every repository.
+
+## Checkpoint 1: the CPU path (measured 2026-11-19)
+
+**Where:**
+- worktree `wb-worktrees/cast-en-speaker-ranker`, branch `handoff/en-speaker-ranker`, from Cast's `main` (`a54b1a0`);
+- **uncommitted**, as the working rules require until the owner asks.
+
+**Changed in Cast:**
+- `Cargo.toml` and `Cargo.lock`: `ort` with the approved features, resolved offline;
+- `src/ranker.rs`: the profile, model loading and the decision;
+- `src/ranker/tokenizer.rs`, `scenes.rs`, `encode.rs`: the ports;
+- `src/lib.rs`: gating, grants, dispatch and `describe`;
+- `src/ffi.rs`: unloading the warm model;
+- `tests/chapter_slices.rs`: four profile entries;
+- `models/en-speaker-ranker-v1.json`: the manifest.
+
+**Tests:**
+- `cargo fmt --check` and `cargo clippy --all-targets -D warnings` are clean;
+- `cargo test --offline` passes every suite (41 + 34 + 14 tests);
+- the opt-in tokenizer check gives the same ids and offsets as Python on 2,657 of 2,657 scenes.
+
+**Parity with v3**, measured by `eval/phase3_parity.py`: each chapter's recorded `cast.attribute` request replayed through Cast's own CLI under the new profile (`eval/results/phase3-parity-*.json`).
+
+| Book | Scenes identical | Facts | Same answer (rules first, 0.977) | Same best name | Largest probability gap |
+|---|---|---|---|---|---|
+| The Age of Innocence | 168 of 168 | within 1.1e-16 | **2,873 of 2,873** | 2,808 of 2,808 | 5.1e-5 |
+| Harness book (cast-eval) | 29 of 29 | within 1.1e-16 | **733 of 733** | all | 1.0e-5 |
+
+- Every model answer on the two books mapped to one Cast candidate.
+
+**cast-eval** (chapters 6 and 9, rules first at 0.977):
+
+| Judged on | Right | Wrong | Vague | Silent |
+|---|---|---|---|---|
+| v3's roster name, as phase 1 judged | 50 | 0 | 0 | 47 |
+| Cast's decision, the candidate's labels, as cast-eval judges | **36** | 0 | **14** | 47 |
+
+- **The 14 are "Mr. Bennet" and "Mrs. Bennet":** Cast's candidates for them carry only "Bennet", which cast-eval's scorer counts as vague (seven people share it).
+- **The cause is Cast's identity, not the profile:** the profile gives v3's answer, but Cast can only name a candidate. Judged on Cast's output, item 4 would fail (36 < 45).
+
+**The CPU path on the phone** (`bench/android`: v3's fp32 graph through the app's ONNX Runtime 1.28.2, 4 threads, 12 scenes; `eval/results/phase3-cpu-phone.json`):
+
+| | Per line | Per scene (median) | Peak memory |
+|---|---|---|---|
+| CPU path, fp32 | **77 ms** (86 ms after the warm-up scene) | 2.0 s | 1.0 GB (VmHWM) |
+| HTP path, fix 1, for comparison | 12 ms | 0.29 s | 0.38 GB |
+
+- Loading the graph takes 1.1 s.
+- The phone's logit sums equal the Mac's within 0.003; the Mac takes 14 ms per line.
+
+**Proposed, for the owner:** keep titled names apart as candidates under this profile. Cast's `cast.reconcile` would keep "Mr. Bennet" and "Mrs. Bennet" as two people, as v3 does. That is a change to Cast's identity, which voices follow, so it is the owner's decision. Without it the profile is correct, but cast-eval judges 14 of its 50 right answers vague.
+
+**Unknown:**
+- the Rust-side cost on the phone: the tokenizer, the scenes, and the 603 MB SHA-256 at first load;
+- building Cast for Android with both `llama-cpp-2` and `ort` (not tried yet);
+- the bridge to the HTP (step 4).
