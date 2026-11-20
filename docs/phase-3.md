@@ -672,3 +672,58 @@ Each step is a checkpoint, reported with its tests.
 - **Where the packs are downloaded from:** hosting the model files is a publication.
 - **Which QAIRT licence text ships with the app:** only 2.52's `LICENSE.pdf` is on the Mac.
 - **Whether context binaries in a separately installed pack are allowed under that licence:** this was already open in the bridge design.
+
+## Step 5, checkpoint 1: the ranker in the app (measured 2026-11-20)
+
+**Decided (owner, 2026-11-20):**
+- **The app may be wiped:** no data needs preserving on the phone.
+- **The packs are hosted on Hugging Face,** which also gives visibility.
+- **Commits:** first commit the uncommitted work on the app's main, then work on a feature branch committed as it goes.
+
+**Committed in `whisperbook-android`, nothing pushed:**
+- **`main` `1e5c739` (1.2.6):** the adaptive launcher icon left uncommitted on 2026-11-17, committed as found and not built at commit time.
+- **`feature/en-speaker-ranker` `03b05c9` (1.3.0),** in `wb-worktrees/android-en-speaker-ranker`: the two ranker packs, the path choice (`CastRouting`), and the NPU runtime (QAIRT libraries in the APK via `scripts/install-qairt.py`, `keepDebugSymbols`, the runtime config, `ADSP_LIBRARY_PATH`, `uses-native-library libcdsprpc.so`).
+  - **Fix:** a book's later chapters now check the pack its own profile needs. Before, they always required Qwen's.
+  - **Settings:** the packs are listed there, and `RankerAcceptanceTest` is added.
+  - Its `VERIFICATION.md` section has the details.
+
+**Measured** (`eval/results/phase3-app-ranker-phone.json`):
+- **Mac, offline:**
+  - 159 unit tests pass, 9 of them new;
+  - lint: 0 errors, 8 warnings (the eighth is from 1.2.6's icon);
+  - both APKs build, and the APK carries the four QAIRT libraries with their pinned bytes.
+- **On the phone, the harness book inside the app:**
+
+| | NPU pack | CPU pack |
+|---|---|---|
+| Import, in the `:import` worker (every chapter's mentions, reconcile, chapter 1) | 4.7 s | 6.7 s |
+| Chapters 2–12 | **10.7 s** | 65.7 s |
+| Peak memory of the test process | 553 MB | 1.30 GB |
+| Decisions equal to Cast's replay on the phone, by candidate label | **1,206 of 1,206** | **1,206 of 1,206** |
+
+- **NPU against CPU:** 7 of 1,206 spans differ, as in the replays.
+- **Candidate ids differ between imports:** they derive from the reading book's digest, which includes the import's file name. So decisions are compared by label.
+- **Loading inside the app works:**
+  - `libcdsprpc.so` loads in `:import` thanks to the manifest declaration;
+  - the DSP opens the skel from the app's own library folder through `ADSP_LIBRARY_PATH`.
+- **FastRPC noise:** it logged a permission error, a failed kernel optimisation and a dspqueue error at session start. None of them stopped the run.
+
+**Prepared for Hugging Face, not uploaded:**
+- `hf/en-speaker-ranker/README.md`: the model card;
+- `hf/stage.sh`: stages `cpu/` (605 MB) and `npu-htp-v73/` (589 MB) under `work/hf/en-speaker-ranker/` as hard links, each checked against its pin.
+- **The QAIRT licence** (2.52's `LICENSE.pdf`) allows distributing QAIRT "solely in object code format and as incorporated in Your software application", and not "on a standalone basis".
+  - So **the four libraries never go to Hugging Face.**
+  - The licence's "Software" is the SDK's software, tools and documentation. It says nothing of outputs produced with the tools, so **whether the six context binaries may be published is the owner's call**. `hf/stage.sh --no-context-binaries` leaves them out.
+  - The 2.44 licence is not on the Mac.
+
+**Not run:**
+- the ZIP import through the picker;
+- the UI flow;
+- The Age of Innocence in the app;
+- energy;
+- the `:import` worker's own memory;
+- another SoC.
+
+**Open (owner):**
+- the Hugging Face repo id;
+- whether the context binaries are published.

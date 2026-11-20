@@ -864,3 +864,18 @@ Mean KL in the same order:
 **Rule:** every verified checkpoint is now committed, in the sibling worktrees too, and never pushed (owner, "Always commit it will keep the history for later reviews").
 
 **Next:** the app step in `whisperbook-android`.
+
+## Phase 3, step 5, checkpoint 1: the ranker inside the app: 2026-11-20
+
+**What:** `whisperbook-android` `feature/en-speaker-ranker` `03b05c9` (1.3.0), after main's uncommitted icon work was committed as `1e5c739` (1.2.6) (owner). The app gets two ranker packs, the NPU runtime in the APK, and English books routed to the NPU pack, then the CPU pack, then Qwen.
+
+**Measured on the phone, harness book, inside the app:**
+- 1,206 of 1,206 decisions equal Cast's replays, by label, for both packs;
+- chapters 2–12 take 10.7 s on the NPU against 65.7 s on the CPU;
+- peak memory 553 MB against 1.30 GB.
+
+**Also:**
+- **Bug fixed:** later chapters always required Qwen's pack.
+- **Hugging Face:** a model card and a staging script, `hf/`. Nothing is uploaded: the repo id, and whether the QAIRT-compiled context binaries may be published, are the owner's.
+
+**Next:** the Hugging Face upload, with the owner's repo id.
