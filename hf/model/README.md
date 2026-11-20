@@ -3,21 +3,27 @@ license: mit
 language:
 - en
 base_model: jhu-clsp/ettin-encoder-150m
+datasets:
+- chakibmed/literary-speaker-attribution-pdnc
 pipeline_tag: token-classification
 tags:
 - speaker-attribution
 - quotation-attribution
 - literature
+- novels
+- dialogue
 - onnx
 - on-device
+- qualcomm
+- snapdragon
 ---
 
-# Whisperbook English speaker ranker (v3)
+# Literary speaker attribution, Ettin 150M (English)
 
 A small model that names who speaks each line of dialogue in an English novel, or says it does not know. It is the speaker model of Whisperbook, an offline audiobook reader that gives each character a voice. It runs inside the reader's character-analysis processor (Cast), on the phone, with no network.
 
 - **Base model:** [jhu-clsp/ettin-encoder-150m](https://huggingface.co/jhu-clsp/ettin-encoder-150m) (MIT), fine-tuned as a ranker.
-- **Training labels:** [PDNC, the Project Dialogism Novel Corpus](https://github.com/Priya22/project-dialogism-novel-corpus) (CC BY 4.0): 16 novels for training, *The Age of Innocence* for validation and the threshold.
+- **Training data:** [chakibmed/literary-speaker-attribution-pdnc](https://huggingface.co/datasets/chakibmed/literary-speaker-attribution-pdnc), scenes from 20 public-domain novels labelled by [PDNC, the Project Dialogism Novel Corpus](https://github.com/Priya22/project-dialogism-novel-corpus) (CC BY 4.0): 16 novels for training, *The Age of Innocence* for validation and the threshold, three for testing.
 - **Weights licence:** MIT. Training labels: CC BY 4.0. Please cite the PDNC paper (Vishnubhotla, Hammond and Hirst, LREC 2022).
 
 ## What it does
@@ -54,16 +60,26 @@ The encoder's 22 attention and 22 MLP blocks run on the NPU in W8A16, in three s
 | `manifest.txt` | 257 | `a727af52b1d3405d5c86bb9edbc6e25ec2e6c368f6908e6b3d71d13283e8c2e3` |
 | `emb.f32` | 154,730,496 | `2a3da5b03931c97120fe331c0d027f860a35a5a8538e3dc7b10d927931d96a20` |
 | `norms.f32` | 138,240 | `41d04d22d3c57cc246caa50bacefcef85c5d6867757531b5b2a5e68dd1084704` |
-| `branches_T1024.bin` | 127,102,976 | `3bc9fbe80b7d90e6b2a93deb7104e0ae523042179617a7579c4cf5c0bf47d8f7` |
-| `branches_T1536.bin` | 147,107,840 | `984a3b3016ed5df62ce36f879f87553b0086ec736e4a064884230ef4a699bcdc` |
-| `branches_T2048_p0.bin` | 34,373,632 | `1bb56258f409f541e04cfe68cd8b266e2ec00ac081a3d180131255f6ca3fc5d4` |
-| `branches_T2048_p1.bin` | 41,271,296 | `796af37f695cc4bdf80cbe260c5a92b8c80808b7989bc2c86bc5920f5e697de9` |
-| `branches_T2048_p2.bin` | 34,476,032 | `f77f2fc2fca131b5b6fed1a17262e0df7ba00aa6e4eaa243d7c6e2a36773a7f9` |
-| `branches_T2048_p3.bin` | 41,197,568 | `baafbff528126e7593ed35ecdcedacef98dfecb95808d9b48b5b292d1351489e` |
 
-The `branches_*.bin` files are QNN context binaries, compiled with Qualcomm's QAIRT 2.44.0.260225 for the v73 HTP. They run only with that runtime, whose libraries are not here: the app ships them under Qualcomm's licence.
+**Not published here:** the six QNN context binaries this pack also needs (`branches_T1024.bin`, `branches_T1536.bin`, `branches_T2048_p0.bin` … `p3.bin`, 425,529,344 bytes). They are compiled with Qualcomm's QAIRT 2.44.0.260225 for the v73 HTP. QAIRT's licence does not say whether outputs of its tools may be redistributed, so until that is settled the NPU pack is installed in the app by import, not downloaded from here. The QAIRT runtime libraries ship inside the app, under Qualcomm's licence.
 
 **Measured on one phone** (Nothing Phone (3), SM8735): in Cast, the NPU pack gives the same answers as the NPU build measured during development, on every line of *The Age of Innocence* and of a 12-chapter English test book. A whole book runs 5.8 to 6.3 times faster than with the CPU pack, at under half its peak memory.
+
+## Using the ONNX graph (`cpu/ranker-fp32.onnx`)
+
+**The text the model reads:** the scene's roster as a header, then the scene: `"<name 0> | <name 1> | … | <name R-1>\n\n<scene text>"`. It is tokenised with Ettin's `tokenizer.json` and truncated to 2,048 tokens. Let T be the tokens, S the dialogue spans that kept at least one token, and R the roster names.
+
+| Input | Shape | Meaning |
+|---|---|---|
+| `input_ids` | int64 [1, T] | the tokens |
+| `span_pool` | float [S, T] | row j averages span j's tokens (1/n on each) |
+| `para_pool` | float [S, T] | the tokens of every span in span j's paragraph |
+| `name_pool` | float [R, T] | name i's tokens in the header |
+| `mention_pool` | float [R, T] | the tokens of name i's mentions in the scene (zeros if none) |
+| `facts` | float [S, R, 12] | the twelve cues per span and name, as in the dataset's `facts`; `[0,0,0,1,0,0,0,0,0,0,0,0]` for a name with none |
+| `has_mention` | float [S, R, 1] | 1 when name i is mentioned in the scene |
+
+The output `logits` is float [S, R + 1]. Take a softmax over each row; the last column is "no one". Name the best roster name only when its probability reaches 0.977, and otherwise answer unknown. The [dataset](https://huggingface.co/datasets/chakibmed/literary-speaker-attribution-pdnc) holds the rosters, mentions, spans and cues in this form.
 
 ## Limits
 

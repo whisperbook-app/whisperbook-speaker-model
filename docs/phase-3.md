@@ -727,3 +727,30 @@ Each step is a checkpoint, reported with its tests.
 **Open (owner):**
 - the Hugging Face repo id;
 - whether the context binaries are published.
+
+## Step 5: published on Hugging Face (2026-11-20, owner: "Pick a representative name… make public with a permissive license, we can include the curated dataset as well")
+
+**Published, public:**
+- **Model `chakibmed/literary-speaker-attribution-ettin-150m`** (MIT), commit `12b88f90cf2f0d66618c09d291b0455181719b12`:
+  - the card (`hf/model/README.md`);
+  - `cpu/ranker-fp32.onnx` and `cpu/tokenizer.json`;
+  - `npu-htp-v73/heads.onnx`, `tokenizer.json`, `manifest.txt`, `emb.f32` and `norms.f32`.
+- **Dataset `chakibmed/literary-speaker-attribution-pdnc`** (CC BY 4.0, as PDNC), commit `b6eec32a0252b2219ecc3a2ddf6c46ce1a5f6990`:
+  - the card (`hf/dataset/README.md`) and `data/{train,validation,test}.jsonl`, built by `hf/build_dataset.py` from `work/examples`;
+  - 20 public-domain PDNC novels, 2,628 scenes and 63,008 spans, split by book as run v3 (16 / 1 / 3);
+  - the harness book is left out (its labels are not PDNC's), and so are the 8 PDNC novels never downloaded.
+- **Checked after upload:**
+  - every LFS file's SHA-256, and every small file's git blob, equals the local file;
+  - HEAD requests on the pinned URLs return the pinned length and SHA-256, through HTTPS redirects.
+- **Not published:**
+  - the six QNN context binaries (the QAIRT licence says nothing on outputs of its tools);
+  - the QAIRT libraries (its licence forbids standalone distribution).
+- **Public-domain status** of the 20 novels is judged from authors' and translators' death years, from general knowledge. It is not a legal review.
+
+**The app, `feature/en-speaker-ranker` `d9d4b20` (1.3.1):**
+- the catalogs carry URLs pinned to the model commit, so the CPU pack downloads;
+- the NPU pack stays import-only;
+- 160 unit tests pass.
+- **Installing 1.3.1 on the phone stopped an import the owner was running by hand** (*The Chronicles of Amber*, at `cast.attribute`, under the NPU pack). The owner said to continue; importing again resumes it.
+
+**Not run:** a download inside the app.

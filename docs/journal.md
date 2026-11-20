@@ -879,3 +879,18 @@ Mean KL in the same order:
 - **Hugging Face:** a model card and a staging script, `hf/`. Nothing is uploaded: the repo id, and whether the QAIRT-compiled context binaries may be published, are the owner's.
 
 **Next:** the Hugging Face upload, with the owner's repo id.
+
+## Phase 3, step 5: the ranker and its dataset on Hugging Face: 2026-11-20
+
+**Published, public (owner):**
+- `chakibmed/literary-speaker-attribution-ettin-150m` (MIT, `12b88f9`): the CPU pack, and the NPU pack without its six QNN context binaries;
+- `chakibmed/literary-speaker-attribution-pdnc` (CC BY 4.0, `b6eec32`): 20 public-domain PDNC novels, 63,008 labelled spans, split by book as v3.
+- Every file was checked against the local copy after upload.
+
+**App:** `d9d4b20` (1.3.1) pins the download URLs to that commit.
+
+**Note:** its install on the phone stopped the owner's manual import (owner: continue).
+
+**Open:**
+- publishing the context binaries (licence);
+- an in-app download check.
