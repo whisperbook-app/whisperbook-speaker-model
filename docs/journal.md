@@ -894,3 +894,21 @@ Mean KL in the same order:
 **Open:**
 - publishing the context binaries (licence);
 - an in-app download check.
+
+## Phase 3, step 5: NPU pack by ZIP, the fallback fixed, licence precedents: 2026-11-20
+
+**What (owner):**
+- the NPU pack's ZIP (589 MB, stored) was built and imported into the app on the phone through `ModelPacks.import`, and verified in 1.6 s;
+- `whisperbook-android` `e6840c2` (1.3.2) fixes a design gap found in the owner's manual test: a missing NPU pack now falls back to the CPU ranker when that one is on.
+- The owner's test also showed that the CPU pack installs from Hugging Face.
+
+**Licence research** (`docs/research/2026-11-20-qualcomm-licence-precedents.md`):
+- Qualcomm publishes the 2.44.0 runtime on Maven under a grant matching ours.
+- Qualcomm and at least eight third parties publish QNN context binaries under the upstream model's licence, without the runtime libraries.
+- Open, for a lawyer: whether a context binary is "Software" under the AI Stack licence.
+
+**Gap:** the APK ships QAIRT's libraries without Qualcomm's licence and notice files.
+
+**Next (owner):**
+- publish the context binaries?
+- ship the licence files, or take `qnn-runtime` from Maven?

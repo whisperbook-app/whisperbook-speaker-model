@@ -754,3 +754,41 @@ Each step is a checkpoint, reported with its tests.
 - **Installing 1.3.1 on the phone stopped an import the owner was running by hand** (*The Chronicles of Amber*, at `cast.attribute`, under the NPU pack). The owner said to continue; importing again resumes it.
 
 **Not run:** a download inside the app.
+
+## Step 5: the NPU pack imported from a ZIP; the fallback fixed; licence precedents (2026-11-20)
+
+**Owner:** "Build the zip and import it to the library and spawn a separate agent to check how others handled the Qualcomm license".
+
+**The owner's manual test (measured):**
+- after clearing the app's storage, the owner installed the CPU pack; the app's status reads "Installed and verified", so the Hugging Face path works;
+- with both ranker switches on, an English import then stopped with "This story needs English speaker ranker · NPU first".
+- The design (step 5) said "on, installed, and a measured SoC", but 1.3.0 checked the switch alone.
+
+**Fixed:** `whisperbook-android` `e6840c2` (1.3.2).
+- An NPU pack that is on but missing falls back to the CPU ranker when that one is on.
+- With no CPU ranker on, the NPU pack is still named, so the import asks for it.
+- 161 unit tests pass; lint is unchanged.
+
+**The NPU pack's ZIP:** `work/hf/cast-ranker-npu.zip`, stored and not committed: 11 entries, 589,122,219 bytes, each file checked against its pin.
+- On the phone, `RankerAcceptanceTest.provisionRankerPacks` imported it through `ModelPacks.import`, the code behind "Import pack", without the picker. It took 1.6 s and every file was verified.
+- Both packs are installed and on, and the NPU runtime config is written.
+
+**Licence precedents** (`docs/research/2026-11-20-qualcomm-licence-precedents.md`, a separate research agent, read-only web; not legal advice):
+- **The runtime:** Qualcomm itself publishes the QAIRT runtime on Maven Central, as `com.qualcomm.qti:qnn-runtime`, 2.44.0 included.
+  - It is licensed under the "Qualcomm AI Hub Model License", whose grant matches the AI Stack licence: object code, inside your app, never standalone.
+  - *Spot-checked here:* the Maven metadata lists 2.44.0, and its POM names that licence.
+  - Microsoft's and PyTorch's Android packages depend on that artifact instead of repackaging the `.so` files.
+  - One app, Local Dream, copies the SDK's `.so` files into its APK and ships the SDK's `LICENSE.pdf` and notice files with them.
+- **Context binaries:**
+  - Qualcomm publishes per-chipset context binaries on Hugging Face. Since 2026-01-13 it labels them only with the upstream model's licence; before, it used a proprietary licence for "the compiled assets".
+  - The AI Hub FAQ says compiled outputs of your own model usually carry its licence.
+  - At least eight third-party repos publish QNN context binaries under the upstream licence (one MIT), without the QAIRT libraries. No takedown was found.
+- **Unknown (for a lawyer):**
+  - whether a context binary is "Software" or a "derivative of the Software" under the AI Stack licence;
+  - whether it embeds Qualcomm code;
+  - the 2.44 SDK's own `LICENSE.pdf`.
+- **Gap in the app:** the APK ships the four QAIRT libraries **without Qualcomm's licence and notice files**. Local Dream ships them; Maven's `qnn-runtime` carries its licence in its POM.
+
+**Open (owner):**
+- whether to publish the six context binaries (MIT, beside the rest, without the QAIRT libraries), as Qualcomm and third parties do;
+- whether to ship Qualcomm's licence and notice files in the APK, or take the runtime from `qnn-runtime:2.44.0` on Maven.
