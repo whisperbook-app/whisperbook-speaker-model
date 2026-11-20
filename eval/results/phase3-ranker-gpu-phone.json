@@ -214,7 +214,8 @@
   "2.44 System (control)": "762 of 762 records bit-identical to the 1.3.0 bridge run",
   "2.52 System, run 1": "761 bit-identical; s0474 differed by 0.122 in a logit, no answer at 0.974 changed (max |dp| 0.020)",
   "2.52 System, run 2": "762 of 762 bit-identical",
-  "reading": "2.52's System library gives the NPU path's answers; run 1's single difference did not repeat, so it is attributed to run-to-run variation, not the library (one repeat only)"
+  "reading": "2.52's System library gives the NPU path's answers; run 1's single difference did not repeat, so it is attributed to run-to-run variation, not the library (one repeat only)",
+  "decided (owner, 2026-11-20)": "\"Yes, use 2.52\": the app ships QAIRT 2.52's libQnnSystem.so for both paths"
  },
  "not measured": [
   "energy and heat",
@@ -222,5 +223,13 @@
   "a second process starting from the kept kernels, through Cast",
   "the GPU path inside the app",
   "loading from a QNN context binary instead of the DLC (could cut the load and its peak memory)"
- ]
+ ],
+ "the NPU path on 2.52's System library (Cast 2fb0422, 1.5.1)": {
+  "through Cast, dump build (run_ranker_htp_phone.sh --check, eval/phase3_parity.py --path htp --phone)": {
+   "harness-en12": "fix 1's phone answer on 733 of 733 lines at 0.974, max |dp| 6.0e-07, 29 scenes identical, cast-eval chapters 6 + 9: 52 right, 0 wrong; VmHWM 267,672 kB",
+   "pdnc-TheAgeOfInnocence": "2,873 of 2,873 lines, max |dp| 6.0e-07, 168 scenes identical; VmHWM 615,660 kB"
+  },
+  "refusals": "2.44's libQnnSystem.so configured: integrity_failure (not QAIRT 2.52.0.261104's); ADSP_LIBRARY_PATH without the folder: unsupported; a flipped byte in a context binary: integrity_failure",
+  "in the app (whisperbook-android 1b95dfe, 1.3.3, RankerAcceptanceTest, NPU path, harness book)": "1,206 of 1,206 decisions equal to 1.3.0's by candidate label; import 4.9 s, chapters 2-12 in 11.0 s (1.3.0: 10.75 s); test process VmHWM 552,584 kB"
+ }
 }

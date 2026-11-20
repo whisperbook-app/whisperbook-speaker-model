@@ -963,3 +963,18 @@ Mean KL in the same order:
 - ship 2.52's `libQnnSystem.so` for both paths?
 - which phones get the GPU path?
 - then the app.
+
+## One QNN System library, QAIRT 2.52's: 2026-11-20
+
+**What:** the owner's "Yes, use 2.52".
+- **Cast 1.5.1** (`2fb0422`): the NPU path pins 2.52's `libQnnSystem.so`; its HTP files stay at 2.44.
+- **App 1.3.3** (`1b95dfe`): ships that System library. Nothing is pushed.
+
+**Measured:**
+- **Through Cast:** fix 1's answer on every line of both parity books, probabilities within 6e-7.
+- **In the app:** the harness book's 1,206 decisions equal 1.3.0's, at the same speed and memory.
+- **Refusals:** a config naming 2.44's System library is refused (`integrity_failure`).
+
+**Caught:** the app commit at first included the worktree's `.toolchain` symlink. `git add -A` staged it, because `.gitignore`'s `.toolchain/` does not match a symlink. It was amended out before anything left the machine.
+
+**Next:** the GPU path in the app.

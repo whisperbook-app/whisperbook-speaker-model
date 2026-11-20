@@ -927,3 +927,26 @@ Each step is a checkpoint, reported with its tests.
 - the app ships 2.52's `libQnnSystem.so` for both paths, which means Cast's NPU path accepting that pin;
 - publish the DLC?
 - which phones get the GPU path?
+
+## One QNN System library: QAIRT 2.52's (2026-11-20, owner: "Yes, use 2.52")
+
+**Done:**
+- **Cast 1.5.1** (`2fb0422`, not pushed): the NPU path pins 2.52's `libQnnSystem.so`, the GPU path's. Its HTP backend, stub and skel stay QAIRT 2.44's, as does the config's `runtime_version`.
+- **App 1.3.3** (`whisperbook-android` `1b95dfe`, not pushed): ships that System library, with the same pins and Cast 1.5.1.
+
+**Measured:**
+- **Through Cast** (`bench/cast/run_ranker_htp_phone.sh`, which now assembles 2.44's HTP files with 2.52's System library):
+  - fix 1's answer on all 733 harness lines and all 2,873 of *The Age of Innocence*, probabilities within 6e-7;
+  - cast-eval 52 right, 0 wrong;
+  - the same peak memory.
+- **Refusals:** a config naming 2.44's System library is now `integrity_failure`.
+- **In the app** (NPU path, harness book):
+  - 1,206 of 1,206 decisions equal to 1.3.0's;
+  - chapters 2–12 in 11.0 s;
+  - 553 MB peak.
+
+**Next:** the GPU path in the app. It needs:
+- a pack module for the GPU pack;
+- routing for the phones it serves;
+- 2.52's `libQnnGpu.so` in the APK;
+- an owner decision on publishing the DLC, or ZIP import only.

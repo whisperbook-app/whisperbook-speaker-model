@@ -15,8 +15,10 @@
 # Always adb -s <serial>. Writes only under /data/local/tmp/wb-cast-ranker-htp. The NPU pack's large assets are copied
 # on the phone (the shell may not hard-link there) from the copies already there, each checked by sha256sum first:
 # fix 1's contexts in /data/local/tmp/wb-cast-htp/ctx, the CPU weights and heads in /data/local/tmp/wb-ranker-htp/model,
-# the tokenizer in /data/local/tmp/wb-cast-ranker/store/objects. The runtime config names QAIRT 2.44's four libraries in /data/local/tmp/wb-ranker-htp with the SHA-256 the
-# phone computes; Cast checks them against its own pins.
+# the tokenizer in /data/local/tmp/wb-cast-ranker/store/objects. The runtime (Cast 1.5.1 on): QAIRT 2.44's HTP
+# backend, stub and skel from /data/local/tmp/wb-ranker-htp and 2.52's libQnnSystem.so (pushed from the SDK, GPU_SDK),
+# copied together into /data/local/tmp/wb-cast-ranker-htp/qnn, named in the runtime config with the SHA-256 the phone
+# computes; Cast checks them against its own pins. --errors also tries 2.44's System library.
 set -eu
 [ $# -ge 2 ] || { echo "usage: $0 <serial> <emit dir> [--check|--errors|--clean]" >&2; exit 2; }
 SERIAL=$1
@@ -24,7 +26,9 @@ MODE=${3:-}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 ADB=${ADB:-/opt/homebrew/share/android-commandlinetools/platform-tools/adb}
 DIR=/data/local/tmp/wb-cast-ranker-htp
-QNN=/data/local/tmp/wb-ranker-htp
+OLD=/data/local/tmp/wb-ranker-htp
+QNN=$DIR/qnn
+SDK=${GPU_SDK:-$HOME/qairt/2.52.0.261104}
 a() { "$ADB" -s "$SERIAL" "$@"; }
 a get-state >/dev/null
 if [ "$MODE" = --clean ]; then a shell rm -rf "$DIR"; echo "deleted $DIR"; exit 0; fi
@@ -33,11 +37,11 @@ BOOK=$(basename "$EMIT" | sed 's/^phone-htp-//')
 STORE=$ROOT/work/phase3/store-$BOOK/objects
 
 # The NPU pack (src/ranker/npu.rs's pins) and where the phone already holds each asset.
-PACK="e2f5a8a104be6d653bba6e9c9cc629a8b9d6e5f39fccf8a629fe95ca85a0c3fd $QNN/model/heads.onnx
+PACK="e2f5a8a104be6d653bba6e9c9cc629a8b9d6e5f39fccf8a629fe95ca85a0c3fd $OLD/model/heads.onnx
 9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1 /data/local/tmp/wb-cast-ranker/store/objects/9fd55248d51d33976b324fc11592e28071da7d41e0e9401dfb7082e30574b7b1
-a727af52b1d3405d5c86bb9edbc6e25ec2e6c368f6908e6b3d71d13283e8c2e3 $QNN/model/manifest.txt
-2a3da5b03931c97120fe331c0d027f860a35a5a8538e3dc7b10d927931d96a20 $QNN/model/emb.f32
-41d04d22d3c57cc246caa50bacefcef85c5d6867757531b5b2a5e68dd1084704 $QNN/model/norms.f32
+a727af52b1d3405d5c86bb9edbc6e25ec2e6c368f6908e6b3d71d13283e8c2e3 $OLD/model/manifest.txt
+2a3da5b03931c97120fe331c0d027f860a35a5a8538e3dc7b10d927931d96a20 $OLD/model/emb.f32
+41d04d22d3c57cc246caa50bacefcef85c5d6867757531b5b2a5e68dd1084704 $OLD/model/norms.f32
 3bc9fbe80b7d90e6b2a93deb7104e0ae523042179617a7579c4cf5c0bf47d8f7 /data/local/tmp/wb-cast-htp/ctx/branches_T1024.bin
 984a3b3016ed5df62ce36f879f87553b0086ec736e4a064884230ef4a699bcdc /data/local/tmp/wb-cast-htp/ctx/branches_T1536.bin
 1bb56258f409f541e04cfe68cd8b266e2ec00ac081a3d180131255f6ca3fc5d4 /data/local/tmp/wb-cast-htp/ctx/branches_T2048_p0.bin
@@ -52,7 +56,9 @@ rm -rf "$STAGE" && mkdir -p "$STAGE"
 python3 -c "import json,sys; print('\n'.join(json.load(open(sys.argv[1]))))" "$EMIT/objects.json" | while read -r sha; do
   echo "$PACK" | grep -q "^$sha " || ln "$STORE/$sha" "$STAGE/$sha"
 done
-a shell "mkdir -p $DIR/store/objects $DIR/store/profiles"
+a shell "mkdir -p $DIR/store/objects $DIR/store/profiles && rm -rf $QNN && mkdir -p $QNN \
+  && cp $OLD/libQnnHtp.so $OLD/libQnnHtpV73Stub.so $OLD/libQnnHtpV73Skel.so $QNN/"
+a push "$SDK/lib/aarch64-android/libQnnSystem.so" "$QNN/" >/dev/null
 a push --sync "$STAGE/." "$DIR/store/objects/" >/dev/null
 echo "$PACK" | while read -r sha src; do
   a shell "[ -f $DIR/store/objects/$sha ]" </dev/null && continue
@@ -86,6 +92,10 @@ if [ "$MODE" = --errors ]; then
   P=$DIR/store/profiles/en-speaker-ranker-v1-htp.json
   echo "== runtime config missing" >> "$OUT/log.txt"
   a shell "mv $P $P.off && cd $DIR && $ENV ./ranker_replay store $INV; mv $P.off $P" >> "$OUT/log.txt" 2>&1
+  echo "== QAIRT 2.44's libQnnSystem.so" >> "$OUT/log.txt"
+  S244=$(a shell "sha256sum $OLD/libQnnSystem.so" | cut -d' ' -f1)
+  a shell "cp $P $P.keep && sed -i 's|$QNN/libQnnSystem.so\", \"sha256\": \"[0-9a-f]*\"|$OLD/libQnnSystem.so\", \"sha256\": \"$S244\"|' $P \
+    && cd $DIR && $ENV ./ranker_replay store $INV; mv $P.keep $P" >> "$OUT/log.txt" 2>&1
   echo "== ADSP_LIBRARY_PATH without $QNN" >> "$OUT/log.txt"
   a shell "cd $DIR && $ENV ADSP_LIBRARY_PATH='/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp' ./ranker_replay store $INV" >> "$OUT/log.txt" 2>&1
   echo "== a flipped byte in branches_T1024.bin" >> "$OUT/log.txt"
