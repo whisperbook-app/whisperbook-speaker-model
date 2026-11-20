@@ -469,3 +469,19 @@ Each step is a checkpoint, reported with its tests.
 - The Rust shell and the profile `en-speaker-ranker-v1-htp`: runtime config, pins, bucket scheduling, errors.
 - Then `ranker_replay` on the harness chain and The Age of Innocence at 0.974.
 
+## Step 4: the C core committed (2026-11-20, owner: "Commit C core first")
+
+**Committed:** Cast `4e410a4` on `handoff/en-speaker-ranker`, version 1.3.0, not pushed. It holds checkpoint 1's ten files and a README release note. No profile uses the bridge yet, so `describe` and the default build's outputs are unchanged.
+
+**Checked before the commit:**
+- on the default build, `cargo fmt --check`, clippy with `-D warnings`, and `cargo test --locked` pass (90 passed, 1 ignored);
+- `HTP=1 bench/cast/build_android.sh` builds the 1.3.0 binaries;
+- the staged list held only source files: no QNN header, library, context binary or local path.
+
+**Measured with the committed binary** (`run_htp_phone.sh <serial> bridge-130`):
+- **Parity:** 762 of 762 records are bit-identical to fix 1's phone run again.
+- **Speed:** 11.89 ms per line on that run, against 13.0 on checkpoint 1's run and phase 2's 11.7. This is the same code, so the gap was the phone's state.
+- **Loads:** 0.6–0.75 s each, and 1.4 s for both swaps.
+
+**Next (proposed):** step 2, the Rust shell and the profile.
+

@@ -247,5 +247,28 @@
    "speed and memory inside the app",
    "energy"
   ]
+ },
+ "committed": {
+  "cast": "4e410a4 (1.3.0) on handoff/en-speaker-ranker, not pushed (owner: \"Commit C core first\")",
+  "date": "2026-11-20",
+  "host checks": "cargo fmt --check, cargo clippy --all-targets -D warnings and cargo test --locked (90 passed, 1 ignored) on the default build",
+  "run": "bench/cast/run_htp_phone.sh <serial> bridge-130, the same 757 + 5 records with the 1.3.0 htp_replay (sha256 6c62ed39c558247ba120c8b50112c26900865bf005f35ce42c724201f0a83f9b)",
+  "compare": {
+   "new": "work/htp/phone/out/cast-bridge-130/logits.bin",
+   "records in new": 762,
+   "bit-identical": 762,
+   "different": 0,
+   "max |logit difference|": 0.0
+  },
+  "loads": {
+   "[1024, 1536] first (after the refused attempt)": 719,
+   "[2048] swap": 627,
+   "[1024, 1536] swap back": 749,
+   "unit": "ms, unload included"
+  },
+  "summary": [
+   "summary: 762 scenes, 18166 lines, 215.9 s in scenes; 283.4 ms per scene, 11.89 ms per line; 2 swaps, 1376 ms",
+   "summary: VmHWM 528804 kB; MemAvailable at start 8915812, after the first load 6501480, at the end 6264032, after unloading 7633920 kB; wall 222.1 s"
+  ]
  }
 }

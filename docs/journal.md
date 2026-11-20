@@ -804,3 +804,12 @@ Mean KL in the same order:
 
 **Next:** step 2, the Rust shell and the profile.
 
+## Phase 3, step 4: the C core committed in Cast as 1.3.0: 2026-11-20
+
+**What:** Cast `4e410a4` on `handoff/en-speaker-ranker` (owner, "Commit C core first"), version 1.3.0, not pushed. It holds the checkpoint-1 files and a README release note. No profile uses the bridge yet.
+
+**Checks:** on the default build, fmt, clippy (`-D warnings`) and the tests pass (90 passed, 1 ignored). The Android build with `htp` works. The staged list was source files only.
+
+**Measured** (`eval/results/phase3-htp-bridge-phone.json`, key `committed`): the committed binary on the phone gives 762 of 762 records bit-identical to fix 1, at 11.89 ms per line, with loads of 0.6–0.75 s.
+
+**Next:** step 2, the Rust shell and the `en-speaker-ranker-v1-htp` profile.
