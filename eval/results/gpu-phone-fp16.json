@@ -25,21 +25,43 @@
     "avg": 476.1,
     "min": 454.3,
     "max": 620.4
+   },
+   "T1536 (522)": {
+    "avg": 1635.9,
+    "min": 1621.7,
+    "max": 1773.8
+   },
+   "T2048 (16)": {
+    "avg": 2488.3,
+    "min": 2461.1,
+    "max": 2577.6
    }
   },
-  "fp32": "not run (paused for the owner)",
+  "fp32": {
+   "T1024 (219 scenes)": {
+    "avg": 764.4,
+    "min": 741.2,
+    "max": 898.5
+   },
+   "T1536": "not finished: the phone dropped off adb (Wi-Fi) during the run, 2026-11-20",
+   "T2048": "not run"
+  },
   "NPU bridge, same scenes (cast-bridge-130, encoder only: embed + HTP calls + CPU part)": {
    "T1024": 159.2,
    "T1536": 286.8,
    "T2048": 569.6
-  }
+  },
+  "note": "hybrid jumps from 476 ms at T1024 to 1,636 ms at T1536 (3.4x for 1.5x the tokens; fp16 grows 1.8x). Cause not checked: thermal state and GPU clocks were not logged; the T1536 hybrid run executed for 883 s without a pause"
  },
- "init per bucket and process (graph finalize, the GPU kernels built)": "4.8-6.3 s",
+ "init per bucket and process (graph finalize, the GPU kernels built)": "4.8-6.3 s (fp16 runs and hybrid T1024); 2.6-2.9 s (hybrid T1536/T2048, fp32 T1024, run later the same day)",
  "qnn-net-run Max RSS (toybox time -v; may not count GPU buffers)": {
   "fp16 T1536": "1277404 kB",
   "fp16 T2048": "1294040 kB",
   "fp16 T1024": "1266600 kB",
-  "hybrid T1024": "1327996 kB"
+  "hybrid T1024": "1327996 kB",
+  "hybrid T1536": "1326864 kB",
+  "hybrid T2048": "1342984 kB",
+  "fp32 T1024": "1319908 kB"
  },
  "answers (fp16)": {
   "agreement with the CPU fp32 path at 0.977 (compress/onnx_ranker.py agree)": {
@@ -190,11 +212,17 @@
   }
  },
  "not measured": [
-  "fp32 speed",
-  "hybrid at 1,536 and 2,048",
+  "fp32 at 1,536 and 2,048 (phone dropped off adb)",
+  "answers under hybrid and fp32 (speed runs only)",
+  "thermal state and GPU clocks during the runs",
   "the GPU inside Cast or the app",
   "energy and heat",
   "whether the kernels can be cached between processes (QNN GPU context cache)",
   "other Adreno GPUs"
- ]
+ ],
+ "wall clock per bucket run (EPOCHREALTIME, whole qnn-net-run incl. init and file IO)": {
+  "hybrid T1536 (522)": 883.4,
+  "hybrid T2048 (16)": 44.3,
+  "fp32 T1024 (219)": 189.6
+ }
 }

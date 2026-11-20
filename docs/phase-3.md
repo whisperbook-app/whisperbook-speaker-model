@@ -822,7 +822,7 @@ Each step is a checkpoint, reported with its tests.
 - **Every new build** needs its answers checked against the CPU path, and its own threshold, as fix 1 got 0.974. It also has to be measured on a phone with that chip, and only SM8735 is here.
 - **Non-Qualcomm phones** (MediaTek, Exynos, Tensor) have no Hexagon. QNN cannot run there. They use the CPU pack, which works on every phone, about six times slower.
 
-## The GPU route, first measurement (2026-11-20, owner: "Yes diffenetly"; paused for the owner)
+## The GPU route, first measurement (2026-11-20, owner: "Yes diffenetly"; paused for the owner, resumed: "Resume now")
 
 **Setup:**
 - The model is v3's static fp32 encoder per bucket (embedding, 22 layers, final norm; the phase-2 export).
@@ -844,16 +844,19 @@ Each step is a checkpoint, reported with its tests.
 
 **Measured: speed per scene** (`QnnGraph_execute`, encoder only):
 
-| Bucket | GPU fp16 | NPU bridge (same scenes) |
-|---|---|---|
-| 1,024 tokens (219 scenes) | 305 ms | 159 ms |
-| 1,536 (522) | 554 ms | 287 ms |
-| 2,048 (16) | 906 ms | 570 ms |
+| Bucket | GPU fp16 | GPU hybrid | GPU fp32 | NPU bridge (same scenes) |
+|---|---|---|---|---|
+| 1,024 tokens (219 scenes) | 305 ms | 476 ms | 764 ms | 159 ms |
+| 1,536 (522) | 554 ms | 1,636 ms | not finished | 287 ms |
+| 2,048 (16) | 906 ms | 2,488 ms | not run | 570 ms |
 
-- So the GPU encoder takes 1.6–1.9 times the NPU's time.
-- **Hybrid** (fp16 storage, fp32 accumulation) took 476 ms at 1,024, slower than fp16 and not needed for accuracy.
-- **Building the GPU kernels** costs 4.8–6.3 s per bucket and process, before the first scene.
-- **`qnn-net-run`'s Max RSS:** 1.27–1.33 GB. It loads the 600 MB fp32 model, and the figure may not count GPU buffers.
+- So the GPU encoder in fp16 takes 1.6–1.9 times the NPU's time; fp16 is the GPU's fastest mode on every bucket measured.
+- **Hybrid** (fp16 storage, fp32 accumulation) and **fp32** were timing runs only: their answers were not collected, since fp16 already keeps the CPU path's answers.
+- **Fp32** takes 2.5 times fp16's time at 1,024.
+- **Hybrid's jump is unexplained.** It grows 3.4 times from 1,024 to 1,536 tokens, while fp16 grows 1.8 times. Thermal state and GPU clocks were not logged; the 1,536 run executed for 883 s without a pause.
+- **The fp32 run at 1,536 did not finish:** the phone dropped off adb (Wi-Fi) during it, and was not re-paired.
+- **Building the GPU kernels** costs 4.8–6.3 s per bucket and process in the first runs, and 2.6–2.9 s in the later ones the same day; the reason for the difference was not checked.
+- **`qnn-net-run`'s Max RSS:** 1.27–1.34 GB in every mode. It loads the 600 MB fp32 model, and the figure may not count GPU buffers.
 
 **Estimate, not measured:** a whole book in Cast on the GPU.
 - The Age of Innocence's 168 scenes would take about 83 s of encoder time, against the NPU's 43 s.
@@ -865,8 +868,9 @@ Each step is a checkpoint, reported with its tests.
 - Which Adreno generations the backend supports is not checked yet.
 
 **Not measured:**
-- fp32 speed;
-- hybrid at 1,536 and 2,048;
+- fp32 at 1,536 and 2,048 (the phone dropped off adb);
+- answers under hybrid and fp32;
+- thermal state and GPU clocks during the runs;
 - the GPU inside Cast or the app;
 - energy and heat;
 - caching the built kernels between processes (QNN's GPU context cache);

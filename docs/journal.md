@@ -925,3 +925,20 @@ Mean KL in the same order:
 **Estimate:** a whole book takes about 1.5 times the NPU path's time, and about 4 times less than the CPU's.
 
 **Next:** fp32 and the rest of hybrid; caching the kernels; then deciding whether the GPU belongs in Cast, as the route for other Snapdragon phones.
+
+## The GPU route, the other precision modes: 2026-11-20
+
+**What:** the paused timing runs, resumed on the owner's "Resume now": hybrid at 1,536 and 2,048 tokens, then fp32 on every bucket. They ran with `NOPULL=1`, so speed only; the answers weren't collected.
+
+**Measured** (`eval/results/gpu-phone-fp16.json`, per scene, encoder only):
+- **Hybrid:** 1,636 ms at 1,536 and 2,488 ms at 2,048, against fp16's 554 and 906.
+- **Fp32:** 764 ms at 1,024, 2.5 times fp16's 305.
+- **So fp16 is the GPU's fastest mode** on every bucket measured, and the only one worth carrying forward.
+- **Kernel builds:** 2.6–2.9 s per bucket in these runs, against 4.8–6.3 s in the first ones; the reason wasn't checked.
+- **Peak memory:** `qnn-net-run` peaked at 1.3 GB, as before.
+
+**Unexplained:** hybrid grows 3.4 times from 1,024 to 1,536 tokens, against fp16's 1.8 times. Thermal state and GPU clocks weren't logged.
+
+**Stopped:** the phone dropped off adb (Wi-Fi) during fp32 at 1,536. Per the standing rule, it wasn't re-paired. Fp32 at 1,536 and 2,048 is not run.
+
+**Next:** the GPU in Cast is the owner's call. Fp16 is the mode to use, and fp32 doesn't need finishing for that choice.
