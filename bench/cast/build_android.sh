@@ -8,6 +8,8 @@
 #   HTP=1 bench/cast/build_android.sh  # also the NPU bridge (feature htp) and htp_replay, against the QNN headers
 #                                      # of HTP_SDK (default ~/qairt/2.52.0.261104; nothing from it is linked). Its own
 #                                      # variable: a shell's QNN_SDK_ROOT may name another SDK (~/.zshrc: 2.44's).
+#   CHECK=1 ...                        # a release build with debug assertions, so the ranker writes its per-chapter
+#                                      # dump (WB_RANKER_DEBUG_DUMP) for eval/phase3_parity.py; into work/bench/cast/check/
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 AI=$(cd "$ROOT/.." && pwd)
@@ -28,6 +30,11 @@ export ANDROID_API_LEVEL=26
 export LIBCLANG_PATH=${LIBCLANG_PATH:-/Library/Developer/CommandLineTools/usr/lib}
 OUT=$ROOT/work/bench/cast
 TARGET=$ROOT/work/bench/cast/target
+if [ "${CHECK:-0}" = 1 ]; then
+  export CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true
+  OUT=$ROOT/work/bench/cast/check
+  TARGET=$ROOT/work/bench/cast/target-check
+fi
 FEATURES=""
 EXAMPLES="--example ranker_replay"
 BINS=ranker_replay

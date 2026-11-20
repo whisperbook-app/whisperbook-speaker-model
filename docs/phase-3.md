@@ -485,3 +485,64 @@ Each step is a checkpoint, reported with its tests.
 
 **Next (proposed):** step 2, the Rust shell and the profile.
 
+## Step 4, step 2: the profile written, the phone run pending (2026-11-20, owner: "Yes start it")
+
+**Written, in Cast's worktree, uncommitted on `4e410a4`:**
+- `src/ranker/npu.rs`, always compiled:
+  - the profile `en-speaker-ranker-v1-htp` and its threshold, 0.974;
+  - its eleven pinned assets (589,121,017 bytes, the tokenizer shared with the CPU path);
+  - the pins of QAIRT 2.44.0.260225's four libraries;
+  - the runtime config check: `<store>/profiles/en-speaker-ranker-v1-htp.json`, read in Voice's shape; every library is hashed against Cast's own pin, and `ADSP_LIBRARY_PATH` must list the skel's folder.
+- With the `htp` feature, the warm NPU path:
+  - **load:** the runtime config, then the CPU weights; QNN must report build 2.44.0.260225 on a v73 HTP; then the heads, the tokenizer and the six context binaries. Every asset is hashed once per process.
+  - **scheduling:** within a call, scenes run grouped by bucket, the 2,048 ones last; the resident set is swapped lazily.
+  - **power:** the burst vote is held only while a call's scenes run.
+  - **errors:** a memory refusal is `resource_exhausted` (retryable); "unsupported" is `unsupported`; anything else is `model_inference`.
+  - **observation:** `ranker_npu` counts the scenes per bucket and the loads.
+- **`src/ranker.rs`:**
+  - both profiles share everything before the model;
+  - one path is warm per process, behind the same mutex; asking for the other drops it first;
+  - each path keeps its own threshold.
+- **`src/lib.rs`:**
+  - `describe` lists the fifth entry on every build;
+  - the titled mentions and the whole-book rule apply to both profiles;
+  - without `htp`, attribution under the NPU profile is `unsupported` before any work.
+- **`examples/ranker_replay.rs`:** it unloads the ranker at the end, prints MemAvailable before and after, and ends with `_exit`.
+- **Manifest:** `models/en-speaker-ranker-v1.json`'s `paths.htp` now lists the assets, the library pins and the runtime rules. A unit test keeps them equal to the code's pins.
+- **README:** a paragraph on the profile.
+
+**Measured on the Mac:**
+- **Default build:** `cargo fmt --check`, clippy with `-D warnings` and `cargo test --locked` pass. That is 96 tests: four new runtime-config and pin tests, one new pipeline test (the NPU profile is pinned, and `unsupported` without the feature), and the `describe` test at five entries.
+- **The CPU path after the refactor** (`eval/phase3_parity.py`, the debug CLI):
+  - the same answers on all 733 lines of the harness book and all 2,873 of The Age of Innocence;
+  - the same decision counts;
+  - cast-eval on Cast's decisions still 50 right, 0 wrong.
+- **The NPU chain on the Mac:** mentions and reconcile run under `-htp`, and give the same candidates artifact as under the CPU profile.
+- **Android build with `htp`:**
+  - it links;
+  - `libwhisperbook_cast.so` and `ranker_replay` need only `libc`, `libdl` and `libm`, so no `libQnn*`;
+  - 16 KB alignment is kept.
+
+**The library pins come from local copies (measured):**
+- The Mac has no QAIRT 2.44.
+- The pins are the SHA-256 of four libraries in another project's build folder, `zimage-phone/bench/litert-app/app/build/qnnJniLibs/arm64-v8a`, read in place. Their byte sizes equal the phone's 2.44 libraries exactly.
+- **Unknown:** whether their bytes equal the phone's. The phone run checks it: the script writes the runtime config with the phone's own hashes, and Cast compares them with its pins.
+
+**Tooling in this repository:**
+- **`eval/phase3_parity.py --path htp`:**
+  - `--emit` runs mentions and reconcile on the Mac, and writes out the attribute calls without running them;
+  - `--phone DIR` compares a pulled replay against fix 1's phone predictions (`runs/v3-htp-phone-w-percentile`) at 0.974.
+- **`bench/cast/build_android.sh`:** `CHECK=1` builds a release with debug assertions, for the per-chapter dump.
+- **`bench/cast/run_ranker_htp_phone.sh <serial> <emit dir> [--check|--errors|--clean]`:**
+  - it hard-links the NPU pack on the phone from the copies already there, checking each by `sha256sum`;
+  - it writes the runtime config;
+  - it replays the chain warm and pulls the log, events, outputs and dump;
+  - `--errors` runs check 5.
+- **Emitted chains:** `work/phase3/phone-htp-harness-en12` (25 calls) and `work/phase3/phone-htp-pdnc-TheAgeOfInnocence` (75 calls).
+
+**Blocked:** the phone dropped off adb during this step (`device … not found`, three tries over the step). Following the working rule, nothing was re-paired. Checks 3–5 on the phone wait for it.
+
+**Next, when the phone is back:**
+1. Run `run_ranker_htp_phone.sh <serial> work/phase3/phone-htp-<book> --check` for both books, then `eval/phase3_parity.py --path htp --book <book> --phone work/phase3/phone-htp-<book>/phone-check`.
+2. Run the plain build for speed and memory.
+3. Run `--errors`.

@@ -15,6 +15,12 @@ Three comparisons, each against the Python pipeline v3 was trained and scored wi
 - the answer, rules first, then the model at 0.977, as eval/phase1_check.py counts it.
 And the decisions Cast returns: how many model answers became a candidate, and how.
 Needs ONNX Runtime: ORT_DYLIB_PATH (default: the venv's onnxruntime library).
+
+The NPU path (`--path htp`, profile en-speaker-ranker-v1-htp) runs on the phone only. With --emit, the Mac runs
+the chain's mentions and reconcile under that profile and writes the attribute calls without running them;
+bench/cast/run_ranker_htp_phone.sh replays the whole chain on the phone with a check build (CHECK=1
+bench/cast/build_android.sh) and pulls its dump, events and outputs. Then `--path htp --phone <emit>/phone`
+compares them against fix 1's phone predictions, runs/v3-htp-phone-w-percentile/pred-<book>.jsonl, at 0.974.
 """
 from __future__ import annotations
 
@@ -42,6 +48,47 @@ REFS = [
 ]
 PROFILE = {"profile_id": "en-speaker-ranker-v1", "adapter_id": "whisperbook-cast", "adapter_version": "1.0.0",
            "model_assets": REFS, "settings": {}}
+ASSETS = [(GRAPH, REFS[0]), (TOKENIZER, REFS[1])]  # local file, its ref: linked into the scratch store
+PREDS = ROOT / "runs/v3"
+
+
+def asset(path, sha, media, size):
+    return Path(path), {"schema_id": "whisperbook.model_asset", "schema_version": 1, "sha256": sha,
+                        "media_type": media, "byte_length": size}
+
+
+# The NPU path: Cast's src/ranker/npu.rs pins, in its order.
+HTP_ASSETS = [
+    asset(ROOT / "runs/v3/htp/branches/heads.onnx",
+          "e2f5a8a104be6d653bba6e9c9cc629a8b9d6e5f39fccf8a629fe95ca85a0c3fd", "application/vnd.onnx", 6589713),
+    (TOKENIZER, REFS[1]),
+    asset(ROOT / "runs/v3/htp/branches/cpu/manifest.txt",
+          "a727af52b1d3405d5c86bb9edbc6e25ec2e6c368f6908e6b3d71d13283e8c2e3", "text/plain", 257),
+    asset(ROOT / "runs/v3/htp/branches/cpu/emb.f32",
+          "2a3da5b03931c97120fe331c0d027f860a35a5a8538e3dc7b10d927931d96a20", "application/octet-stream", 154730496),
+    asset(ROOT / "runs/v3/htp/branches/cpu/norms.f32",
+          "41d04d22d3c57cc246caa50bacefcef85c5d6867757531b5b2a5e68dd1084704", "application/octet-stream", 138240),
+] + [
+    asset(ROOT / f"work/htp/branches/ctx/w-percentile/branches_T{t}.bin", sha, "application/octet-stream", size)
+    for t, sha, size in (
+        ("1024", "3bc9fbe80b7d90e6b2a93deb7104e0ae523042179617a7579c4cf5c0bf47d8f7", 127102976),
+        ("1536", "984a3b3016ed5df62ce36f879f87553b0086ec736e4a064884230ef4a699bcdc", 147107840),
+        ("2048_p0", "1bb56258f409f541e04cfe68cd8b266e2ec00ac081a3d180131255f6ca3fc5d4", 34373632),
+        ("2048_p1", "796af37f695cc4bdf80cbe260c5a92b8c80808b7989bc2c86bc5920f5e697de9", 41271296),
+        ("2048_p2", "f77f2fc2fca131b5b6fed1a17262e0df7ba00aa6e4eaa243d7c6e2a36773a7f9", 34476032),
+        ("2048_p3", "baafbff528126e7593ed35ecdcedacef98dfecb95808d9b48b5b292d1351489e", 41197568),
+    )
+]
+
+
+def use_htp():
+    """Switches the module to the NPU path: its profile, assets, threshold and fix 1's phone predictions."""
+    global REFS, PROFILE, ASSETS, TAU, PREDS
+    ASSETS = HTP_ASSETS
+    REFS = [r for _, r in ASSETS]
+    PROFILE = dict(PROFILE, profile_id="en-speaker-ranker-v1-htp", model_assets=REFS)
+    TAU = 0.974
+    PREDS = ROOT / "runs/v3-htp-phone-w-percentile"
 
 
 def link_store(book: str) -> Path:
@@ -53,7 +100,7 @@ def link_store(book: str) -> Path:
         dst = objects / f.name
         if not dst.exists():
             os.link(f, dst)
-    for f, ref in ((GRAPH, REFS[0]), (TOKENIZER, REFS[1])):
+    for f, ref in ASSETS:
         dst = objects / ref["sha256"]
         if not dst.exists():
             os.link(f, dst)
@@ -116,6 +163,11 @@ def run_book(book: str, cast: Path, store: Path, dump: Path, ort: str):
     labels = {c["candidate_id"]: c["labels"] for c in candidates["candidates"]}
     decisions, observations, seconds = {}, [], 0.0
     for k, f in enumerate(f for f in transcript if f.endswith("cast.attribute.json")):
+        if PROFILE["profile_id"].endswith("-htp"):
+            # The NPU path runs on the phone only: the call is written for the replay, not run here.
+            EMIT.append((f"a{k}", {"execution_id": f"parity-a{k}", "attempt_id": "1",
+                                   "request": prepared(load(f)["request"])}))
+            continue
         t0 = time.time()
         result = call(cast, store, env, prepared(load(f)["request"]), f"a{k}")
         seconds += time.time() - t0
@@ -123,6 +175,31 @@ def run_book(book: str, cast: Path, store: Path, dump: Path, ort: str):
         att = json.loads((store / "objects" / output(result, "whisperbook.attribution")["sha256"]).read_bytes())
         for d in att["decisions"]:
             decisions[d["span_id"]] = d
+    return decisions, observations, seconds, labels
+
+
+def phone_results(phone: Path):
+    """Decisions, observations, seconds and candidate labels of a phone replay: its events (one file per
+    invocation), the attribution and candidate objects they name (pulled into objects/), and the replay's log."""
+    decisions, observations, seconds, labels = {}, [], 0.0, {}
+    objects = phone / "objects"
+    for f in sorted(phone.glob("*.events.ndjson")):
+        last = json.loads(f.read_text().splitlines()[-1])
+        if last.get("type") != "completed":
+            raise SystemExit(f"{f.name}: {last.get('type')} {last.get('error')}")
+        result = last["result"]
+        for o in result["output_refs"]:
+            body = json.loads((objects / o["sha256"]).read_bytes())
+            if o["schema_id"] == "whisperbook.attribution":
+                observations += result.get("quality_observations", [])
+                for d in body["decisions"]:
+                    decisions[d["span_id"]] = d
+            elif o["schema_id"] == "whisperbook.cast_candidates":
+                labels = {c["candidate_id"]: c["labels"] for c in body["candidates"]}
+    for line in (phone / "log.txt").read_text().splitlines():
+        parts = line.split("\t")
+        if len(parts) > 1 and "-a" in parts[0] and parts[1].endswith(" ms"):
+            seconds += float(parts[1][:-3]) / 1e3
     return decisions, observations, seconds, labels
 
 
@@ -134,10 +211,22 @@ def main():
     ap.add_argument("--out", type=Path)
     ap.add_argument("--no-run", action="store_true", help="compare the last run's dump only")
     ap.add_argument("--emit", type=Path, help="also write the invocations, in order, and the input objects they need")
+    ap.add_argument("--path", choices=("cpu", "htp"), default="cpu")
+    ap.add_argument("--phone", type=Path, help="compare a phone replay pulled by run_ranker_htp_phone.sh (dump/, "
+                    "events, objects/) instead of running")
     a = ap.parse_args()
+    if a.path == "htp":
+        use_htp()
     store = link_store(a.book)
-    dump = ROOT / f"work/phase3/dump-{a.book}"
-    decisions, observations, seconds, labels = ({}, [], 0.0, {}) if a.no_run else run_book(a.book, a.cast.resolve(), store, dump, a.ort)
+    suffix = "-htp" if a.path == "htp" else ""
+    dump = ROOT / f"work/phase3/dump-{a.book}{suffix}"
+    if a.phone:
+        dump = a.phone / "dump"
+        decisions, observations, seconds, labels = phone_results(a.phone)
+    elif a.no_run:
+        decisions, observations, seconds, labels = {}, [], 0.0, {}
+    else:
+        decisions, observations, seconds, labels = run_book(a.book, a.cast.resolve(), store, dump, a.ort)
     if a.emit and EMIT:
         # The chain's invocations in run order, and every object they are granted (inputs, the
         # model assets, and what earlier steps wrote: Cast checks such objects instead of rewriting).
@@ -186,7 +275,7 @@ def main():
                     worst_fact = max(worst_fact, max(abs(x - y) for x, y in zip(g[k], w[k])))
 
     # 2. and 3. Model answers and the rules-first answer against v3's predictions.
-    preds = {r["span_id"]: r for r in map(json.loads, (ROOT / f"runs/v3/pred-{a.book}.jsonl").read_text().splitlines())}
+    preds = {r["span_id"]: r for r in map(json.loads, (PREDS / f"pred-{a.book}.jsonl").read_text().splitlines())}
     rules_name = {}
     for f in sorted(dump.glob("*.json")):
         d = json.loads(f.read_text())
@@ -207,7 +296,7 @@ def main():
         py = r["rules_name"] or (r["name"] if r["name"] is not None and r["p_name"] >= TAU else None)
         rn = rules_name.get(sid)
         rs = rn or (got[0] if got and got[1] >= TAU else None)
-        ans["same answer (rules first, 0.977)"] += py == rs
+        ans[f"same answer (rules first, {TAU})"] += py == rs
     dp.sort()
 
     # 4. Cast's decisions.
@@ -238,7 +327,8 @@ def main():
                     per["chapters 6 + 9"][v] += 1
             cast_eval[how] = {k: {x: c[x] for x in ("right", "wrong", "vague", "silent")} for k, c in per.items()}
     report = {
-        "book": a.book, "chapters": len(list(dump.glob("*.json"))), "seconds": round(seconds, 1),
+        "book": a.book, "path": a.path, "profile": PROFILE["profile_id"], "threshold": TAU,
+        "predictions": str(PREDS.relative_to(ROOT)), "chapters": len(list(dump.glob("*.json"))), "seconds": round(seconds, 1),
         "scenes": dict(scene), "max |fact difference|": worst_fact, "first differences": first_diff,
         "answers": dict(ans), "max |p difference|": dp[-1] if dp else None,
         "median |p difference|": dp[len(dp) // 2] if dp else None,
@@ -249,7 +339,7 @@ def main():
         "model answers by mapping": [o["message"] for o in observations if o["code"] == "ranker_model_answers"],
     }
     text = json.dumps(report, indent=1, default=dict)
-    out = a.out or ROOT / f"work/phase3/parity-{a.book}.json"
+    out = a.out or ROOT / f"work/phase3/parity-{a.book}{suffix}.json"
     out.write_text(text + "\n")
     print(text)
 

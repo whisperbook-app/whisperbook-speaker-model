@@ -813,3 +813,20 @@ Mean KL in the same order:
 **Measured** (`eval/results/phase3-htp-bridge-phone.json`, key `committed`): the committed binary on the phone gives 762 of 762 records bit-identical to fix 1, at 11.89 ms per line, with loads of 0.6–0.75 s.
 
 **Next:** step 2, the Rust shell and the `en-speaker-ranker-v1-htp` profile.
+
+## Phase 3, step 4, step 2: the NPU profile written; the phone run pending: 2026-11-20
+
+**What:** in Cast's worktree, uncommitted (owner, "Yes start it"):
+- `en-speaker-ranker-v1-htp`: eleven pinned assets, threshold 0.974, the runtime config with QAIRT 2.44's four library pins, and the warm NPU path behind the `htp` feature;
+- in this repository: `phase3_parity.py --path htp`, `build_android.sh CHECK=1`, and `run_ranker_htp_phone.sh`.
+
+**Measured on the Mac:**
+- the default build passes fmt, clippy and 96 tests;
+- the CPU path's answers are unchanged on both books (733 of 733 and 2,873 of 2,873), and cast-eval is still 50 right, 0 wrong;
+- the Android `htp` build links no `libQnn*` and keeps 16 KB alignment.
+
+**Unknown:** whether the library pins, hashed from same-size local copies, match the phone's libraries.
+
+**Blocked:** the phone dropped off adb; it was not re-paired. See `docs/phase-3.md`.
+
+**Next:** the phone checks 3–5 when it is back.
