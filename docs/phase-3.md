@@ -792,3 +792,32 @@ Each step is a checkpoint, reported with its tests.
 **Open (owner):**
 - whether to publish the six context binaries (MIT, beside the rest, without the QAIRT libraries), as Qualcomm and third parties do;
 - whether to ship Qualcomm's licence and notice files in the APK, or take the runtime from `qnn-runtime:2.44.0` on Maven.
+
+## Which phones can use the NPU path (2026-11-20, owner's question)
+
+**Measured:** only the Nothing Phone (3), SM8735. QNN reports HTP v73 there.
+- The context binaries were compiled for that chip: `compress/qnn/convert_branches.sh` sets `soc_model` 85, `dsp_arch` v73, and `vtcm_mb` 0, which means that chip's maximum VTCM.
+- The app offers the NPU pack on SM8735 only (`CastRouting.NPU_SOCS`).
+- Cast refuses any HTP but v73, and any QAIRT build but 2.44.0.260225.
+
+**From QAIRT 2.52's own table** (`docs/QAIRT-Docs/QNN/general/overview.html`, "Supported Snapdragon devices"; SM8735 is not listed there):
+
+| HTP | Phone SoCs |
+|---|---|
+| v73 | 8 Gen 2 (SM8550), 8s Gen 3 (SM8635), 7+ Gen 3 (SM7675), 6 Gen 1 (SM6450), and SM8735 (measured here) |
+| v75 | 8 Gen 3 (SM8650) |
+| v79 | 8 Elite (SM8750) |
+| v81 | 8 Elite Gen 5 (SM8850) |
+| v85 | 8 Elite Gen 6 and Gen 6 Pro (SM8950, SM8975) |
+| v69 | 8 Gen 1, 8+ Gen 1, 7 Gen 1, 7+ Gen 2 |
+| v68, v66 | older chips |
+
+**What another phone would need (proposed):**
+- **Another v73 chip:** the same QAIRT libraries, but context binaries compiled for its `soc_model`. Ours assume SM8735's VTCM. *Unknown* whether ours load there as they are.
+- **v75, v79, v81, v85:**
+  - context binaries compiled for that HTP;
+  - that HTP's stub and skel in the APK;
+  - possibly a newer QAIRT runtime than 2.44 for the newest chips (unknown which version supports which).
+  - Cast then needs one asset set and runtime pin per HTP, not v73 only.
+- **Every new build** needs its answers checked against the CPU path, and its own threshold, as fix 1 got 0.974. It also has to be measured on a phone with that chip, and only SM8735 is here.
+- **Non-Qualcomm phones** (MediaTek, Exynos, Tensor) have no Hexagon. QNN cannot run there. They use the CPU pack, which works on every phone, about six times slower.
