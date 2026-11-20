@@ -978,3 +978,20 @@ Mean KL in the same order:
 **Caught:** the app commit at first included the worktree's `.toolchain` symlink. `git add -A` staged it, because `.gitignore`'s `.toolchain/` does not match a symlink. It was amended out before anything left the machine.
 
 **Next:** the GPU path in the app.
+
+## The GPU path in the app: 2026-11-20
+
+**What:** the owner's "Yes, start it". App 1.4.0 (`636fb7e`, not pushed):
+- adds the GPU ranker pack, imported from a ZIP;
+- ships `libQnnGpu.so` and declares `libOpenCL.so`;
+- tries the ranker packs in the order NPU, GPU, CPU, using the first one installed.
+
+**Measured** (harness book, on the phone):
+- **Decisions:** all 1,206 equal Cast's GPU replay.
+- **Speed:** chapters 2–12 in 20.6 s, against the NPU's 11.0 s and the CPU's 65.7 s. The first chapter carries a 7 s GPU load; the import's 16.6 s includes the one-time kernel build.
+- **Memory:** a 1.58 GB peak.
+
+**Next (owner):**
+- publish the DLC?
+- which phones get the GPU pack?
+- the GPU's peak memory.

@@ -950,3 +950,32 @@ Each step is a checkpoint, reported with its tests.
 - routing for the phones it serves;
 - 2.52's `libQnnGpu.so` in the APK;
 - an owner decision on publishing the DLC, or ZIP import only.
+
+## The GPU path in the app (2026-11-20, owner: "Yes, start it")
+
+**Built:** `whisperbook-android` `636fb7e` (1.4.0), not pushed. It adds a third ranker pack, "English speaker ranker · GPU" (`cast-ranker-gpu`, 325 MB, imported from a ZIP since its DLC is not published).
+- **Library:** the APK ships QAIRT 2.52's `libQnnGpu.so` and declares the vendor's `libOpenCL.so`.
+- **Proposed default, the owner's to change:** the GPU pack is offered on Qualcomm SoCs.
+- **Path order for English books:** the first installed ranker pack that is on and runs on the phone, NPU, then GPU, then CPU.
+
+**Measured on the phone** (harness book, `RankerAcceptanceTest -e ranker_path gpu`):
+
+| | App, GPU path | App, NPU path | App, CPU path |
+|---|---|---|---|
+| Decisions equal to Cast's replay | 1,206 of 1,206 | 1,206 of 1,206 | 1,206 of 1,206 |
+| Import, in the import process | 16.6 s, with the first kernel build | 4.9 s | 6.7 s |
+| Chapters 2–12 | 20.6 s, 7.0 s of it loading the GPU | 11.0 s | 65.7 s |
+| Peak memory, test process | 1.58 GB | 0.55 GB | 1.30 GB |
+
+- **Agreement between paths:** the GPU run differs from the CPU path on 1 span of 1,206, and from the NPU path on 6.
+- **Kernels:** kept in the app's store (319 KB).
+
+**Not measured:**
+- a second import with the kept kernels;
+- energy and heat;
+- other phones.
+
+**Open (owner):**
+- publish the DLC?
+- keep Qualcomm SoCs as the GPU pack's phones?
+- the GPU's peak memory (1.6 GB) against the CPU path's 1.3 GB on phones with less RAM. Loading from a GPU context binary may lower it; not measured.

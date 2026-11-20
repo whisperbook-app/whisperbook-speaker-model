@@ -221,8 +221,9 @@
   "energy and heat",
   "other Adreno GPUs",
   "a second process starting from the kept kernels, through Cast",
-  "the GPU path inside the app",
-  "loading from a QNN context binary instead of the DLC (could cut the load and its peak memory)"
+  "loading from a QNN context binary instead of the DLC (could cut the load and its peak memory)",
+  "a second app import with the kept kernels",
+  "any phone other than SM8735"
  ],
  "the NPU path on 2.52's System library (Cast 2fb0422, 1.5.1)": {
   "through Cast, dump build (run_ranker_htp_phone.sh --check, eval/phase3_parity.py --path htp --phone)": {
@@ -231,5 +232,14 @@
   },
   "refusals": "2.44's libQnnSystem.so configured: integrity_failure (not QAIRT 2.52.0.261104's); ADSP_LIBRARY_PATH without the folder: unsupported; a flipped byte in a context binary: integrity_failure",
   "in the app (whisperbook-android 1b95dfe, 1.3.3, RankerAcceptanceTest, NPU path, harness book)": "1,206 of 1,206 decisions equal to 1.3.0's by candidate label; import 4.9 s, chapters 2-12 in 11.0 s (1.3.0: 10.75 s); test process VmHWM 552,584 kB"
+ },
+ "in the app (whisperbook-android 636fb7e, 1.4.0, RankerAcceptanceTest, GPU path, harness book)": {
+  "pack": "cast-ranker-gpu imported from a stored ZIP of its 3 files (325,312,248 bytes) through ModelPacks.import; runtime config names the APK's libQnnGpu.so and libQnnSystem.so (2.52)",
+  "decisions": "1,206 of 1,206 equal to Cast's GPU replay of the same book on this phone, by candidate label; 1 span differs from the app's CPU path, 6 from its NPU path",
+  "import (:import worker, includes building and keeping the kernels)": "16.6 s (NPU 4.9 s, CPU 6.7 s)",
+  "chapters 2-12 (test process)": "20.6 s, the first 7.0 s with the GPU load from the kept kernels (NPU 11.0 s, CPU 65.7 s)",
+  "test process VmHWM": "1,583,724 kB (NPU 552,584 kB, CPU 1,295,524 kB)",
+  "kernels kept": "store/cache/en-speaker-ranker-v1-gpu/kernels/gpukernelcache.qti.aisw, 319,408 bytes",
+  "routing": "English: first installed ranker pack that is on and runs on the phone, NPU (measured SoCs), GPU (Qualcomm SoCs), CPU"
  }
 }
