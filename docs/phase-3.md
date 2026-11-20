@@ -235,7 +235,7 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 
 - The Rust side adds almost nothing: the graph alone measured 77 ms per line, or 86 ms after the warm-up scene, and 1.0 GB.
 
-**Two bugs the warm replay found, fixed in the Cast worktree (uncommitted):**
+**Two bugs the warm replay found, fixed in Cast `46783c3` (1.2.1, see below):**
 - **A warm call refused the model.** The profile re-checked its assets with `authorize`, which applies Cast's 32 MiB artifact limit. Every attribute call after the first failed in a warm process, which is how the app runs. The per-process CLI replays never saw it. The grant is already checked on every invocation, so the warm branch no longer reads anything.
 - **`ort` chose the device itself.** It sets the policy MaxEfficiency ("currently the same as PreferNPU") on every session. On the Mac that sent parts of the graph to Core ML (Espresso in the profile samples), and scenes ran 5 times slower. The session now uses `PreferCPU`, full graph optimisation, 4 intra-op threads and 1 inter-op thread, as the phone benchmark did.
 - **Parity re-measured with this:** The Age of Innocence 2,873 of 2,873 answers and the harness book 733 of 733 equal to v3's (probabilities within 5.2e-5). cast-eval on Cast's decisions is still 50 right, 0 wrong.
@@ -244,3 +244,10 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 - the speed inside the app (`:import` process, Android scheduling);
 - energy and heat;
 - whether the app's ONNX Runtime build has any NPU provider the default policy could have chosen (now moot: the policy is PreferCPU).
+
+## Cast fixes committed (owner, 2026-11-20, "Commit as 1.2.1")
+
+- **Commit:** `46783c3` on `handoff/en-speaker-ranker`, on top of `9b5948b`. Not pushed and not merged.
+- **Version:** Cast goes from 1.2.0 to 1.2.1 (a fix bumps the patch number).
+- **Contents:** the warm-call fix and the `PreferCPU` session in `src/ranker.rs`, `examples/ranker_replay.rs` (used by `bench/cast/run_phone.sh`), and a README release note.
+- **Checks before the commit:** `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test --locked` pass (90 tests, 1 opt-in tokenizer test ignored).
