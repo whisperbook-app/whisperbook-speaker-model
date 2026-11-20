@@ -830,3 +830,23 @@ Mean KL in the same order:
 **Blocked:** the phone dropped off adb; it was not re-paired. See `docs/phase-3.md`.
 
 **Next:** the phone checks 3–5 when it is back.
+
+## Phase 3, step 4, checkpoint 2: the NPU profile on the phone: 2026-11-20
+
+**What:** Cast's `en-speaker-ranker-v1-htp`, still uncommitted, replayed warm on the phone (owner, "Yes") with `bench/cast/run_ranker_htp_phone.sh`.
+
+**Measured** (`eval/results/phase3-ranker-htp-phone.json`):
+- **Parity:** answers equal to fix 1's phone predictions at 0.974 on 733 of 733 harness lines and 2,873 of 2,873 lines of The Age of Innocence, with probabilities within 6e-7.
+- **cast-eval:** 58 right, 0 wrong.
+- **Pins:** the library pins match the phone's libraries.
+- **Against the CPU path, same day, same binary:** 11.4 s against 66.1 s on the harness book, and 79.6 s against 498.4 s on The Age of Innocence (5.8 and 6.3 times faster). Peak memory 267 against 1,016 MB, and 612 against 1,331 MB.
+- **Refusals:** a missing runtime config and a wrong `ADSP_LIBRARY_PATH` give `unsupported`; a flipped context byte gives `integrity_failure`.
+- **Unload:** it returned the memory in three of four runs.
+- **The CPU path in the new build:** its phone outputs are unchanged.
+
+**Unknown:**
+- in-app speed, memory and energy;
+- `resource_exhausted` end to end;
+- the memory missing after one run's unload.
+
+**Next:** the Cast commit when the owner asks.

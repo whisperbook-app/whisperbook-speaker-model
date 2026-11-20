@@ -12,11 +12,10 @@
 # release build (HTP=1 bench/cast/build_android.sh), for speed and memory. Both pull the log, the events and the
 # objects the events name to <emit dir>/phone/.
 #
-# Always adb -s <serial>. Writes only under /data/local/tmp/wb-cast-ranker-htp. The NPU pack's large assets are hard
-# links, made on the phone, to the copies already there (each checked by sha256sum when linked): fix 1's contexts in
-# /data/local/tmp/wb-cast-htp/ctx, the CPU weights and heads in /data/local/tmp/wb-ranker-htp/model, the tokenizer in
-# /data/local/tmp/wb-cast-ranker/store/objects. Cast never rewrites an existing object, so the sources stay as they
-# are. The runtime config names QAIRT 2.44's four libraries in /data/local/tmp/wb-ranker-htp with the SHA-256 the
+# Always adb -s <serial>. Writes only under /data/local/tmp/wb-cast-ranker-htp. The NPU pack's large assets are copied
+# on the phone (the shell may not hard-link there) from the copies already there, each checked by sha256sum first:
+# fix 1's contexts in /data/local/tmp/wb-cast-htp/ctx, the CPU weights and heads in /data/local/tmp/wb-ranker-htp/model,
+# the tokenizer in /data/local/tmp/wb-cast-ranker/store/objects. The runtime config names QAIRT 2.44's four libraries in /data/local/tmp/wb-ranker-htp with the SHA-256 the
 # phone computes; Cast checks them against its own pins.
 set -eu
 [ $# -ge 2 ] || { echo "usage: $0 <serial> <emit dir> [--check|--errors|--clean]" >&2; exit 2; }
@@ -59,7 +58,7 @@ echo "$PACK" | while read -r sha src; do
   a shell "[ -f $DIR/store/objects/$sha ]" </dev/null && continue
   got=$(a shell "sha256sum $src" </dev/null | cut -d' ' -f1)
   [ "$got" = "$sha" ] || { echo "$src: sha256 $got, not $sha" >&2; exit 1; }
-  a shell "ln $src $DIR/store/objects/$sha" </dev/null
+  a shell "cp $src $DIR/store/objects/$sha.part && mv $DIR/store/objects/$sha.part $DIR/store/objects/$sha" </dev/null
 done
 CONFIG=$EMIT/runtime-config.json
 python3 - "$CONFIG" "$QNN" $(a shell "cd $QNN && sha256sum libQnnHtp.so libQnnSystem.so libQnnHtpV73Stub.so libQnnHtpV73Skel.so" | awk '{print $2"="$1}') <<'EOF'
@@ -77,7 +76,7 @@ device="device: $(a shell getprop ro.product.manufacturer) $(a shell getprop ro.
 if [ "$MODE" = --errors ]; then
   # Check 5, each in a fresh process on the chain's first three attribute calls (the chain's earlier outputs are in the
   # store from a chain run): the runtime config missing, ADSP_LIBRARY_PATH without the libraries' folder, and a flipped
-  # byte in a context binary (a copy in a second store; the linked original is untouched).
+  # byte in a context binary (in a second store of copies, deleted afterwards).
   a push --sync "$ROOT/work/bench/cast/ranker_replay" "$DIR/" >/dev/null
   a shell "chmod 755 $DIR/ranker_replay"
   INV=$(cd "$EMIT" && ls [0-9]*-a*.json | head -3 | sed 's|^|inv/|' | tr '\n' ' ')
@@ -92,8 +91,7 @@ if [ "$MODE" = --errors ]; then
   echo "== a flipped byte in branches_T1024.bin" >> "$OUT/log.txt"
   T1024=3bc9fbe80b7d90e6b2a93deb7104e0ae523042179617a7579c4cf5c0bf47d8f7
   a shell "rm -rf $DIR/flip && mkdir -p $DIR/flip/objects $DIR/flip/profiles && cp $P $DIR/flip/profiles/ \
-    && for f in $DIR/store/objects/*; do [ \$(basename \$f) = $T1024 ] || ln \$f $DIR/flip/objects/; done \
-    && cp $DIR/store/objects/$T1024 $DIR/flip/objects/$T1024 \
+    && cp $DIR/store/objects/* $DIR/flip/objects/ \
     && printf 'X' | dd of=$DIR/flip/objects/$T1024 bs=1 seek=4096 conv=notrunc 2>/dev/null \
     && cd $DIR && $ENV ./ranker_replay flip $INV; rm -rf $DIR/flip" >> "$OUT/log.txt" 2>&1
   echo "wrote $OUT"

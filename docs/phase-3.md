@@ -540,9 +540,68 @@ Each step is a checkpoint, reported with its tests.
   - `--errors` runs check 5.
 - **Emitted chains:** `work/phase3/phone-htp-harness-en12` (25 calls) and `work/phase3/phone-htp-pdnc-TheAgeOfInnocence` (75 calls).
 
-**Blocked:** the phone dropped off adb during this step (`device … not found`, three tries over the step). Following the working rule, nothing was re-paired. Checks 3–5 on the phone wait for it.
+**Blocked, then resolved:** the phone dropped off adb during this step (`device … not found`, three tries). Following the working rule, nothing was re-paired. It came back the same day (owner, "Yes"); checks 3–5 are below.
 
-**Next, when the phone is back:**
-1. Run `run_ranker_htp_phone.sh <serial> work/phase3/phone-htp-<book> --check` for both books, then `eval/phase3_parity.py --path htp --book <book> --phone work/phase3/phone-htp-<book>/phone-check`.
-2. Run the plain build for speed and memory.
-3. Run `--errors`.
+## Step 4, checkpoint 2: the NPU profile on the phone (measured 2026-11-20)
+
+**Run:** `bench/cast/run_ranker_htp_phone.sh` on the Nothing Phone (3) (SM8735, HTP v73).
+- Both books' chains are replayed warm in one process: mentions, reconcile, then attribute per chapter.
+- First the check build (`--check`, with the dump), then the plain release build.
+- The NPU pack is copied on the phone from the copies already there, each checked by `sha256sum`. The shell may not hard-link in `/data/local/tmp` ("Permission denied"), so the script copies.
+- Results: `eval/results/phase3-ranker-htp-phone.json`.
+
+**Measured: parity** (`eval/phase3_parity.py --path htp --phone`, against `runs/v3-htp-phone-w-percentile`, fix 1's phase-2 phone predictions):
+
+| | Harness book | The Age of Innocence |
+|---|---|---|
+| Scenes; differences in roster, text, mentions, spans or facts | 29; none | 168; none |
+| Answers equal to fix 1's at 0.974 (rules first) | **733 of 733** | **2,873 of 2,873** |
+| Largest probability difference | 6.0e-7 | 6.0e-7 |
+| Plain build's attribution outputs equal to the check build's | 12 of 12 | 37 of 37 |
+
+- The probabilities differ only in the last bits. The softmax is computed in Rust here and in numpy for the predictions.
+- **cast-eval on Cast's NPU decisions:** 58 right, 0 wrong on all lines, and 52 right, 0 wrong on chapters 6 and 9. The CPU path gives 56 and 50.
+- **The library pins are right:** the profile re-hashed the phone's four 2.44 libraries against Cast's pins (taken from same-size local copies), and they matched.
+
+**Measured: speed and memory, on the same phone and day, with the same binary** (plain release; the CPU path re-run with `run_phone.sh`):
+
+| | NPU profile | CPU profile |
+|---|---|---|
+| Harness book, 12 attribute calls (733 lines) | **11.4 s, 15.6 ms per line** | 66.1 s, 90.1 ms per line |
+| Its first call (hashing and loading) | 3.1 s | 5.2 s |
+| Its peak memory (VmHWM) | **267 MB** | 1.02 GB |
+| The Age of Innocence, 37 calls (2,873 lines) | **79.6 s, 27.7 ms per line** | 498.4 s, 173.5 ms per line |
+| Its peak memory | **612 MB** | 1.33 GB |
+
+- **Speedup:** 5.8 times on the harness book and 6.3 on The Age of Innocence, at 26% and 46% of the CPU path's peak memory.
+- **Where The Age of Innocence's time goes:**
+  - its 168 scenes take 46.5 s on the bridge alone (its scenes hold fewer lines than the other books', so 16.2 ms per line on the bridge);
+  - 7 bucket loads take about 5 s: the first, then a round trip for each of the 3 chapters with a 2,048-token scene;
+  - the rest is Cast's per-chapter work, which both paths share: a call with no open line takes about 0.6 s.
+- **Not like for like with phase 2's 11.7 ms per line:** that figure was the bridge's scene time averaged over five books, not whole Cast calls.
+
+**Measured: unload** (`unload_ranker_model`, with the process still running):
+- In three of four runs, MemAvailable came back to its starting level within 0.1 GB. So freeing the bridge returns the NPU's memory without the process exiting.
+- In the fourth (The Age of Innocence, plain build, run right after the harness book), it ended 1.8 GB below its start. **Unknown:** whether that was the phone or the process.
+
+**Measured: refusals** (`--errors`, a fresh process for each, on the harness book's first three attribute calls):
+- runtime config missing: `unsupported`, in about 0.1 s;
+- `ADSP_LIBRARY_PATH` without the libraries' folder: `unsupported`;
+- one flipped byte in a copy of `branches_T1024.bin`: `integrity_failure`, after about 1.3 s of hashing.
+- **Not exercised end to end:** `resource_exhausted`. The profile loads only bucket sets that fit; QNN's memory refusal was measured at the bridge in checkpoint 1.
+
+**Measured: the CPU path in the new build:**
+- on the phone, its harness outputs are byte-identical to checkpoint 3's, 12 of 12;
+- its The Age of Innocence outputs equal the Mac's, 37 of 37.
+
+**NPU against CPU decisions:** 7 of 1,206 spans differ on the harness book and 56 of 6,406 on The Age of Innocence, about 1%, as phase 2 measured.
+
+**Unknown:**
+- speed, memory and energy inside the app;
+- the fourth run's missing memory.
+
+**Phone state:**
+- `/data/local/tmp/wb-cast-ranker-htp` holds 606 MB (store, NPU pack copies, chains); `run_ranker_htp_phone.sh <serial> x --clean` deletes it.
+- `/data/local/tmp/wb-cast-ranker` grew with The Age of Innocence's CPU chain.
+
+**Next (proposed):** the Cast commit (version 1.4.0, a feature), when the owner asks.
