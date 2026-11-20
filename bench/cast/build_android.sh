@@ -5,6 +5,9 @@
 # app's private one, called directly (its rustup proxies are not used, so nothing is written there).
 #
 #   bench/cast/build_android.sh        # -> work/bench/cast/{libwhisperbook_cast.so,ranker_replay}
+#   HTP=1 bench/cast/build_android.sh  # also the NPU bridge (feature htp) and htp_replay, against the QNN headers
+#                                      # of HTP_SDK (default ~/qairt/2.52.0.261104; nothing from it is linked). Its own
+#                                      # variable: a shell's QNN_SDK_ROOT may name another SDK (~/.zshrc: 2.44's).
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 AI=$(cd "$ROOT/.." && pwd)
@@ -25,9 +28,21 @@ export ANDROID_API_LEVEL=26
 export LIBCLANG_PATH=${LIBCLANG_PATH:-/Library/Developer/CommandLineTools/usr/lib}
 OUT=$ROOT/work/bench/cast
 TARGET=$ROOT/work/bench/cast/target
+FEATURES=""
+EXAMPLES="--example ranker_replay"
+BINS=ranker_replay
+if [ "${HTP:-0}" = 1 ]; then
+  export QNN_SDK_ROOT=${HTP_SDK:-$HOME/qairt/2.52.0.261104}
+  [ -f "$QNN_SDK_ROOT/include/QNN/QnnInterface.h" ] || { echo "no QNN headers under $QNN_SDK_ROOT (HTP_SDK)" >&2; exit 1; }
+  FEATURES="--features htp"
+  EXAMPLES="$EXAMPLES --example htp_replay"
+  BINS="$BINS htp_replay"
+  echo "htp: QNN headers of $QNN_SDK_ROOT ($(awk '/^version:/ {print $2}' "$QNN_SDK_ROOT/sdk.yaml"))"
+fi
 mkdir -p "$OUT"
 echo "rustc: $("$RUSTC" --version); Cast: $(git -C "$CAST" log --oneline -1)"
 CARGO_TARGET_DIR="$TARGET" "$TOOLCHAIN/bin/cargo" build --offline --locked --release --target aarch64-linux-android \
-  --manifest-path "$CAST/Cargo.toml" --lib --example ranker_replay
-cp "$TARGET/aarch64-linux-android/release/libwhisperbook_cast.so" "$TARGET/aarch64-linux-android/release/examples/ranker_replay" "$OUT/"
-ls -l "$OUT/libwhisperbook_cast.so" "$OUT/ranker_replay"
+  --manifest-path "$CAST/Cargo.toml" --lib $FEATURES $EXAMPLES
+cp "$TARGET/aarch64-linux-android/release/libwhisperbook_cast.so" "$OUT/"
+for b in $BINS; do cp "$TARGET/aarch64-linux-android/release/examples/$b" "$OUT/"; done
+ls -l "$OUT/libwhisperbook_cast.so" $(for b in $BINS; do echo "$OUT/$b"; done)

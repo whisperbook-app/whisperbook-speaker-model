@@ -1,0 +1,251 @@
+{
+ "what": "Phase 3, step 4, checkpoint 1: Cast's HTP bridge (src/ranker/htp/bridge.c, ported from bench/htp/wb_htp_ranker.c) on the phone, through examples/htp_replay.rs, against fix 1's phase-2 phone run",
+ "date": "2026-11-20",
+ "device": "Nothing A024, SM8735, Android 17",
+ "cast": "wb-worktrees/cast-en-speaker-ranker, on 46783c3 (1.2.1), bridge uncommitted",
+ "build": "HTP=1 bench/cast/build_android.sh: NDK 27.1 clang -O3, against QAIRT 2.52.0.261104's QNN headers; htp_replay and libwhisperbook_cast.so need only libdl/libc (and libm), no libQnn*, 16 KB-aligned segments",
+ "runtime": {
+  "QNN backend build id": "v2.44.0.260225143659",
+  "QNN core API": "2.33.0",
+  "HTP arch": 73,
+  "note": "QAIRT 2.44's runtime libraries in /data/local/tmp/wb-ranker-htp, driven by code built against 2.52's headers"
+ },
+ "parity": {
+  "run": "bench/cast/run_htp_phone.sh <serial> bridge-1: the check's 757 scenes (buckets 1,024 and 1,536, then 2,048), then the first five again after a swap back",
+  "reference": "work/htp/phone/out/fix1-w-percentile/logits.bin (phase 2, 2026-11-19)",
+  "compare": {
+   "reference": "work/htp/phone/out/fix1-w-percentile/logits.bin",
+   "new": "work/htp/phone/out/cast-bridge-1/logits.bin",
+   "scenes in reference": 757,
+   "records in new": 762,
+   "repeated records (after a swap back)": 5,
+   "reference scenes not run": 0,
+   "bit-identical": 762,
+   "different": 0,
+   "max |logit difference|": 0.0,
+   "shape mismatches": 0,
+   "not in reference": 0,
+   "first differences": []
+  },
+  "A/B after rustfmt (rebuilt binary, 20 scenes, runner vs bridge)": "20 of 20 bit-identical"
+ },
+ "all buckets at once": "refused: QNN error 1002 (QNN_COMMON_ERROR_MEM_ALLOC) creating branches_T2048_p3.bin; the bridge reports it as its memory error and unloads everything",
+ "loads": {
+  "[1024, 1536] first (after the refused attempt)": 1504,
+  "[2048] swap": 721,
+  "[1024, 1536] swap back": 997,
+  "unit": "ms, unload included"
+ },
+ "full run": {
+  "log": [
+   "device: Nothing A024, soc SM8735, android 17",
+   "variant w-percentile; Cast 46783c3 fix[en-speaker-ranker]: warm calls and a CPU-only ONNX Runtime session",
+   "QNN backend v2.44.0.260225143659 (API 2.33.0), HTP v73, opened in 134 ms",
+   "all buckets: refused: Memory: /data/local/tmp/wb-cast-htp/ctx/branches_T2048_p3.bin: QNN error 1002: QnnDsp <E> Failed to create context from binary with err 0x3ea",
+   "all buckets: unloaded; MemAvailable 7794560 kB",
+   "loaded [1024, 1536] in 1504 ms; MemAvailable 8990940 -> 6559284 kB",
+   "loaded [2048] in 721 ms; MemAvailable 5776192 -> 7051440 kB",
+   "loaded [1024, 1536] in 997 ms; MemAvailable 7027864 -> 6466648 kB",
+   "summary: 762 scenes, 18166 lines, 237.8 s in scenes; 312.1 ms per scene, 13.09 ms per line; 2 swaps, 1718 ms",
+   "summary: VmHWM 527748 kB; MemAvailable at start 8838620, after the first load 6559284, at the end 6457772, after unloading 7419924 kB; wall 247.2 s"
+  ],
+  "breakdown": {
+   "T1024": {
+    "scenes": 219,
+    "ms per scene": 187.8,
+    "HTP calls": 142.8,
+    "CPU": 26.8,
+    "heads": 16.1
+   },
+   "T1536": {
+    "scenes": 522,
+    "ms per scene": 347.6,
+    "HTP calls": 273.6,
+    "CPU": 43.6,
+    "heads": 27.8
+   },
+   "T2048": {
+    "scenes": 16,
+    "ms per scene": 873.8,
+    "HTP calls": 541.3,
+    "CPU": 275.8,
+    "heads": 49.3
+   },
+   "all": {
+    "scenes": 757,
+    "lines": 18134,
+    "ms per line": 13.04
+   }
+  },
+  "phase 2 runner, 2026-11-19": {
+   "T1024": {
+    "scenes": 219,
+    "ms per scene": 171.2,
+    "HTP calls": 135.5,
+    "CPU": 20.8,
+    "heads": 14.2
+   },
+   "T1536": {
+    "scenes": 522,
+    "ms per scene": 306.7,
+    "HTP calls": 248.0,
+    "CPU": 33.5,
+    "heads": 24.5
+   },
+   "T2048": {
+    "scenes": 16,
+    "ms per scene": 871.7,
+    "HTP calls": 527.5,
+    "CPU": 295.0,
+    "heads": 47.1
+   },
+   "all": {
+    "scenes": 757,
+    "lines": 18134,
+    "ms per line": 11.67
+   }
+  },
+  "VmHWM note": "527,748 kB includes the all-buckets attempt, which maps all six context binaries"
+ },
+ "A/B, same phone state (bench/cast/ab_htp_phone.sh <serial> 1 100 2; buckets 1,024 and 1,536, 100 scenes, alternating)": {
+  "round 1 runner": {
+   "breakdown": {
+    "T1024": {
+     "scenes": 27,
+     "ms per scene": 181.0,
+     "HTP calls": 139.3,
+     "CPU": 27.5,
+     "heads": 13.3
+    },
+    "T1536": {
+     "scenes": 73,
+     "ms per scene": 315.9,
+     "HTP calls": 254.8,
+     "CPU": 40.9,
+     "heads": 19.2
+    },
+    "all": {
+     "scenes": 100,
+     "lines": 1673,
+     "ms per line": 16.71
+    }
+   },
+   "log": [
+    "QNN HTP backend: API 2.33.0",
+    "loaded bucket 1024: 1 context binaries in 349 ms; MemAvailable 8031444 kB",
+    "loaded bucket 1536: 1 context binaries in 600 ms; MemAvailable 6753964 kB",
+    "summary: 100 scenes, 1673 lines, 27.9 s; 279.5 ms per scene (median 309.2), 16.71 ms per line; without the first (warm-up) scene 16.68 ms per line",
+    "summary: per scene, embed 1.0 ms, HTP calls 223.6 ms (44 per scene, 5.08 ms per call), CPU norms and quantisation 37.3 ms, heads 17.6 ms",
+    "summary: T1024: 27 scenes, 181.0 ms per scene",
+    "summary: T1536: 73 scenes, 315.9 ms per scene",
+    "summary: VmHWM 314776 kB, VmRSS 314776 kB, MemAvailable at start 9021420 kB, after loading 6731784 kB, at the end 6644492 kB; first scene 201.2 ms"
+   ]
+  },
+  "round 1 bridge": {
+   "breakdown": {
+    "T1024": {
+     "scenes": 27,
+     "ms per scene": 182.6,
+     "HTP calls": 137.6,
+     "CPU": 25.9,
+     "heads": 17.1
+    },
+    "T1536": {
+     "scenes": 73,
+     "ms per scene": 336.9,
+     "HTP calls": 267.1,
+     "CPU": 40.7,
+     "heads": 26.7
+    },
+    "all": {
+     "scenes": 100,
+     "lines": 1673,
+     "ms per line": 17.64
+    }
+   },
+   "log": [
+    "QNN backend v2.44.0.260225143659 (API 2.33.0), HTP v73, opened in 118 ms",
+    "loaded [1024, 1536] in 835 ms; MemAvailable 9140020 -> 6834496 kB",
+    "summary: 100 scenes, 1673 lines, 29.5 s in scenes; 295.2 ms per scene, 17.64 ms per line; 0 swaps, 0 ms",
+    "summary: VmHWM 323596 kB; MemAvailable at start 9105924, after the first load 6834496, at the end 6697596, after unloading 7750612 kB; wall 30.7 s"
+   ]
+  },
+  "round 2 runner": {
+   "breakdown": {
+    "T1024": {
+     "scenes": 27,
+     "ms per scene": 193.2,
+     "HTP calls": 139.8,
+     "CPU": 37.0,
+     "heads": 15.4
+    },
+    "T1536": {
+     "scenes": 73,
+     "ms per scene": 355.0,
+     "HTP calls": 275.3,
+     "CPU": 54.6,
+     "heads": 23.9
+    },
+    "all": {
+     "scenes": 100,
+     "lines": 1673,
+     "ms per line": 18.61
+    }
+   },
+   "log": [
+    "QNN HTP backend: API 2.33.0",
+    "loaded bucket 1024: 1 context binaries in 361 ms; MemAvailable 8188044 kB",
+    "loaded bucket 1536: 1 context binaries in 586 ms; MemAvailable 6908444 kB",
+    "summary: 100 scenes, 1673 lines, 31.1 s; 311.3 ms per scene (median 347.7), 18.61 ms per line; without the first (warm-up) scene 18.57 ms per line",
+    "summary: per scene, embed 1.1 ms, HTP calls 238.7 ms (44 per scene, 5.42 ms per call), CPU norms and quantisation 49.8 ms, heads 21.6 ms",
+    "summary: T1024: 27 scenes, 193.2 ms per scene",
+    "summary: T1536: 73 scenes, 355.0 ms per scene",
+    "summary: VmHWM 317708 kB, VmRSS 317708 kB, MemAvailable at start 9167184 kB, after loading 6886744 kB, at the end 6608268 kB; first scene 222.8 ms"
+   ]
+  },
+  "round 2 bridge": {
+   "breakdown": {
+    "T1024": {
+     "scenes": 27,
+     "ms per scene": 195.1,
+     "HTP calls": 139.5,
+     "CPU": 37.3,
+     "heads": 15.9
+    },
+    "T1536": {
+     "scenes": 73,
+     "ms per scene": 356.2,
+     "HTP calls": 272.0,
+     "CPU": 56.6,
+     "heads": 24.7
+    },
+    "all": {
+     "scenes": 100,
+     "lines": 1673,
+     "ms per line": 18.69
+    }
+   },
+   "log": [
+    "QNN backend v2.44.0.260225143659 (API 2.33.0), HTP v73, opened in 130 ms",
+    "loaded [1024, 1536] in 866 ms; MemAvailable 9162168 -> 6878132 kB",
+    "summary: 100 scenes, 1673 lines, 31.3 s in scenes; 312.7 ms per scene, 18.69 ms per line; 0 swaps, 0 ms",
+    "summary: VmHWM 322556 kB; MemAvailable at start 8913740, after the first load 6878132, at the end 6681340, after unloading 8012964 kB; wall 32.6 s"
+   ]
+  }
+ },
+ "verdict": {
+  "measured": [
+   "the bridge gives fix 1's phase-2 logits bit for bit on all 757 scenes, and again after swapping buckets",
+   "2.52's headers drive 2.44's libraries",
+   "in the same phone state the bridge runs at the runner's speed (CPU 36.7 vs 37.3 and 51.4 vs 49.8 ms per scene; HTP 232 vs 224 and 236 vs 239 ms); the full run's 13.0 ms per line against phase 2's 11.7 is the phone's state that day (the runner itself moved 11% between A/B rounds)",
+   "VmHWM 323 MB against the runner's 315-318 MB",
+   "a swap costs 0.7-1.0 s per load",
+   "after unload, MemAvailable recovers 1.05-1.33 GB of the 2.0-2.3 GB the load took, at once; the rest returns when the process exits"
+  ],
+  "unknown": [
+   "whether wb_htp_close returns the rest without the process exiting",
+   "speed and memory inside the app",
+   "energy"
+  ]
+ }
+}

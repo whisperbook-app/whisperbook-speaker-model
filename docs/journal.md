@@ -774,3 +774,33 @@ Mean KL in the same order:
 - the pack-licence question.
 
 **Next:** the owner's approval of the design, then the C core (step 1 of its order).
+
+## Phase 3, step 4, checkpoint 1: the HTP bridge's C core on the phone: 2026-11-20
+
+**What it is:**
+- the C core of `en-speaker-ranker-v1-htp` in Cast's worktree (owner, "Start the C core"), uncommitted on `46783c3`: `src/ranker/htp/bridge.c`, `src/ranker/htp.rs`, `build.rs`, the Cargo feature `htp` and `examples/htp_replay.rs`;
+- ported from `bench/htp/wb_htp_ranker.c`, with errors returned instead of exits, unload and swap support, and QNN 2.x taken by pointer.
+
+**Config:**
+- `HTP=1 bench/cast/build_android.sh`, built against QAIRT 2.52's headers;
+- `bench/cast/run_htp_phone.sh <serial> bridge-1`;
+- `bench/cast/ab_htp_phone.sh <serial> 1 100 2`.
+
+**Measured** (`eval/results/phase3-htp-bridge-phone.json`):
+- **Parity:** 762 of 762 logits records are bit-identical to fix 1's phase-2 phone run: all 757 scenes, plus 5 after a bucket swap back.
+- **Runtime:** 2.52's headers drive 2.44's libraries (API 2.33.0, HTP v73).
+- **All three buckets at once:** refused with QNN error 1002, the memory error.
+- **Swaps:** 0.7–1.0 s per load.
+- **Speed:** the runner's, in the same phone state (A/B within the phone's 11% drift).
+- **Memory:** VmHWM 323 MB.
+- **Unload:** frees about half of the loaded memory at once; the rest returns when the process exits.
+
+**Unknown:**
+- the remaining memory after close;
+- clippy on the `htp` code (Android only; no clippy in the app's toolchain);
+- in-app speed and energy.
+
+**Build note:** `~/.zshrc` exports `QNN_SDK_ROOT=~/qairt/2.44.0.260225`, a folder that no longer exists. The build script uses its own `HTP_SDK` (default 2.52); the shell config was not changed.
+
+**Next:** step 2, the Rust shell and the profile.
+

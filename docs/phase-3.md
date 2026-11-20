@@ -398,7 +398,7 @@ Nothing below is written yet. It is the design to approve before any code. Each 
 
 ### Unknown
 
-- **Whether 2.52's headers drive 2.44's libraries.** Proposed: build against 2.52 with the version check relaxed, and let step 3's bit-for-bit check decide. If it fails, re-downloading 2.44 needs the owner's approval (file, source, size).
+- **Whether 2.52's headers drive 2.44's libraries.** Proposed: build against 2.52 with the version check relaxed, and let step 3's bit-for-bit check decide. If it fails, re-downloading 2.44 needs the owner's approval (file, source, size). *Measured in checkpoint 1 below: they do.*
 - **Where the shipped bytes come from.** The 2.44 libraries to ship would be pulled back from the phone, where `adb push` wrote them byte for byte. They are not on the Mac any more.
 - **Packaging the Hexagon skel:** whether Android's packaging extracts it from `jniLibs/arm64-v8a` and the app's strip step leaves it alone. If not, it ships as an asset copied to the app's files.
 - **In the app:**
@@ -416,3 +416,56 @@ Each step is a checkpoint, reported with its tests.
 2. The Rust shell and the profile, then checks 3–5 on the phone with `ranker_replay`.
 3. A Cast commit (version 1.3.0) when the owner asks.
 4. The app: QAIRT libraries in `jniLibs`, the runtime config, `ADSP_LIBRARY_PATH`, the NPU pack and the path choice. That is a separate step in `whisperbook-android`, each commit bumping the app version.
+
+## Step 4, checkpoint 1: the C core on the phone (measured 2026-11-20, owner: "Start the C core")
+
+**What was built:** in Cast's worktree, uncommitted, on `46783c3`:
+- `src/ranker/htp/bridge.c` and `bridge.h`: the C core.
+- `src/ranker/htp.rs`: a safe Rust wrapper.
+- `build.rs` and the Cargo feature `htp`: `cc` was already in `Cargo.lock`, which gains only that edge.
+- `examples/htp_replay.rs`: replays phase 2's scene files through the bridge and `heads.onnx` (`ort`), and writes the logits in the runner's format.
+
+**Configs:**
+- the speaker-model repo's scripts: `HTP=1 bench/cast/build_android.sh`, `bench/cast/run_htp_phone.sh`, `bench/cast/ab_htp_phone.sh` and `bench/cast/compare_logits.py`;
+- the results are in `eval/results/phase3-htp-bridge-phone.json`.
+
+**Measured:**
+- **Build:**
+  - it compiles against QAIRT 2.52.0.261104's headers, with one fix: `<assert.h>`, since 2.52's `QnnHtpPerfInfrastructure.h` uses `static_assert` without including it;
+  - no warnings under `-Wall -Wextra`;
+  - `htp_replay` and `libwhisperbook_cast.so` need no `libQnn*`, and keep 16 KB alignment.
+- **Runtime:** the code built against 2.52's headers drives QAIRT 2.44's libraries. QNN reports backend `v2.44.0.260225143659`, API 2.33.0, HTP v73.
+- **Parity:**
+  - all 757 scenes of the phase-2 check give logits **bit-identical** to fix 1's phone run (`work/htp/phone/out/fix1-w-percentile/`);
+  - so do the 5 scenes run again after swapping buckets back: 762 of 762 records;
+  - the binary rebuilt after rustfmt gives 20 of 20 identical against the runner.
+- **Memory refusal:** asked to hold all three buckets, QNN refuses `branches_T2048_p3.bin` with error 1002 (`QNN_COMMON_ERROR_MEM_ALLOC`). The bridge reports its memory error (to become `resource_exhausted`) and unloads everything.
+- **Swaps:**
+  - loading {2,048} after {1,024, 1,536} takes 721 ms, and swapping back 997 ms, unload included;
+  - that is about 1.7 s per round trip, against the 2.05 s estimated in the design.
+- **Speed:**
+
+  | Run | Time | Compared with |
+  |---|---|---|
+  | Full run | 13.0 ms per line | phase 2's 11.7 |
+  | A/B, round 1 (same phone state, alternating, 100 scenes) | 295 ms per scene | runner 280 |
+  | A/B, round 2 | 313 ms per scene | runner 311 |
+
+  - Inside the A/B, the CPU part matches (36.7 vs 37.3 and 51.4 vs 49.8 ms per scene), and so do the HTP calls (232 vs 224 and 236 vs 239 ms).
+  - The runner itself moved 11% between rounds.
+  - So the full run's gap is the phone's state that day, not the port.
+- **Memory:**
+  - VmHWM is 323 MB against the runner's 315–318 MB, in the same A/B;
+  - the full run's 528 MB includes the all-buckets attempt, which maps every context;
+  - after `unload`, MemAvailable recovers 1.05–1.33 GB of the 2.0–2.3 GB the load took, at once. The rest returns when the process exits.
+- **Library paths:** the phone runs needed `LD_LIBRARY_PATH` to include the libraries' folder: `libQnnHtp.so` loads its v73 stub by name. In the app, `nativeLibraryDir` is on the linker path.
+
+**Unknown:**
+- whether `wb_htp_close` (device and backend freed) returns the rest of the memory without the process exiting;
+- speed, memory and energy inside the app;
+- clippy on the `htp` code: it only compiles for Android, and the app's toolchain has no clippy.
+
+**Next (proposed):** step 2 of the bridge.
+- The Rust shell and the profile `en-speaker-ranker-v1-htp`: runtime config, pins, bucket scheduling, errors.
+- Then `ranker_replay` on the harness chain and The Age of Innocence at 0.974.
+
