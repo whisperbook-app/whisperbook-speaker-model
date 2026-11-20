@@ -912,3 +912,16 @@ Mean KL in the same order:
 **Next (owner):**
 - publish the context binaries?
 - ship the licence files, or take `qnn-runtime` from Maven?
+
+## The GPU route, first measurement: 2026-11-20
+
+**What:** v3's static encoder on the phone's GPU through QNN's GPU backend (QAIRT 2.52, `bench/gpu/`), fp16, on phase 2's 757 scenes, with the heads on the Mac. Paused before the fp32 and the rest of the hybrid runs, because the owner needed the phone.
+
+**Measured** (`eval/results/gpu-phone-fp16.json`):
+- **Answers:** fp16 keeps the CPU path's answers on 99.88% of the test novels' lines, at the CPU's own threshold, 0.977. Precision equals the CPU's; cast-eval is 51 right, 0 wrong.
+- **Speed:** 305 / 554 / 906 ms per scene by bucket, 1.6–1.9 times the NPU's.
+- **Setup and memory:** building the kernels takes about 5 s per bucket and process; `qnn-net-run` peaks at 1.3 GB.
+
+**Estimate:** a whole book takes about 1.5 times the NPU path's time, and about 4 times less than the CPU's.
+
+**Next:** fp32 and the rest of hybrid; caching the kernels; then deciding whether the GPU belongs in Cast, as the route for other Snapdragon phones.

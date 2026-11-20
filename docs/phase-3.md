@@ -821,3 +821,53 @@ Each step is a checkpoint, reported with its tests.
   - Cast then needs one asset set and runtime pin per HTP, not v73 only.
 - **Every new build** needs its answers checked against the CPU path, and its own threshold, as fix 1 got 0.974. It also has to be measured on a phone with that chip, and only SM8735 is here.
 - **Non-Qualcomm phones** (MediaTek, Exynos, Tensor) have no Hexagon. QNN cannot run there. They use the CPU pack, which works on every phone, about six times slower.
+
+## The GPU route, first measurement (2026-11-20, owner: "Yes diffenetly"; paused for the owner)
+
+**Setup:**
+- The model is v3's static fp32 encoder per bucket (embedding, 22 layers, final norm; the phase-2 export).
+- It was converted with QAIRT 2.52's `qairt-converter` (`bench/gpu/convert.sh`, in the local image `zimage-qairt:2.44`).
+- It ran on the phone with QAIRT 2.52's `qnn-net-run` on the GPU backend, `perf_hint` high (`bench/gpu/run_phone.sh`).
+- Inputs: phase 2's 757 check scenes, rebuilt exactly as the fp32 reference builds them (`bench/gpu/gpu.py inputs`).
+- The heads ran in fp32 on the Mac on the GPU's hidden states (`bench/gpu/gpu.py collect`), and the results were scored with phase 2's own tools.
+- Results: `eval/results/gpu-phone-fp16.json`.
+
+**Measured: answers (fp16)** — the GPU keeps the CPU path's quality:
+- **Agreement with the CPU path at 0.977:** 99.88% of the test novels' lines pooled, against 98.2–98.9% for the NPU build. The largest probability difference is 0.086, against the NPU's 0.17–0.36.
+- **Threshold:** set on The Age of Innocence, it comes out at **0.977**, the CPU's own.
+- **Precision and coverage on the test novels** (rules first, current judge), GPU fp16 / CPU fp32 / NPU fix 1:
+  - Pride and Prejudice: 0.986 / 0.986 / 0.986;
+  - Hard Times: 0.990 / 0.990 / 0.990;
+  - Oliver Twist: 0.989 / 0.989 / 0.988.
+  - Coverage is within one point of each other.
+- **cast-eval, chapters 6 and 9:** 51 right, 0 wrong (CPU 50, NPU 52).
+
+**Measured: speed per scene** (`QnnGraph_execute`, encoder only):
+
+| Bucket | GPU fp16 | NPU bridge (same scenes) |
+|---|---|---|
+| 1,024 tokens (219 scenes) | 305 ms | 159 ms |
+| 1,536 (522) | 554 ms | 287 ms |
+| 2,048 (16) | 906 ms | 570 ms |
+
+- So the GPU encoder takes 1.6–1.9 times the NPU's time.
+- **Hybrid** (fp16 storage, fp32 accumulation) took 476 ms at 1,024, slower than fp16 and not needed for accuracy.
+- **Building the GPU kernels** costs 4.8–6.3 s per bucket and process, before the first scene.
+- **`qnn-net-run`'s Max RSS:** 1.27–1.33 GB. It loads the 600 MB fp32 model, and the figure may not count GPU buffers.
+
+**Estimate, not measured:** a whole book in Cast on the GPU.
+- The Age of Innocence's 168 scenes would take about 83 s of encoder time, against the NPU's 43 s.
+- With Cast's per-chapter work (about 25 s) and the kernel builds, that is roughly 120–130 s, against 80 s on the NPU and 498 s on the CPU path.
+
+**What the GPU route offers, from QAIRT's documentation:**
+- one model file for every Adreno the GPU backend supports, with no per-chip compile;
+- no quantisation, so the CPU path's answers and threshold.
+- Which Adreno generations the backend supports is not checked yet.
+
+**Not measured:**
+- fp32 speed;
+- hybrid at 1,536 and 2,048;
+- the GPU inside Cast or the app;
+- energy and heat;
+- caching the built kernels between processes (QNN's GPU context cache);
+- other GPUs.

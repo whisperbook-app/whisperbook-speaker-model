@@ -1,0 +1,200 @@
+{
+ "what": "The ranker's encoder on the phone's GPU: QNN GPU backend (QAIRT 2.52.0.261104), v3's static fp32 encoder per bucket (bench/gpu/), the heads in fp32 on the Mac, phase 2's 757 check scenes",
+ "date": "2026-11-20",
+ "device": "Nothing Phone (3), SM8735, Android 17",
+ "speed (QnnGraph_execute per scene, ms; qnn-net-run --profiling_level basic, perf_hint high)": {
+  "fp16": {
+   "T1024 (219 scenes)": {
+    "avg": 304.8,
+    "min": 290.8,
+    "max": 319.5
+   },
+   "T1536 (522)": {
+    "avg": 553.8,
+    "min": 526.3,
+    "max": 708.9
+   },
+   "T2048 (16)": {
+    "avg": 906.3,
+    "min": 886.6,
+    "max": 946.1
+   }
+  },
+  "hybrid": {
+   "T1024 (219 scenes)": {
+    "avg": 476.1,
+    "min": 454.3,
+    "max": 620.4
+   }
+  },
+  "fp32": "not run (paused for the owner)",
+  "NPU bridge, same scenes (cast-bridge-130, encoder only: embed + HTP calls + CPU part)": {
+   "T1024": 159.2,
+   "T1536": 286.8,
+   "T2048": 569.6
+  }
+ },
+ "init per bucket and process (graph finalize, the GPU kernels built)": "4.8-6.3 s",
+ "qnn-net-run Max RSS (toybox time -v; may not count GPU buffers)": {
+  "fp16 T1536": "1277404 kB",
+  "fp16 T2048": "1294040 kB",
+  "fp16 T1024": "1266600 kB",
+  "hybrid T1024": "1327996 kB"
+ },
+ "answers (fp16)": {
+  "agreement with the CPU fp32 path at 0.977 (compress/onnx_ranker.py agree)": {
+   "pdnc-TheAgeOfInnocence": {
+    "lines": 2873,
+    "same_answer_at_threshold": 0.9986,
+    "same_top_name": 0.9983,
+    "max_p_name_difference": 0.0292
+   },
+   "pdnc-PrideAndPrejudice": {
+    "lines": 3906,
+    "same_answer_at_threshold": 0.9987,
+    "same_top_name": 0.9977,
+    "max_p_name_difference": 0.0596
+   },
+   "pdnc-HardTimes": {
+    "lines": 4427,
+    "same_answer_at_threshold": 0.9991,
+    "same_top_name": 0.998,
+    "max_p_name_difference": 0.0248
+   },
+   "pdnc-OliverTwist": {
+    "lines": 6195,
+    "same_answer_at_threshold": 0.9987,
+    "same_top_name": 0.9976,
+    "max_p_name_difference": 0.0205
+   },
+   "harness-en12": {
+    "lines": 733,
+    "same_answer_at_threshold": 0.9959,
+    "same_top_name": 0.9945,
+    "max_p_name_difference": 0.0864
+   },
+   "test novels pooled (item 5)": {
+    "lines": 14528,
+    "same_answer_at_threshold": 0.9988
+   }
+  },
+  "phase-1 check (eval/phase1_check.py, current judge)": {
+   "threshold set on The Age of Innocence": {
+    "p_name": 0.977,
+    "set_on": "pdnc-TheAgeOfInnocence (validation)",
+    "open_lines_named": 780,
+    "open_lines_right": 742
+   },
+   "rules first, then model at threshold": {
+    "pdnc-TheAgeOfInnocence": {
+     "gpu fp16": {
+      "precision": 0.948,
+      "coverage": 0.322,
+      "right": 798,
+      "wrong": 44
+     },
+     "cpu fp32": {
+      "precision": 0.947,
+      "coverage": 0.323,
+      "right": 801,
+      "wrong": 45
+     },
+     "npu fix 1": {
+      "precision": 0.948,
+      "coverage": 0.338,
+      "right": 837,
+      "wrong": 46
+     }
+    },
+    "pdnc-PrideAndPrejudice": {
+     "gpu fp16": {
+      "precision": 0.986,
+      "coverage": 0.317,
+      "right": 1133,
+      "wrong": 16
+     },
+     "cpu fp32": {
+      "precision": 0.986,
+      "coverage": 0.317,
+      "right": 1136,
+      "wrong": 16
+     },
+     "npu fix 1": {
+      "precision": 0.986,
+      "coverage": 0.324,
+      "right": 1159,
+      "wrong": 16
+     }
+    },
+    "pdnc-HardTimes": {
+     "gpu fp16": {
+      "precision": 0.99,
+      "coverage": 0.34,
+      "right": 1480,
+      "wrong": 15
+     },
+     "cpu fp32": {
+      "precision": 0.99,
+      "coverage": 0.34,
+      "right": 1478,
+      "wrong": 15
+     },
+     "npu fix 1": {
+      "precision": 0.99,
+      "coverage": 0.347,
+      "right": 1509,
+      "wrong": 15
+     }
+    },
+    "pdnc-OliverTwist": {
+     "gpu fp16": {
+      "precision": 0.989,
+      "coverage": 0.285,
+      "right": 1747,
+      "wrong": 20
+     },
+     "cpu fp32": {
+      "precision": 0.989,
+      "coverage": 0.284,
+      "right": 1743,
+      "wrong": 20
+     },
+     "npu fix 1": {
+      "precision": 0.988,
+      "coverage": 0.292,
+      "right": 1794,
+      "wrong": 21
+     }
+    }
+   },
+   "cast-eval chapters 6 + 9": {
+    "gpu fp16": {
+     "right": 51,
+     "wrong": 0,
+     "vague": 0,
+     "silent": 46
+    },
+    "cpu fp32": {
+     "right": 50,
+     "wrong": 0,
+     "vague": 0,
+     "silent": 47
+    },
+    "npu fix 1": {
+     "right": 52,
+     "wrong": 0,
+     "vague": 0,
+     "silent": 45
+    }
+   }
+  }
+ },
+ "not measured": [
+  "fp32 speed",
+  "hybrid at 1,536 and 2,048",
+  "the GPU inside Cast or the app",
+  "energy and heat",
+  "whether the kernels can be cached between processes (QNN GPU context cache)",
+  "other Adreno GPUs"
+ ]
+}
