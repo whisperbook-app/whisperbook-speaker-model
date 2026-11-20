@@ -618,3 +618,57 @@ Each step is a checkpoint, reported with its tests.
 **Working rule changed (owner, 2026-11-20):** "Always commit it will keep the history for later reviews." Every verified checkpoint is now committed, in the sibling worktrees too, and still never pushed.
 
 **Next (proposed):** step 4 of the order of work, the app in `whisperbook-android`: the QAIRT libraries in `jniLibs`, the runtime config, `ADSP_LIBRARY_PATH`, the NPU pack and the path choice, each commit bumping the app version.
+
+## Step 5: the app, design (2026-11-20, owner: "Yes start"; proposed, not written)
+
+**Measured, from `whisperbook-android` main `404a56c` (read only; its main checkout has someone else's uncommitted launcher-icon work):**
+- **No ranker in the app yet.** `scripts/build-native.sh` builds `../whisperbook-cast` main (`a54b1a0`, no ranker), with no Cargo features. The installed `libwhisperbook_cast.so` knows only the Qwen profile. The only Cast pack (`assets/models/cast.json`) is Qwen3 4B.
+- **Calls:** Cast runs in the `:import` process through the C ABI (`wb_cast_call`), with the store `filesDir/library/store`.
+  - One profile is chosen per import (`NativeComposition.kt:899`) and pinned for segment, mentions, reconcile and attribute.
+  - A non-default profile attributes the first chapter at import and later chapters on demand. **Both are whole-book calls** (`reading_book` + `segmentation`), so the ranker's whole-book rule fits.
+  - The grants are the inputs' verified transitive closure.
+- **Native libraries:** `.so` files are gitignored and installed before Gradle runs, into `jniLibs/arm64-v8a`.
+  - `useLegacyPackaging = true`, so they are extracted to `nativeLibraryDir`.
+  - `keepDebugSymbols` lists the libraries whose bytes must not change. The `libQnn*` libraries must be added, or stripping would break their pins.
+- **Runtime pins:** `ModelPacks.configureVoiceRuntime` already writes `store/profiles/<profile>.json` in the shape Cast's `-htp` profile reads.
+- **Missing pieces:**
+  - nothing sets `ADSP_LIBRARY_PATH`;
+  - nothing checks the device's SoC.
+- **Packs:**
+  - one per module, each with an on/off switch in Settings → Offline models;
+  - each is downloaded from a pinned URL, or imported from a ZIP or the debug `model-provision` folder.
+- **On the phone:** the debug app 1.2.5 (code 16), with 2.9 GB of library data.
+
+**Proposed:**
+1. **Worktree:** `wb-worktrees/android-en-speaker-ranker`, branch `handoff/en-speaker-ranker` from `404a56c`. Every commit bumps the app version and adds a `VERIFICATION.md` section.
+2. **Cast in the app:**
+   - `build-native.sh` gains an override for Cast's source folder and features;
+   - the app is built from Cast `fe559c9` (1.4.0) with `htp`, against QAIRT 2.52's headers;
+   - the other three libraries are copied unchanged from the installed set.
+3. **QAIRT 2.44's four libraries in the APK, never in git:**
+   - `scripts/install-qairt.py --from DIR` copies them into `jniLibs`, refusing any file off its pin;
+   - `keepDebugSymbols` gains `libQnn*`;
+   - the source is the copies in `zimage-phone/.../qnnJniLibs/arm64-v8a`, whose hashes Cast's check matched against the phone's own.
+4. **Two pack modules beside Qwen's, each with its own switch:**
+   - `cast-ranker` (CPU: the graph and tokenizer, 605 MB);
+   - `cast-ranker-npu` (the NPU pack, 589 MB).
+   - **No download URL until a host is chosen.** They are imported from a ZIP (or provisioned through `model-provision` for tests).
+5. **Path choice** in `profile("cast")`, for English books:
+   - the NPU module, when it is on, installed, and the SoC is one measured (`Build.SOC_MODEL` SM8735 only, for now);
+   - else the CPU module;
+   - else Qwen when it is on;
+   - else `default`.
+   - Other languages keep today's choice. Cast never switches paths itself.
+6. **Runtime:**
+   - the app checks its four QNN libraries against pins written in Kotlin, then writes `store/profiles/en-speaker-ranker-v1-htp.json` when the NPU module is activated or an import starts;
+   - `ImportService` sets `ADSP_LIBRARY_PATH` to `nativeLibraryDir` plus the vendor DSP folders, with `Os.setenv`, before the first Cast call.
+7. **Checks:**
+   - unit tests for the path choice and the runtime config;
+   - `testDebugUnitTest`, `lintDebug` and the formatter;
+   - then, **with the owner's go-ahead to update the app on the phone** (same debug key, data kept), import an English book under each path and compare Cast's outputs with the replays;
+   - in-app speed, memory and the first energy reading.
+
+**Open, for the owner:**
+- **Where the packs are downloaded from:** hosting the model files is a publication.
+- **Which QAIRT licence text ships with the app:** only 2.52's `LICENSE.pdf` is on the Mac.
+- **Whether context binaries in a separately installed pack are allowed under that licence:** this was already open in the bridge design.
