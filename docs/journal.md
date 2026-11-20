@@ -1018,3 +1018,17 @@ Mean KL in the same order:
 **Proposed, not measured:** on the CPU path, that one call would pass the import worker's 660 s limit. The owner's import ran there, because their library held only the CPU pack.
 
 **Next:** this book's preparation stage, with the native timings on, when the phone is free.
+
+## The preparation stage on that book: reproduced, 2026-11-20
+
+**What:** the owner's "Yes phone is free". Get the story ready, run twice on the imported omnibus. New on-phone sampler: `bench/android/prep_maps_sampler.sh`.
+
+**Measured:**
+- **Both runs aborted** within 9.2 and 10.2 s, at "Checking character inputs and choosing voices", after `malloc(632) failed`. The stack is the same conductor verification as the 16:49 crashes.
+- **Run 2, the process:** grew to 3.72 GB on a phone with 15.6 GB of RAM. 8.4 GB was available 4 s before the crash, with the process at 0.66 GB. It filled 18 of Scudo's 256 MB small-object regions.
+- **Run 2, the mappings:** 31,009 secondary mappings, mostly 4 KB plus an 8 KB guard, for 66,134 in all.
+- **What you see:** the reader silently returns to "Not ready yet".
+
+**Reading:** the conductor decodes the book's 9–25 MB artifacts into `serde_json::Value` trees, in two workers at once. It exhausts the allocator's per-size regions, then the kernel's mapping limit. The phone's RAM is not what runs out.
+
+**Next:** this belongs with the long-book work: the chapter split, and the conductor's verification memory.

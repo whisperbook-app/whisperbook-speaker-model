@@ -1041,3 +1041,57 @@ Each step is a checkpoint, reported with its tests.
 - first, put `files/verification/native-timing.enabled` in place so the stage timings are logged.
 
 The chapter detection and the conductor's memory sit outside Cast. They belong with the long-book work.
+
+### The preparation stage, reproduced (owner: "Yes phone is free")
+
+**How:**
+- In the app, **Begin the story**, then **Get the story ready to hear**, run twice.
+- Native timings were on (`files/verification/native-timing.enabled`).
+- Run 1 was watched by `watch_import.sh`, which now also samples the main process.
+- Run 2 also ran the new `bench/android/prep_maps_sampler.sh` on the phone: memory and mapping counts about every 0.3 s, plus the last full `/proc/<pid>/maps`.
+- Raw files: `work/phase3/app/amber-npu-prep-{1,2}/`.
+
+**Measured:**
+
+| | Run 1 (23:32) | Run 2 (23:35) |
+|---|---|---|
+| Preparation step when it stopped | "Checking character inputs and choosing voices" (`host.parallel.voice_suggest_and_candidates`) | same |
+| Process start to crash (ActivityManager start, fatal signal) | 9.2 s | 10.2 s |
+| How it ended | SIGABRT after `malloc(632) failed`; another thread's 44 MB `realloc` also failed | SIGABRT after `malloc(632) failed` on both worker threads at once |
+| Peak memory, `:preparation` | at least 0.83 GB (5 s samples) | **3.72 GB** (VmHWM) |
+| Phone `MemAvailable` at the last sample before the crash | 8.6 GB | 8.4 GB (with the process at 0.66 GB) |
+
+- **Opening the app:** the main process peaked at 0.88 GB.
+- **What you see:** after each crash the reader goes back to "Not ready yet" with the same button. No error is shown.
+- **The crash path:** the same as the five crashes at 16:49:
+  - `Conductor::command_bounded` → `authority::apply` → `VerificationSession::root`;
+  - then nested `reference`/`value` → `Store::decode_verified_json`;
+  - then `serde_json::Value` (`BTreeMap<String, Value>::insert`) → `handle_alloc_error`.
+- **632 bytes** is the size of a `BTreeMap<String, serde_json::Value>` leaf node: 11 keys of 24 bytes, 11 values of 32, a parent pointer and two `u16`s.
+
+**Run 2, second by second:**
+- **0.3 GB to 3.6 GB in 3 s** (23:35:52.3 to 23:35:55.4).
+- **Mappings then rose from 4,077 to 66,134 in 2 s.** Almost all of it was Scudo's secondary allocator: 85 mappings became 31,009.
+
+**The last snapshot before the crash, 66,134 mappings:**
+- **Small-object regions:** 18 of Scudo's 256 MB primary regions were full, with 255.8 MB read-write each.
+- **One mapping per small allocation:** 30,917 secondary allocations were a single 4 KB read-write page, each followed by an 8 KB guard. Each costs two mappings.
+
+**Reading (inference from Scudo's design and the numbers above):**
+- **The chain:** once a size class's 256 MB region is full, Scudo places each further small allocation in its own mapping. About 31,000 of those reach the kernel's mapping limit (about 65,530). The next `malloc` then returns null and the process aborts.
+- **The cause is the conductor's verification, not the phone's RAM.** It decodes this book's large artifacts into `serde_json::Value` trees. Each tree on the reference path stays alive while its children are checked, and the two preparation workers do it at the same time:
+  - reading book 25.4 MB;
+  - mentions 15.5 MB;
+  - raw book 14.6 MB;
+  - cast candidates 13.6 MB;
+  - segmentation 10.4 MB;
+  - attribution 9.2 MB.
+- **Unknown:** the exact mapping limit on this kernel (`/proc/sys/vm/max_map_count` is not readable over adb).
+
+**So, for this book:**
+- **The NPU import succeeds:** 9 min 44 s.
+- **The first take never starts:** preparation aborts in the conductor within about 10 s.
+- **Two separate causes:**
+  - the chapter detection that put 79% of the text in one chapter;
+  - a conductor that holds whole artifacts as `serde_json::Value` while verifying.
+- **Unknown:** whether a correct chapter split alone keeps preparation under the limit. The reading book (25.4 MB) is decoded whatever the chapters.
