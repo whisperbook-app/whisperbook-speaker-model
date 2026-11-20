@@ -21,6 +21,10 @@ the chain's mentions and reconcile under that profile and writes the attribute c
 bench/cast/run_ranker_htp_phone.sh replays the whole chain on the phone with a check build (CHECK=1
 bench/cast/build_android.sh) and pulls its dump, events and outputs. Then `--path htp --phone <emit>/phone`
 compares them against fix 1's phone predictions, runs/v3-htp-phone-w-percentile/pred-<book>.jsonl, at 0.974.
+
+The GPU path (`--path gpu`, profile en-speaker-ranker-v1-gpu) runs on the phone only too, the same way
+(bench/cast/run_ranker_gpu_phone.sh), and is compared against the GPU pack's own phone predictions,
+runs/v3-gpu-cast-fp16/pred-<book>.jsonl (bench/gpu/run_probe_phone.sh, then gpu.py collect --residual), at 0.977.
 """
 from __future__ import annotations
 
@@ -79,6 +83,26 @@ HTP_ASSETS = [
         ("2048_p3", "baafbff528126e7593ed35ecdcedacef98dfecb95808d9b48b5b292d1351489e", 41197568),
     )
 ]
+
+
+# The GPU path: Cast's src/ranker/gpu.rs pins, in its order.
+GPU_ASSETS = [
+    HTP_ASSETS[0],
+    (TOKENIZER, REFS[1]),
+    asset(ROOT / "work/gpu/pack/encoder.dlc",
+          "831cfb87821c831357028453aa6cfc8930a03a951f1c8e507252fab34500879c", "application/octet-stream", 316589248),
+]
+PHONE_ONLY = ("en-speaker-ranker-v1-htp", "en-speaker-ranker-v1-gpu")
+
+
+def use_gpu():
+    """Switches the module to the GPU path: its profile, assets, threshold and the GPU pack's phone predictions."""
+    global REFS, PROFILE, ASSETS, TAU, PREDS
+    ASSETS = GPU_ASSETS
+    REFS = [r for _, r in ASSETS]
+    PROFILE = dict(PROFILE, profile_id="en-speaker-ranker-v1-gpu", model_assets=REFS)
+    TAU = 0.977
+    PREDS = ROOT / "runs/v3-gpu-cast-fp16"
 
 
 def use_htp():
@@ -163,8 +187,8 @@ def run_book(book: str, cast: Path, store: Path, dump: Path, ort: str):
     labels = {c["candidate_id"]: c["labels"] for c in candidates["candidates"]}
     decisions, observations, seconds = {}, [], 0.0
     for k, f in enumerate(f for f in transcript if f.endswith("cast.attribute.json")):
-        if PROFILE["profile_id"].endswith("-htp"):
-            # The NPU path runs on the phone only: the call is written for the replay, not run here.
+        if PROFILE["profile_id"] in PHONE_ONLY:
+            # The NPU and GPU paths run on the phone only: the call is written for the replay, not run here.
             EMIT.append((f"a{k}", {"execution_id": f"parity-a{k}", "attempt_id": "1",
                                    "request": prepared(load(f)["request"])}))
             continue
@@ -211,14 +235,16 @@ def main():
     ap.add_argument("--out", type=Path)
     ap.add_argument("--no-run", action="store_true", help="compare the last run's dump only")
     ap.add_argument("--emit", type=Path, help="also write the invocations, in order, and the input objects they need")
-    ap.add_argument("--path", choices=("cpu", "htp"), default="cpu")
+    ap.add_argument("--path", choices=("cpu", "htp", "gpu"), default="cpu")
     ap.add_argument("--phone", type=Path, help="compare a phone replay pulled by run_ranker_htp_phone.sh (dump/, "
                     "events, objects/) instead of running")
     a = ap.parse_args()
     if a.path == "htp":
         use_htp()
+    elif a.path == "gpu":
+        use_gpu()
     store = link_store(a.book)
-    suffix = "-htp" if a.path == "htp" else ""
+    suffix = "" if a.path == "cpu" else f"-{a.path}"
     dump = ROOT / f"work/phase3/dump-{a.book}{suffix}"
     if a.phone:
         dump = a.phone / "dump"

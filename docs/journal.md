@@ -942,3 +942,24 @@ Mean KL in the same order:
 **Stopped:** the phone dropped off adb (Wi-Fi) during fp32 at 1,536. Per the standing rule, it wasn't re-paired. Fp32 at 1,536 and 2,048 is not run.
 
 **Next:** the GPU in Cast is the owner's call. Fp16 is the mode to use, and fp32 doesn't need finishing for that choice.
+
+## The GPU path in Cast: 2026-11-20
+
+**What:** the owner's "Yes, build it". Cast 1.5.0 (`06e8b0b`, not pushed) adds `en-speaker-ranker-v1-gpu`: v3's encoder unquantised on the Adreno GPU in fp16, then the NPU pack's heads. The pack is one DLC of 317 MB whose three bucket graphs share fp16 weights (`bench/gpu/pack.sh`), 325 MB with the heads and the tokenizer.
+
+**Measured** (`eval/results/phase3-ranker-gpu-phone.json`):
+- **Answers:** the same as the CPU path on 99.96% of the test novels' lines, at threshold 0.977 and equal precision. cast-eval is 50 right, 0 wrong.
+- **Through Cast:** the GPU build's answer on all 733 harness lines and all 2,873 of *The Age of Innocence*.
+- ***The Age of Innocence*, speed:** 127 s, against 80 s on the NPU and 498 s on the CPU.
+- **Peak memory:** 1.4 GB, the highest of the three paths, reached while the graphs load. After loading, the process holds about 480 MB.
+- **Load:** 8.7–9.2 s when the kernels are built, 6.5–6.8 s from the kept kernels.
+
+**Found on the way:**
+- **Input conversion:** the GPU refuses the float32-to-float16 Convert that `--preserve_io_datatype` adds, so the bridge converts fp16 inputs and outputs itself.
+- **System library:** QAIRT 2.44's cannot read a DLC written by 2.52.
+- **One System library for both paths:** the NPU bridge on 2.52's System library gave bit-identical logits in one run of 762 records. Another run had one scene off by 0.12 in a logit, with no answer changed; the 2.44 control was bit-identical.
+
+**Next (owner):**
+- ship 2.52's `libQnnSystem.so` for both paths?
+- which phones get the GPU path?
+- then the app.

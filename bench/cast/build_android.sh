@@ -8,6 +8,8 @@
 #   HTP=1 bench/cast/build_android.sh  # also the NPU bridge (feature htp) and htp_replay, against the QNN headers
 #                                      # of HTP_SDK (default ~/qairt/2.52.0.261104; nothing from it is linked). Its own
 #                                      # variable: a shell's QNN_SDK_ROOT may name another SDK (~/.zshrc: 2.44's).
+#   GPU=1 bench/cast/build_android.sh  # also the GPU bridge (feature gpu) and gpu_probe, against the same headers;
+#                                      # HTP=1 GPU=1 builds both paths into one library, as the app ships it
 #   CHECK=1 ...                        # a release build with debug assertions, so the ranker writes its per-chapter
 #                                      # dump (WB_RANKER_DEBUG_DUMP) for eval/phase3_parity.py; into work/bench/cast/check/
 set -eu
@@ -38,13 +40,22 @@ fi
 FEATURES=""
 EXAMPLES="--example ranker_replay"
 BINS=ranker_replay
+LIST=""
 if [ "${HTP:-0}" = 1 ]; then
-  export QNN_SDK_ROOT=${HTP_SDK:-$HOME/qairt/2.52.0.261104}
-  [ -f "$QNN_SDK_ROOT/include/QNN/QnnInterface.h" ] || { echo "no QNN headers under $QNN_SDK_ROOT (HTP_SDK)" >&2; exit 1; }
-  FEATURES="--features htp"
+  LIST="htp"
   EXAMPLES="$EXAMPLES --example htp_replay"
   BINS="$BINS htp_replay"
-  echo "htp: QNN headers of $QNN_SDK_ROOT ($(awk '/^version:/ {print $2}' "$QNN_SDK_ROOT/sdk.yaml"))"
+fi
+if [ "${GPU:-0}" = 1 ]; then
+  LIST="$LIST${LIST:+,}gpu"
+  EXAMPLES="$EXAMPLES --example gpu_probe"
+  BINS="$BINS gpu_probe"
+fi
+if [ -n "$LIST" ]; then
+  export QNN_SDK_ROOT=${HTP_SDK:-$HOME/qairt/2.52.0.261104}
+  [ -f "$QNN_SDK_ROOT/include/QNN/QnnInterface.h" ] || { echo "no QNN headers under $QNN_SDK_ROOT (HTP_SDK)" >&2; exit 1; }
+  FEATURES="--features $LIST"
+  echo "$LIST: QNN headers of $QNN_SDK_ROOT ($(awk '/^version:/ {print $2}' "$QNN_SDK_ROOT/sdk.yaml"))"
 fi
 mkdir -p "$OUT"
 echo "rustc: $("$RUSTC" --version); Cast: $(git -C "$CAST" log --oneline -1)"

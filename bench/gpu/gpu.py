@@ -67,7 +67,7 @@ def inputs(a):
 
 @torch.no_grad()
 def collect(a):
-    run, out = Path(a.run), WORK / "out" / a.mode
+    run, out = Path(a.run), WORK / "out" / (a.src or a.mode)
     dest = Path(a.out or ROOT / f"runs/v3-gpu-{a.mode}")
     dest.mkdir(parents=True, exist_ok=True)
     order = {int(k): v for k, v in json.loads((WORK / "in" / "order.json").read_text()).items()}
@@ -81,9 +81,12 @@ def collect(a):
         if not raw.is_file():
             missing += 1
             continue
-        h = np.fromfile(raw, "<f4").reshape(T, -1)
+        h = np.fromfile(raw, "<f4").reshape(-1, model.enc.config.hidden_size)  # T rows, or the real tokens' (gpu_probe)
         n = s["tokens"]
-        logits = he.heads(model, torch.from_numpy(h[:n].copy()).float(), e)
+        x = torch.from_numpy(h[:n].copy()).float()
+        if a.residual:  # Cast's GPU pack: the graphs stop before the final norm, which heads.onnx applies in fp32
+            x = model.enc.final_norm(x)
+        logits = he.heads(model, x, e)
         probs = torch.softmax(logits, dim=1)
         R = len(ex["roster"])
         rows = rows_by_book.setdefault(s["book"], [])
@@ -99,7 +102,8 @@ def collect(a):
     if missing and not a.partial:
         raise SystemExit(f"{missing} scenes have no GPU output (--partial to skip them)")
     cfg = json.loads((run / "config.json").read_text())
-    (dest / "config.json").write_text(json.dumps({**cfg, "encoder": f"QNN GPU backend, {a.mode}, phone",
+    (dest / "config.json").write_text(json.dumps({**cfg, "encoder": f"QNN GPU backend, {a.mode}, phone"
+                                                  + (", residual stream + fp32 final norm" if a.residual else ""),
                                                   "hidden_from": str(out.relative_to(ROOT))}, indent=1))
     for book, rows in rows_by_book.items():
         (dest / f"pred-{book}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -108,15 +112,44 @@ def collect(a):
         print(f"partial: {missing} scenes without output")
 
 
+def residual(a):
+    """Cast's GPU pack: each bucket's fp32 encoder without its final norm, so the graph outputs the residual stream
+    `hidden` that the NPU path's heads.onnx takes (the heads apply the final norm, in fp32 on the CPU)."""
+    import onnx
+
+    src, dest = Path(a.run) / "htp", WORK / "onnx"
+    dest.mkdir(parents=True, exist_ok=True)
+    for T in he.BUCKETS:
+        m = onnx.load(src / f"encoder-T{T}-fp32.onnx")
+        g = m.graph
+        norm = [n for n in g.node if n.output == ["hidden"]]
+        assert len(norm) == 1 and norm[0].op_type == "LayerNormalization", norm
+        stream = norm[0].input[0]
+        consts = [n for n in g.node if n.op_type == "Constant" and n.output[0] in norm[0].input[1:]]
+        users = [n for n in g.node if stream in n.input and n is not norm[0]]
+        assert not users, f"{stream} feeds more than the final norm"
+        for n in [norm[0], *consts]:
+            g.node.remove(n)
+        for n in g.node:
+            n.output[:] = ["hidden" if o == stream else o for o in n.output]
+        for init in [i for i in g.initializer if i.name in norm[0].input[1:]]:
+            g.initializer.remove(init)
+        onnx.checker.check_model(m)
+        onnx.save(m, dest / f"encoder_T{T}.onnx")
+        print(f"T{T}: final norm removed; output hidden = {stream}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=["inputs", "collect"])
+    ap.add_argument("command", choices=["inputs", "collect", "residual"])
     ap.add_argument("--run", default=str(ROOT / "runs/v3"))
     ap.add_argument("--mode", default="fp16")
     ap.add_argument("--out")
     ap.add_argument("--partial", action="store_true")
+    ap.add_argument("--residual", action="store_true", help="outputs are the residual stream (Cast's GPU pack, gpu_probe)")
+    ap.add_argument("--src", help="collect: the outputs' folder under work/gpu/out (default: the mode's)")
     a = ap.parse_args()
-    {"inputs": inputs, "collect": collect}[a.command](a)
+    {"inputs": inputs, "collect": collect, "residual": residual}[a.command](a)
 
 
 if __name__ == "__main__":

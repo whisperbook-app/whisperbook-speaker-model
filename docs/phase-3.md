@@ -875,3 +875,55 @@ Each step is a checkpoint, reported with its tests.
 - energy and heat;
 - caching the built kernels between processes (QNN's GPU context cache);
 - other GPUs.
+
+## The GPU path in Cast (2026-11-20, owner: "Yes, build it")
+
+**Built:** Cast 1.5.0, `06e8b0b` on `handoff/en-speaker-ranker`, not pushed. The new profile is `en-speaker-ranker-v1-gpu` (Cargo feature `gpu`, C core `src/ranker/adreno/bridge.c`).
+
+**The pack** (`bench/gpu/gpu.py residual`, then `bench/gpu/pack.sh`; 325,311,928 bytes with the heads and the tokenizer):
+- **The model:** v3's encoder without its final norm, so it outputs the residual stream that the NPU pack's `heads.onnx` takes.
+- **One file:** three graphs (1,024, 1,536 and 2,048 tokens) converted with fp16 weights and merged into one DLC, whose graphs share the weights. The DLC is 317 MB; three separate files would be 917 MB.
+- **Inputs and outputs:**
+  - `input_ids` is int32; `key_bias` and the output are fp16, and the bridge converts them on the CPU.
+  - `--preserve_io_datatype` is not usable: it adds a float32-to-float16 Convert on `key_bias`, and the GPU backend refuses it (`GPU_ERROR_OP_PACKAGE_FAILED`, measured on the phone).
+- **The runtime:** QAIRT 2.52.0.261104's `libQnnGpu.so` and `libQnnSystem.so`. The NPU path's 2.44 System library cannot read a DLC written by 2.52 (QNN error 1002, measured).
+- **Kernels:** QNN keeps the built kernels in the store (`cache/en-speaker-ranker-v1-gpu/kernels/`). A first load frees the graphs and loads them again, so the kernels are kept for later processes.
+
+**Measured, the bridge alone** (`examples/gpu_probe.rs`, 757 check scenes, `eval/results/phase3-ranker-gpu-phone.json`):
+- **Speed:** 302 / 548 / 898 ms per scene by bucket, as with qnn-net-run.
+- **Load:** the three graphs load in 8.7–9.2 s when the kernels are built, and 6.5–6.8 s from the kept kernels.
+- **Memory:** about 480 MB resident after loading; the peak is 1.3 GB, during the load.
+- **Answers:**
+  - **Agreement:** the same as the CPU path on 99.96% of the test novels' lines, against 99.88% in the first GPU measurement. The final norm now runs in fp32.
+  - **Threshold:** set on *The Age of Innocence*, it comes out at 0.977, the CPU path's.
+  - **Precision:** equal to the CPU path's on the three test novels.
+  - **cast-eval:** 50 right, 0 wrong.
+
+**Measured, through Cast on the phone** (`bench/cast/run_ranker_gpu_phone.sh`, `eval/phase3_parity.py --path gpu`):
+- **Answers:** the same as the GPU build's predictions on every line: 733 of 733 in the harness book, 2,873 of 2,873 in *The Age of Innocence*. Every scene is identical to the training pipeline's.
+- **Speed, *The Age of Innocence*:** 126.9 s, against 79.6 s on the NPU and 498.4 s on the CPU.
+- **Speed, harness book:** 31.0 s, against 11.4 s and 66.1 s. Its first call took 17.1 s, building and keeping the kernels.
+- **Peak memory:** 1.33–1.41 GB, against 0.27–0.61 GB on the NPU and 1.02–1.33 GB on the CPU.
+- **Refusals:**
+  - no runtime config: `unsupported`;
+  - the 2.44 System library: `integrity_failure`, before any hashing;
+  - a flipped byte in the DLC: `integrity_failure`.
+
+**One System library for both paths** (the app can ship only one `libQnnSystem.so`):
+- **Test:** the NPU bridge with 2.52's System library, on the 757 scenes plus 5 repeats.
+- **Control:** with 2.44's library, 762 of 762 records were bit-identical to the 1.3.0 run.
+- **Run 1 with 2.52:** 761 of 762 bit-identical. One scene differed by 0.12 in a logit, and no answer changed.
+- **Run 2 with 2.52:** 762 of 762 bit-identical.
+- **Reading:** run 1's difference did not repeat, so it is attributed to run-to-run variation on the NPU. That rests on one repeat only.
+
+**Not measured:**
+- a second process starting from the kept kernels, through Cast;
+- energy and heat;
+- other Adreno GPUs;
+- the path inside the app;
+- loading from a GPU context binary instead of the DLC, which could cut the load time and its peak.
+
+**Open (owner):**
+- the app ships 2.52's `libQnnSystem.so` for both paths, which means Cast's NPU path accepting that pin;
+- publish the DLC?
+- which phones get the GPU path?
