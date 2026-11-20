@@ -604,4 +604,17 @@ Each step is a checkpoint, reported with its tests.
 - `/data/local/tmp/wb-cast-ranker-htp` holds 606 MB (store, NPU pack copies, chains); `run_ranker_htp_phone.sh <serial> x --clean` deletes it.
 - `/data/local/tmp/wb-cast-ranker` grew with The Age of Innocence's CPU chain.
 
-**Next (proposed):** the Cast commit (version 1.4.0, a feature), when the owner asks.
+
+## Step 4: the NPU profile committed (2026-11-20, owner: "Yes commit it")
+
+**Committed:** Cast `fe559c9` on `handoff/en-speaker-ranker`, version 1.4.0, not pushed. It holds the profile's eleven files and a README release note.
+
+**Checked before the commit:**
+- `cargo fmt --check`, clippy with `-D warnings` and `cargo test --locked` pass (96 tests);
+- `HTP=1 bench/cast/build_android.sh` builds the 1.4.0 binaries;
+- the 1.4.0 `ranker_replay` replays the harness chain on the phone: 25 of 25 calls complete, with outputs identical to checkpoint 2's run;
+- the staged list held only source files: no QNN header, library, context binary or local path.
+
+**Working rule changed (owner, 2026-11-20):** "Always commit it will keep the history for later reviews." Every verified checkpoint is now committed, in the sibling worktrees too, and still never pushed.
+
+**Next (proposed):** step 4 of the order of work, the app in `whisperbook-android`: the QAIRT libraries in `jniLibs`, the runtime config, `ADSP_LIBRARY_PATH`, the NPU pack and the path choice, each commit bumping the app version.

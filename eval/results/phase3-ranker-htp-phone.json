@@ -150,5 +150,9 @@
    "the fourth run's missing memory: the phone or the process",
    "resource_exhausted end to end"
   ]
+ },
+ "committed": {
+  "cast": "fe559c9 (1.4.0) on handoff/en-speaker-ranker, not pushed",
+  "recheck": "the 1.4.0 ranker_replay (sha256 cf3c7483dc8ccb03…) on the harness chain: 25 of 25 calls completed, outputs identical to checkpoint 2's run; 12.5 s total, VmHWM 265844 kB"
  }
 }

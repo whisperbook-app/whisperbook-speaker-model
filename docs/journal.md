@@ -850,3 +850,17 @@ Mean KL in the same order:
 - the memory missing after one run's unload.
 
 **Next:** the Cast commit when the owner asks.
+
+## Phase 3, step 4: the NPU profile committed in Cast as 1.4.0: 2026-11-20
+
+**What:** Cast `fe559c9` on `handoff/en-speaker-ranker` (owner, "Yes commit it"), version 1.4.0, not pushed.
+
+**Checks:**
+- fmt, clippy and 96 tests pass;
+- the Android build works;
+- the 1.4.0 binary gives the same 25 outputs on the phone for the harness chain;
+- the staged list held source files only.
+
+**Rule:** every verified checkpoint is now committed, in the sibling worktrees too, and never pushed (owner, "Always commit it will keep the history for later reviews").
+
+**Next:** the app step in `whisperbook-android`.
