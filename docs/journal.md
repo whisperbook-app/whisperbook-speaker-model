@@ -744,3 +744,33 @@ Mean KL in the same order:
   - the HTP bridge.
 
 - **Update, 2026-11-20 (owner, "Commit as 1.2.1"):** the two fixes and `examples/ranker_replay.rs` committed as Cast `46783c3` on `handoff/en-speaker-ranker`: version 1.2.1, README note, fmt, clippy and `cargo test --locked` passing. Not pushed.
+
+## Phase 3, step 4: the NPU bridge, designed (phase 3): 2026-11-20
+
+**What it is:** the design of the bridge from Cast to QNN for fix 1 (owner, "Design NPU bridge"), in `docs/phase-3.md` under "Step 4". No code is written yet.
+
+**Proposed:**
+- **What runs it:** a C core in Cast, ported from `bench/htp/wb_htp_ranker.c` and compiled against QAIRT's headers behind a Cargo feature `htp` (Android only).
+- **The Rust shell:** it shares the CPU path's rules, scenes and tokenizer, and runs `heads.onnx` through `ort`.
+- **The profile:** `en-speaker-ranker-v1-htp`, at threshold 0.974.
+- **The QAIRT runtime:** pinned in a runtime config, in the shape Voice already uses.
+- **Memory:** the buckets are swapped, {1,024, 1,536} or {2,048}.
+- **Power:** the burst vote is held only during a call.
+- **The check:** logits bit for bit equal to phase 2's fix-1 phone run.
+
+**Measured while designing:**
+- QNN's headers are proprietary, so no bindings can go into Cast's source.
+- The app already pins native runtimes by SHA-256.
+- The check books have 3–6 scenes each at 2,048 tokens; the harness book has none.
+- The NPU pack is 589,121,017 bytes.
+- The QAIRT 2.44 runtime is 17,202,368 bytes in four libraries.
+- QAIRT 2.44 is no longer under `~/qairt` on the Mac; its runtime libraries remain on the phone.
+- The phone holds the g-split contexts, not fix 1's.
+
+**Unknown:**
+- whether 2.52's headers drive 2.44's libraries;
+- packaging the Hexagon skel;
+- the speed, energy and memory inside the app;
+- the pack-licence question.
+
+**Next:** the owner's approval of the design, then the C core (step 1 of its order).

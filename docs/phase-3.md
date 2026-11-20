@@ -251,3 +251,168 @@ Model files, `tokenizer.json`, QAIRT libraries and context binaries stay out of 
 - **Version:** Cast goes from 1.2.0 to 1.2.1 (a fix bumps the patch number).
 - **Contents:** the warm-call fix and the `PreferCPU` session in `src/ranker.rs`, `examples/ranker_replay.rs` (used by `bench/cast/run_phone.sh`), and a README release note.
 - **Checks before the commit:** `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test --locked` pass (90 tests, 1 opt-in tokenizer test ignored).
+
+## Step 4: the NPU bridge, design (2026-11-20, owner: "Design NPU bridge")
+
+Nothing below is written yet. It is the design to approve before any code. Each point is marked **measured**, **proposed** or **unknown**.
+
+### What the bridge must run (measured, phase 2)
+
+- **Fix 1** (`work/htp/branches/ctx/w-percentile/`, QAIRT 2.44.0.260225, threshold **0.974**):
+  - **On the HTP:** 22 attention and 22 MLP graphs per bucket (1,024, 1,536 and 2,048 tokens), W8A16, uint16 inputs and outputs.
+  - **On the CPU, fp32:** the embedding lookup, the norms, the residual adds and the (de)quantising.
+  - **Then** `heads.onnx` on ONNX Runtime.
+- **Proven on the phone** by `bench/htp/wb_htp_ranker.c` (982 lines of C, in-process QNN). It measured:
+  - 11.7 ms per line, 0.38 GB VmHWM;
+  - 1.1 s to load buckets 1,024 and 1,536, and 0.95 s for 2,048.
+- **The three buckets do not fit in the HTP at once.** The phase-2 check ran two processes: buckets 1,024 and 1,536 together, then 2,048 alone.
+- **Scenes per bucket** (1,024 / 1,536 / 2,048):
+
+  | Book | 1,024 | 1,536 | 2,048 |
+  |---|---|---|---|
+  | The Age of Innocence | 46 | 119 | 3 |
+  | Pride and Prejudice | 78 | 93 | 6 |
+  | Hard Times | 36 | 117 | 4 |
+  | Oliver Twist | 44 | 179 | 3 |
+  | The harness book | 15 | 14 | 0 |
+
+- **The app has no QNN today.** Its ONNX Runtime 1.28.2 is a CPU-only build, from sherpa-onnx.
+- **The app already pins native runtimes.** It pins Voice's libraries by SHA-256 from `nativeLibraryDir` and writes them to `store/profiles/<profile>.json` (`runtime_version`, `library`, `runtime_files[{path, sha256}]`). Voice re-hashes each file, loads it with `libloading` and checks the version string.
+- **QNN's headers are proprietary.** They read "Confidential and Proprietary - Qualcomm Technologies, Inc.", so no binding written from them can go into Cast's MIT source.
+- **QAIRT 2.44 is no longer under `~/qairt` on the Mac.** Only 2.52.0.261104 is there (QNN API 2.41).
+  - 2.44's four runtime libraries are still on the phone, in `/data/local/tmp/wb-ranker-htp`.
+  - **Sizes:** `libQnnHtp.so` 2,778,176 bytes, `libQnnSystem.so` 2,983,560, `libQnnHtpV73Stub.so` 679,168, `libQnnHtpV73Skel.so` 10,761,464. The total is 17.2 MB.
+
+### The choice: QNN called directly, from a C core inside Cast (proposed)
+
+| Option | Verdict |
+|---|---|
+| **A C core in Cast, ported from `wb_htp_ranker.c`**, compiled against the SDK's headers at build time behind a Cargo feature `htp`, with a small Rust shell | **Proposed.** The arithmetic is already proven on the phone, so the bridge can be checked bit for bit against phase 2's logits. Nothing from QAIRT enters Cast's source. Cast already compiles C++ for llama.cpp, and `cc` is already in its `Cargo.lock` and offline cache. |
+| Rust bindings written by hand from QNN's headers | Rejected. The headers are proprietary, so the bindings could not go into MIT source. The interface table and the versioned structs must also match byte for byte, with no compiler to check them. |
+| `bindgen` at build time | No gain over C: it also needs the headers at build time, and the proven code would be rewritten in unsafe Rust. |
+| ONNX Runtime's QNN execution provider | Rejected in phase 2. It needs a different ONNX Runtime in the app, replacing sherpa-onnx's CPU build. The residual stream would still cross to the CPU between the 44 calls. Spill-fill sharing across contexts is QNN's own feature. |
+
+### Shape (proposed)
+
+**Files in Cast:**
+- `src/ranker/htp/bridge.c` and `bridge.h`: the C core.
+- `src/ranker/htp.rs`: the Rust shell.
+- `build.rs`: compiles the C core only when the `htp` feature is on, the target is `aarch64-linux-android`, and `QNN_SDK_ROOT` names the SDK. Otherwise it fails with a clear message.
+- A default build (Mac, CI, the CPU path) is unchanged and needs no SDK.
+
+**The C core:** the runner's code with its control flow kept and only its I/O changed.
+- **What it does:**
+  - `dlopen`s `libQnnHtp.so`, `libQnnSystem.so` and the system's `libcdsprpc.so`;
+  - loads a bucket's contexts as one spill-fill group;
+  - registers the rpcmem buffers;
+  - runs one scene: CPU embedding and norms, 44 HTP calls, residual adds;
+  - returns `h[:n]` as fp32, `[n, 768]`.
+- **What changes from the runner:**
+  - every `die()` becomes an error code with a message;
+  - nothing is printed and nothing exits;
+  - the QNN interface is accepted by its major version (2) and a minimum minor version, instead of the compiled headers' minor version;
+  - the platform's HTP architecture is read and must be v73.
+- **Its API, about eight functions:** `open`, `load_bucket`, `unload_bucket`, `encode`, `vote(burst | release)`, `close`, `build_id`, `last_error`.
+
+**The Rust shell:**
+- shares everything before the model with the CPU path: rules first, the roster, the scenes, the tokenizer and the facts;
+- picks the smallest bucket that holds each scene;
+- runs `heads.onnx` through `ort` (`PreferCPU`) on `h[:n]` with the pooling inputs the CPU path already builds;
+- applies the softmax, then the threshold **0.974**.
+- `ranker.rs`'s `score()` becomes a choice between two backends, CPU (the fp32 graph) and HTP (the bridge plus `heads.onnx`), each with its own threshold.
+
+**The profile:**
+- **Id:** `en-speaker-ranker-v1-htp`, a second entry in `describe`, listed on every build so the capability document does not change between builds. Without the `htp` feature, or on a device without a v73 HTP, it returns `unsupported`.
+- **The attribution artifact** records which profile ran.
+- **No fallback to the CPU inside Cast** (decided): the app chooses the path.
+
+**Assets, granted and SHA-pinned like the CPU path's.** This is the NPU pack: 589,121,017 bytes, without the CPU path's 603 MB graph.
+
+| Asset | Bytes |
+|---|---|
+| `branches_T1024.bin` | 127,102,976 |
+| `branches_T1536.bin` | 147,107,840 |
+| `branches_T2048_p0.bin` … `p3.bin` | 34,373,632 / 41,271,296 / 34,476,032 / 41,197,568 |
+| `emb.f32` | 154,730,496 |
+| `norms.f32` | 138,240 |
+| `manifest.txt` | 257 |
+| `heads.onnx` | 6,589,713 |
+| `tokenizer.json` (shared with the CPU path) | 2,132,967 |
+
+**The QAIRT runtime**, shipped in the APK (decided "bundle them"):
+- **The app:**
+  - pins the four 2.44 libraries in Kotlin;
+  - writes `store/profiles/en-speaker-ranker-v1-htp.json` in the shape Voice already uses;
+  - sets `ADSP_LIBRARY_PATH` to its `nativeLibraryDir` plus the vendor DSP folders, once, when the import process starts.
+- **Cast:**
+  - re-hashes the four libraries against its own pins, because the contexts only run with that exact runtime;
+  - checks QNN's build id (`2.44.0.260225`);
+  - checks that `ADSP_LIBRARY_PATH` lists the libraries' folder.
+- `libcdsprpc.so` is the phone's own and is not shipped.
+
+**Memory: bucket swapping.**
+- **Resident set:** either {1,024, 1,536} or {2,048}.
+- **Order within a call:** inside one `cast.attribute` call (a chapter), scenes run grouped by bucket, with the 2,048 scenes last. Decisions still come out in span order.
+- **Swapping back:** lazily, when the next call needs 1,024 or 1,536. So each chapter that holds a 2,048 scene costs one round trip of about 2.05 s (0.95 s + 1.1 s, load times measured in phase 2; the unload time is unknown).
+- **Worst case on the check books:** 6 round trips in Pride and Prejudice, about 12 s against about 51 s of scenes.
+- **To measure as an alternative:** stream the 2,048 bucket's four parts one at a time next to the resident set. Unknown whether one part fits beside the other two buckets.
+
+**Power:**
+- The runner's burst vote (DCVS off, maximum voltage corners, maximum RPC polling) is held only during an attribute call, and released at its end so the DSP is not pinned between chapters.
+- One CPU thread, as measured.
+- Android's performance hints only if the in-app CPU part turns out slow.
+
+**Errors** (Cast's existing codes):
+
+| Cause | Code | Retryable |
+|---|---|---|
+| No runtime config, no `htp` feature, not v73, `ADSP_LIBRARY_PATH` missing the folder | `unsupported` | no |
+| A runtime library or model asset off its pin, or a wrong build id | `integrity_failure` | no |
+| The HTP refuses a context for memory | `resource_exhausted` | yes |
+| Any other QNN or ONNX Runtime error | `model_inference` | no |
+
+**Lifetime:**
+- one bridge per process, behind the same `Mutex` as the CPU model;
+- cancellation checked between scenes (about 0.3 s each);
+- `unload_ranker_model` frees the contexts, the rpcmem buffers and the power vote.
+
+### How the bridge is checked (proposed)
+
+1. **Default build:** `cargo fmt --check`, clippy and `cargo test --locked` pass, with `describe` at five entries.
+2. **Android build with `htp`:**
+   - it links;
+   - `readelf -d` shows no `libQnn*` among its needed libraries;
+   - its segments keep the 16 KB alignment.
+3. **On the phone,** with fix 1's contexts pushed again (the phone folder holds the g-split ones now), replaying the chain warm with `ranker_replay`:
+   - every scene's logits equal `work/htp/phone/out/fix1-w-percentile/logits.bin`, bit for bit, or else within 1e-5 with the cause named;
+   - the answers at 0.974 equal fix 1's phone answers on all 733 lines of the harness book and all 2,873 of The Age of Innocence;
+   - The Age of Innocence exercises the 2,048 swap (3 scenes).
+4. **Speed and memory:**
+   - per line within 10% of 11.7 ms;
+   - VmHWM and the fall in MemAvailable;
+   - the number of swaps and their time.
+5. **Errors:**
+   - the runtime config removed gives `unsupported`;
+   - a flipped byte in a context gives `integrity_failure`;
+   - after `unload`, MemAvailable recovers.
+
+### Unknown
+
+- **Whether 2.52's headers drive 2.44's libraries.** Proposed: build against 2.52 with the version check relaxed, and let step 3's bit-for-bit check decide. If it fails, re-downloading 2.44 needs the owner's approval (file, source, size).
+- **Where the shipped bytes come from.** The 2.44 libraries to ship would be pulled back from the phone, where `adb push` wrote them byte for byte. They are not on the Mac any more.
+- **Packaging the Hexagon skel:** whether Android's packaging extracts it from `jniLibs/arm64-v8a` and the app's strip step leaves it alone. If not, it ships as an asset copied to the app's files.
+- **In the app:**
+  - the speed without spinning threads;
+  - energy and heat under the burst vote;
+  - memory next to Voice or the Qwen profile.
+- **Licence:** whether context binaries in a separately installed pack count as "incorporated in Your software application". Still not settled; the libraries themselves ship in the APK.
+- **Other phones:** each HTP generation needs its own context binaries. Only v73 (this phone) is built.
+
+### Proposed order of work
+
+Each step is a checkpoint, reported with its tests.
+
+1. The C core and `build.rs` in Cast's worktree, built for Android against 2.52's headers. Then the bit-for-bit check of the residual stream, through a small example run on the phone.
+2. The Rust shell and the profile, then checks 3–5 on the phone with `ranker_replay`.
+3. A Cast commit (version 1.3.0) when the owner asks.
+4. The app: QAIRT libraries in `jniLibs`, the runtime config, `ADSP_LIBRARY_PATH`, the NPU pack and the path choice. That is a separate step in `whisperbook-android`, each commit bumping the app version.
