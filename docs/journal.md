@@ -995,3 +995,26 @@ Mean KL in the same order:
 - publish the DLC?
 - which phones get the GPU pack?
 - the GPU's peak memory.
+
+## A 2,390-page PDF on the NPU, in the app: 2026-11-20
+
+**What:** the owner's "benchmark the book … it takes time then it breaks, use the NPU for this one".
+- The NPU pack was imported again from its ZIP.
+- The app's Try again re-ran the owner's import of their private 2,390-page omnibus PDF.
+- New script: `bench/android/watch_import.sh`.
+
+**Measured:**
+- **Result:** "Book ready" in 9 min 44 s, with no break.
+- **Time split:**
+  - about 3 min 44 s for segmentation and mentions over 36 chapters;
+  - about 6 min for the first chapter's attribution.
+- **Peak:** 1.89 GB.
+- **Heat:** the phone reached thermal status 3 ("severe") at 8 min 55 s, with the battery at 42 °C.
+
+**Found:**
+- **Chapter detection:** the first chapter holds 77% of the book's blocks (3.74 M characters). The import attributes it in one Cast call.
+- **Crash records:** `:preparation` ran out of memory 5 times at 16:49. Each time it was in the conductor's artifact verification (`decode_verified_json` into `serde_json::Value`), and the same library ships in 1.4.0.
+
+**Proposed, not measured:** on the CPU path, that one call would pass the import worker's 660 s limit. The owner's import ran there, because their library held only the CPU pack.
+
+**Next:** this book's preparation stage, with the native timings on, when the phone is free.

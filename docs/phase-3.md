@@ -979,3 +979,65 @@ Each step is a checkpoint, reported with its tests.
 - publish the DLC?
 - keep Qualcomm SoCs as the GPU pack's phones?
 - the GPU's peak memory (1.6 GB) against the CPU path's 1.3 GB on phones with less RAM. Loading from a GPU context binary may lower it; not measured.
+
+## A 2,390-page PDF in the app, on the NPU (2026-11-20, owner: "benchmark the book … it takes time then it breaks, use the NPU for this one")
+
+**Setup:**
+- **Phone and app:** the Nothing Phone (3) (SM8735), app 1.4.0 (code 22).
+- **Why the owner's import ran on the CPU:** their library held only the CPU ranker pack, so that import routed there. It reached `cast.attribute` after about 4 min, with a 1.40 GB peak. It was then stopped.
+- **The NPU pack:** imported again from its ZIP (`7356040d…`) through `RankerAcceptanceTest#provisionRankerPacks`.
+- **The run:** the app's own **Try again** restarted the import on the NPU.
+- **Watching:** `bench/android/watch_import.sh` sampled every 10 s. The raw files are in `work/phase3/app/amber-npu-1/`.
+- **The book:** the owner's private PDF, a series omnibus: 10.1 MB, 2,390 pages, English. It is not in git.
+
+**Measured, one run** (`:import` process start and exit from ActivityManager; phases ±10 s):
+
+| | |
+|---|---|
+| Text ready (`document.prepare`) | within 15 s |
+| Segmentation and mentions, 36 chapters | done at 3 min 44 s |
+| First chapter's attribution (`cast.attribute`, one Cast call) | about 6 min |
+| **Start to "Book ready"** | **9 min 44 s** (583.8 s) |
+| Peak memory, `:import` | 1.89 GB (VmHWM 1,889,852 kB) |
+| Phone `MemAvailable` | 9.2 GB at the start, 5.3 GB at the lowest |
+| Thermal status | 1 at 4 min 46 s, 2 at 7 min 53 s, **3 ("severe") at 8 min 55 s** |
+| Battery | 34.0 → 42.0 °C |
+
+- **Profile:** the book was imported with `en-speaker-ranker-v1-htp`.
+- **Chapters:** 36, of which the first is attributed and 35 wait for preparation.
+
+**Found: the first chapter is three quarters of the book.**
+- **Chapter 0:** chapter detection named it "Document". It has:
+  - 30,815 of 39,923 blocks (77%);
+  - 3.74 M of 4.73 M characters (79%).
+- **The other 35:** scattered "Chapter N" headings, with numbers out of order and repeated. Most of the PDF's chapter headings were not recognised.
+- **Artifact sizes:**
+  - chapter 0's segmentation is 10.4 MB of the book's 13.7 MB, and its attribution 9.2 MB;
+  - the median chapter's segmentation is 74 KB.
+- **Consequence:** the import attributes that chapter in one Cast call.
+
+**Why it breaks. Evidence, not reproduced in this run:**
+
+1. **The CPU path would hit the import's 660 s limit (proposed, not measured).**
+   - The import worker gives each Cast call 660 s (`NativeDeadline` in `ImportService.kt`), then stops with "cast preparation exceeded 660 seconds".
+   - The NPU needed about 6 min of that for chapter 0.
+   - Through Cast, the CPU ranker ran 6.3× slower than the NPU (The Age of Innocence: 498.4 s against 79.6 s).
+   - If the ranker dominates this call, the CPU path would need well over 660 s. **Unknown:** the ranker's share of the 6 minutes, because the app's native timing log was off.
+2. **Preparation after the import ran out of memory (crash records; the book is not identified).**
+   - At 16:49–16:50 the app's `:preparation` process aborted 5 times with `Scudo ERROR: internal map failure (error desc=Out of memory)`.
+   - Every backtrace runs `Conductor::command_bounded` → `authority::apply` → `VerificationSession::root` → nested `reference`/`value` → `Store::json_seeded` → `decode_verified_json`. It fails parsing an artifact into a `serde_json::Value` (`BTreeMap::insert`).
+   - The conductor library is unchanged in 1.4.0: the same functions at the same offsets.
+   - This session ran nothing on the phone at 16:49. The records don't name the book.
+3. **Unknown cause:** at 23:05:47 `:preparation` died by SIGKILL with no crash record, 2 s before the app was swiped away.
+
+**Also seen:** after a force-stop, the app kept showing "Understanding character speech" with a Stop button, although no import process was running. This came from the force-stop for provisioning. A worker killed by the system may show the same; not checked.
+
+**Not run:**
+- this book's preparation stage (opening it, the first take). The owner was using the phone, and that stage is the one that ran out of memory;
+- the CPU path to its end.
+
+**Next:**
+- run the preparation stage on this book with the watcher, when the phone is free;
+- first, put `files/verification/native-timing.enabled` in place so the stage timings are logged.
+
+The chapter detection and the conductor's memory sit outside Cast. They belong with the long-book work.
