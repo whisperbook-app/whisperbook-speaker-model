@@ -1311,3 +1311,18 @@ The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
 - **Bound check:** a device test with a long book's closure shape fails at 256 entries (404 needed) and passes with the new bound. That bound was not yet measured on the phone: the phone was in use.
 
 **Measured, the next blocker:** the contiguous ready passages stopped at 37. The 38th is a punctuation-only utterance (`?` and a closing quote, cut off by Cast after an ellipsis) that Voice refuses. Preparation went on past it, but playback cannot. `voice-timing` found 138 such utterances in this book. The proposed fix, not done: never send text without a letter or digit to Voice, and treat it as a silent gap.
+
+**1.5.4 on the phone, both parts** (owner: "yes"):
+- **Conditions:** unlocked, screen on and charging, battery 59% → 61%, prime core averaging 2.5 GHz. The earlier runs were at the lock screen, not charging.
+- **Run:** 53 recordings in 8 min 35 s, **9.7 s per recording**, against 27 s (1.5.3) and 22 s (hash cache only).
+- **App grants:** **0.027 s** per call, down from 3.0 s.
+- **App closures:** **0.012 s** per call.
+- **The rest of the time per recording:**
+  - `voice.synthesize` 3.9 s (40%);
+  - `voice.prepare` 2.8 s (29%);
+  - two Conductor `command_bounded`, 1.2 s each (25%);
+  - `voice.timing` 0.9 s (9%).
+- **Not like for like:** the screen and charging differ from the earlier runs. The per-call grant and closure cost (100 times lower) is the comparison that does not depend on CPU state.
+- **Then preparation stopped:** at 8 min 35 s it reached the punctuation-only utterance and ended in `limit_exceeded: Empty or oversized utterance`. The test failed on that error, so its `preparation-rate.json` was not rewritten.
+- **Errors otherwise:** no `revision_conflict` and no crash.
+- **What this means:** the punctuation-only utterance does not just stop playback; it stops preparation of the book.

@@ -1098,4 +1098,9 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - **The bound:** shown by a device test, not yet on the phone, which was in use.
 - **Contiguous playback stops at a punctuation-only utterance** that Voice refuses: 138 of them in this book.
 
-**Next:** measure 1.5.4 on the phone when it is free.
+**1.5.4 on the phone, both parts** (owner: "yes"; screen on and charging this time):
+- **App grants:** 0.027 s per call instead of 3.0 s.
+- **Per recording:** 9.7 s, of which synthesis is 3.9 s, `voice.prepare` 2.8 s, Conductor 2.4 s and timing 0.9 s.
+- **Then preparation stopped** on the punctuation-only utterance (`limit_exceeded`). It stops preparation, not just playback.
+
+**Next:** never send letterless text to Voice; treat it as a silent gap.
