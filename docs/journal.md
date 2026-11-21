@@ -1032,3 +1032,33 @@ Mean KL in the same order:
 **Reading:** the conductor decodes the book's 9–25 MB artifacts into `serde_json::Value` trees, in two workers at once. It exhausts the allocator's per-size regions, then the kernel's mapping limit. The phone's RAM is not what runs out.
 
 **Next:** this belongs with the long-book work: the chapter split, and the conductor's verification memory.
+
+## The long-book fixes together, 2026-11-21
+
+**What:** the owner's "Yes, combine them". App 1.5.1 (`17a572c`, branch `integrate/long-book-1.5.1`) combines:
+- the listening-session feature (app 1.5.0);
+- Conductor 1.4.2;
+- Document 1.5.0;
+- Voice 1.1.1.
+
+The three libraries were rebuilt from their commits.
+
+**Measured, emulator** (Cast off):
+
+| | 1.4.1 | 1.5.1 |
+|---|---|---|
+| Import | 735–840 s | 303 s |
+| First take | 28.3 s | 17.7 s |
+| Preparation peak | 2.28 GB | 1.17 GB |
+
+The web-address passage passes. 12 minutes of listening ran with no revision conflict and no crash.
+
+**Measured, phone** (NPU ranker):
+- **Import:** 32 min 14 s. Almost all of it was 201 × 2 Cast calls of about 4.5 s each.
+- **First take:** ready in 58.0 s and heard. On 1.4.0, preparation ran out of memory.
+- **Preparation peak:** 1.16 GB.
+- **Errors:** none.
+
+**Proposed, not measured:** the slow phone import is mostly screen-off CPU limits, since Document's single-call stages also ran 10 times slower than on the emulator.
+
+**Next:** rerun the phone import with the screen on, when the owner can spare the phone.

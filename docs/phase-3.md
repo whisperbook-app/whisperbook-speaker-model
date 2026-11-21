@@ -1095,3 +1095,69 @@ The chapter detection and the conductor's memory sit outside Cast. They belong w
   - the chapter detection that put 79% of the text in one chapter;
   - a conductor that holds whole artifacts as `serde_json::Value` while verifying.
 - **Unknown:** whether a correct chapter split alone keeps preparation under the limit. The reading book (25.4 MB) is decoded whatever the chapters.
+
+## The long-book fixes together: app 1.5.1 on the emulator and the phone (2026-11-21, owner: "Yes, combine them")
+
+Four side sessions fixed what the omnibus exposed, each on its own branch, none pushed or merged:
+- Conductor 1.4.2 `9e6c826`: a book's stored state no longer holds its reading.
+- Document 1.5.0 `71a0c46`: short lines that come back far apart are not running headers; 674 lines of this book come back.
+- Voice 1.1.1 `cbfbb7f`: times a sentence with a period inside a word (the front matter's web address); verifies without decoding whole trees.
+- App 1.5.0 `8efd9f4`: a long book prepares about an hour of chapters by default, offers the next set (Prepare / Not now), and shows progress in the import and preparation notices.
+
+App 1.5.1 (`17a572c`, branch `integrate/long-book-1.5.1`, worktree `wb-worktrees/android-long-book-combined`) puts them together:
+- New imports pin Document 1.5.0.
+- The three libraries were rebuilt here from those commits.
+- Document and Voice match their sessions' bytes. Conductor differs only by the toolchain path compiled in: rebuilt from that session's path, it matches exactly.
+- Unit tests: 190 pass. Lint: 0 errors.
+
+**Measured, emulator** (`Wisper_API_36`, 8 GB, Cast off, same AVD as the 1.4.1 numbers):
+
+| | 1.4.1 | 1.5.1 |
+|---|---|---|
+| Import | 735–840 s | **303 s**: chapters 1–4 chosen and attributed, 197 pending |
+| First take ready | 28.3 s | **17.7 s**, heard to its end |
+| `:preparation` peak | 2.28 GB | **1.17 GB**, 3,614 mappings |
+| Web-address passage | refused | passes |
+
+- **12 minutes of listening in the reader:**
+  - 77 passages prepared, about 9.7 s each;
+  - playback reached the first chapter's story, then waited for the next line;
+  - no `revision_conflict`, `unsupported_timing`, crash or ANR;
+  - preparation peak 1.43 GB.
+
+**Measured, phone** (Nothing Phone (3), SM8735, NPU ranker `en-speaker-ranker-v1-htp`, screen off and dozing for most of the run, battery not charging):
+
+| | 1.4.0 (2026-11-20) | 1.5.1 |
+|---|---|---|
+| Chapters | 36, the first with 77% of the blocks | 201; chapters 1–4 chosen, chapter 1 attributed at import |
+| Import | 9 min 44 s | **32 min 14 s** |
+| `:import` peak | 1.89 GB | 1.70 GB |
+| Preparation | out of memory in 9–10 s | **first take ready in 58.0 s**, heard to its end |
+| `:preparation` peak | 3.72 GB, 66,134 mappings | **1.16 GB**, 4,618 mappings |
+
+- **Where the phone's import time went** (native timings):
+  - `cast.segment`: 201 calls, 860 s, 4.3 s each;
+  - `cast.mentions`: 201 calls, 945 s, 4.7 s each;
+  - `document.extract` and `document.prepare`: 43 s each;
+  - `cast.attribute` (chapter 1): 8.5 s.
+- **The emulator ran the same stages 6–10 times faster:**
+  - segment and mentions: 0.69 s per call;
+  - extract: 4.2 s;
+  - prepare: 6.6 s.
+- **Thermal and CPU:** thermal status stayed at 0. The import process averaged about 25% of a core.
+- **Errors:** no `revision_conflict`, `unsupported_timing` or crash on the phone.
+
+**Proposed, not measured:** two causes for the slow phone import.
+1. Most of the gap is the dozing phone's CPU limits on the worker, not the work itself: even Document's single-call stages ran 10 times slower than on the emulator.
+2. Segment and mentions carry a fixed cost per call that 201 chapters multiply.
+
+A rerun with the screen on (or charging) would separate the two.
+
+**Unknown:**
+- The prompt and the notices on the phone.
+- Preparation past the first take on the phone. The test harness stops the app after the first take, and the reader was not driven on the owner's phone.
+- The GPU and CPU ranker paths.
+
+**State:**
+- The phone runs app 1.5.1 with its data kept. The staged PDF copy was removed from the app's files.
+- The emulator `emulator-5554` runs 1.5.1, and its books are now written by Conductor 1.4.2.
