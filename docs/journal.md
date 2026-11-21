@@ -1086,4 +1086,11 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - **Outputs:** identical on both devices, with ids mapped.
 - **Memory:** the `:import` peak rose to 1.71 GB on the emulator and 1.42 GB on the phone. The cause is not measured.
 
-**Next:** the import is now mostly Document's extract and prepare.
+**The import is now mostly Document's extract and prepare.**
+
+**Passages on the phone** (owner: "Yes, measure it"; app 1.5.3 `d09c510`, 15 min at the lock screen):
+- **Ready:** 31 passages, 102.5 s of audio.
+- **Rate:** about 27 s to prepare each passage of about 3.3 s of audio.
+- **Where the time goes:** in the windowed chapter, 57% is the app re-hashing the book's large files for each operation's grants and closures (3.0 s a call). Synthesis takes 18% (4.9 s a passage, slower than real time by itself), Voice prepare and timing 16%, and Conductor commands 10%.
+
+**Next:** keep the app's verified digests per process, keyed by file identity, as Cast 1.5.2 does.

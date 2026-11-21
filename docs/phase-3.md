@@ -1261,3 +1261,35 @@ The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
 - The Cast stages take about 17 s together.
 
 **Not explained:** the higher `:import` peak, +0.57 GB on the emulator at the attribution step. A likely candidate is the kept reading book, but that was not measured.
+
+### How fast passages get ready on the phone (owner: "Yes, measure it")
+
+**Method:** app 1.5.3 (`d09c510`) adds an opt-in test, `measurePreparationRateOfExplicitLargeBook`, that prepares the measured book for N minutes with nothing playing. It ran on the phone for 15 minutes:
+- the omnibus imported with 1.5.2, NPU ranker;
+- lock screen, woken every 15 s;
+- battery at 48%, not charging.
+
+**Measured:**
+- **Ready:** 31 passages, 102.5 s of audio. The first was ready at 48 s.
+- **Rate:** after the first, about **27 s of preparation per passage of about 3.3 s of audio**, roughly 8 times slower than listening.
+- **Chapter 1** (8 passages, whole-script mode): about 7 Conductor `observe` calls per passage, at 2.1 s each.
+- **Between chapters:** chapter 2 was attributed in `:import` (12.3 s on the NPU), then preparation restarted.
+- **Chapter 2** (23 passages, windowed), the `:preparation` worker's time:
+
+| | Calls | Each | Share |
+|---|---|---|---|
+| App `grants` (`operationGrants`) | 71 | 3.0 s | 34% |
+| App `closure` | 47 | 3.0 s | 23% |
+| `voice.synthesize` | 23 | 4.9 s | 18% |
+| `voice.prepare` | 24 | 3.3 s | 12% |
+| Conductor `command_bounded` | 48 | 1.3 s | 10% |
+| `voice.timing` | 23 | 1.0 s | 4% |
+
+- **The app's grant discovery hashes the whole file for every reference it resolves** (`NativeComposition.objectFile`, `GrantDiscovery.discover`). Child references are cached, digests are not, so each operation re-hashes about 65 MB: reading book, raw book, source and candidates. This is the Cast pattern again, one layer up.
+- **Synthesis alone is slower than real time:** 4.9 s for about 3.3 s of audio.
+
+**Proposed, not measured:**
+- The app keeps verified digests per process, keyed by the file's identity, as Cast 1.5.2 does. That removes most of the 57%.
+- The Voice and Conductor per-call costs (4.3 s and 1.3 s per passage) are the next layer.
+- Even with no overhead, synthesis on this phone stays about 1.5 times slower than listening. A listening session therefore needs its chapters prepared ahead, which is what the 1.5.0 listening-session default is for.
+- The lock screen and dozing likely slowed all of this, as they halved the import before. The screen-on rate is unknown.
