@@ -1161,3 +1161,26 @@ A rerun with the screen on (or charging) would separate the two.
 **State:**
 - The phone runs app 1.5.1 with its data kept. The staged PDF copy was removed from the app's files.
 - The emulator `emulator-5554` runs 1.5.1, and its books are now written by Conductor 1.4.2.
+
+### The phone import again, screen on (owner: "Yes, phone is free")
+
+The same test on the same phone and app, with the screen kept awake. It was already awake; the sampler woke it 0 times out of 66 checks. Battery 64% → 57%, not charging. A sampler recorded the import worker's cpuset and the CPU clocks every 15 s.
+
+| Phone, NPU ranker, 1.5.1 | Screen off (dozing) | Screen on |
+|---|---|---|
+| Import | 32 min 14 s | **14 min 31 s** |
+| `cast.segment`, 201 calls | 4.28 s each | **2.05 s** each |
+| `cast.mentions`, 201 calls | 4.70 s each | **2.05 s** each |
+| `document.extract` / `document.prepare` | 43.2 s / 43.3 s | **8.9 s / 10.7 s** |
+| `cast.attribute`, chapter 1 | 8.5 s | 7.3 s |
+| First take ready | 58.0 s | 57.8 s, heard |
+| `:import` / `:preparation` peak | 1.70 / 1.16 GB | 1.16 / 1.16 GB |
+
+- **With the screen on:**
+  - the worker sat in the vendor's `nt_foreground` cpuset with all 8 CPUs allowed;
+  - the prime core averaged 2.9 GHz across the samples;
+  - thermal status stayed at 0, with the battery at 34 °C at most.
+- **Errors:** no `revision_conflict` and no crash.
+- **Screen off roughly doubles the import here.** The cpuset with the screen off was not recorded, so why it is slower is unknown.
+- **What remains is a fixed Cast cost per chapter.** About 2 s per segment call and per mentions call, even for small chapters, adds up to 824 s of the 871 s across 201 chapters. The emulator runs the same calls in 0.69 s.
+- **Proposed, not measured:** each call reloads or re-verifies whole-book inputs, the pattern Conductor 1.4.2 removed. Profiling one `cast.segment` call would confirm or refute it.

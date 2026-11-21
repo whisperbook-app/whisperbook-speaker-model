@@ -1061,4 +1061,12 @@ The web-address passage passes. 12 minutes of listening ran with no revision con
 
 **Proposed, not measured:** the slow phone import is mostly screen-off CPU limits, since Document's single-call stages also ran 10 times slower than on the emulator.
 
-**Next:** rerun the phone import with the screen on, when the owner can spare the phone.
+**Rerun with the screen on** (owner: "Yes, phone is free"):
+- **Import:** 14 min 31 s instead of 32 min 14 s.
+- **Cast segment and mentions:** 2.05 s per call instead of 4.3–4.7 s.
+- **Document's steps:** about 4 times faster.
+- **First take:** unchanged at 57.8 s.
+
+Screen-off throttling explains about half the import time. Most of the rest is a fixed Cast cost of about 2 s per call, which 201 chapters multiply.
+
+**Next:** profile one `cast.segment` call to find that fixed cost.
