@@ -1108,4 +1108,9 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - Each "leave out" is a Conductor `correct` command that took 381 s and 424 s on the phone.
 - Preparation made only 8 recordings in 15 minutes.
 
-**Next:** profile the Conductor's `correct` on a long book.
+**The Conductor's `correct`, profiled on the phone** (owner: "Yes, profile it"):
+- **Duration:** one "leave out" correction took 420 s.
+- **Where:** 75% in `authority::place`, which for each of about 40,000 reading blocks scans the whole source map, and the raw blocks, by comparing `block_id` strings. JSON indexing took 33% and `memcmp` 33%.
+- **Fix, proposed:** index both maps by `block_id` once per call.
+
+**Next:** fix `place` in the Conductor.

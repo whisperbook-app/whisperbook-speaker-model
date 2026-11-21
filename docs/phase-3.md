@@ -1348,3 +1348,31 @@ The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
 - On a long book, the Conductor's handling of a correction does work in proportion to the whole book. Conductor 1.4.2 decodes the reading tree for corrections and their text projection, but decoding alone should take seconds, not minutes, so something else is involved.
 - With 138 letterless passages in this book, leaving each out this way would cost hours.
 - Profiling one `correct` on the phone would show where the time goes.
+
+### Where a "leave out" correction's 7 minutes go (owner: "Yes, profile it")
+
+**Method:**
+- The system `simpleperf` recorded the app's processes on the phone (app 1.5.6, Conductor 1.4.2 `9e6c826`, which ships with its symbol table) for 14.5 min during the opt-in preparation test. Frame-pointer call graphs, 200 Hz, 196,890 samples.
+- The run reached one letterless passage. Its `correct` command took **420 s** (18:10:26 → 18:17:27) on thread 24987, which logged `Left out passage`.
+- Every other Conductor command in the run took 0.9–1.4 s.
+
+**Measured** (thread 24987, 51% of the app's samples, inclusive):
+
+| | |
+|---|---|
+| `Conductor::command_bounded` → `authority::apply` | 84.5% |
+| └ `authority::place`: placing the correction's anchor in the reading | **74.9%** |
+| └ `serde_json` `Index::index_into` (`m["block_id"]`, `b["block_id"]`) | 33.5% |
+| └ `memcmp` (comparing those ids) | 32.8% |
+| └ `Value::eq` | 7.8% |
+
+The rest of the thread's time was Voice work (14%, including `Store::verify_tree`, 5.8%) and Conductor verification (4%).
+
+**Why** (`whisperbook-conductor` `src/authority.rs`, `place`):
+- For every reading block (39,561 here) without a single direct source range, `place` scans the reading's whole `source_map` for that block's entries.
+- For each entry it searches the raw book's blocks linearly for its `raw_block_id`.
+- Most PDF blocks join several lines, so most blocks take that path: quadratic in the book's blocks.
+
+**Proposed, not measured:**
+- Index `source_map` by `block_id` and the raw blocks by `block_id` once per call, or start from the blocks whose source ranges can contain the anchor.
+- That should bring a correction on this book down to seconds, and would help any correction on a long book, the reader's own included.
