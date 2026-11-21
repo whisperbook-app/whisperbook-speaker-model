@@ -1075,4 +1075,15 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - Two-thirds of the cycles are in Scudo's allocator.
 - Nothing is cached between calls. The app sends the whole book on each of the 402 calls.
 
-**Next:** Cast should verify from bytes and keep verified inputs per process, as Conductor 1.4.1 and 1.4.2 do.
+**Cast 1.5.2** (`a08621c`; app 1.5.2 `7760d02`; owner: "Yes, fix Cast"): a process now verifies a book's inputs once, and keeps them while the files are unchanged and granted.
+
+| | Before | After |
+|---|---|---|
+| Emulator import | 303 s | **33 s** |
+| Phone import, NPU | 14 min 31 s | **52 s** |
+| Segment / mentions per call, phone | 2.05 s | 26–30 ms |
+
+- **Outputs:** identical on both devices, with ids mapped.
+- **Memory:** the `:import` peak rose to 1.71 GB on the emulator and 1.42 GB on the phone. The cause is not measured.
+
+**Next:** the import is now mostly Document's extract and prepare.

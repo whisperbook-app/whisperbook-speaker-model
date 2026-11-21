@@ -1223,3 +1223,41 @@ The same test on the same phone and app, with the screen kept awake. It was alre
 - **The expected gain:** if verification were near-free, the 905 s of segment and mentions would fall to the rules' own work. That is unmeasured, but under 1.5% of the profile.
 
 The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
+
+### Cast 1.5.2: a book's inputs verified once per process (owner: "Yes, fix Cast")
+
+**What changed:**
+- Cast `a08621c` (1.5.2, branch `fix/cast-input-cache`, worktree `wb-worktrees/cast-input-cache`, cut from `2fb0422`):
+  - An artifact this process verified, with its whole closure, counts as verified for later invocations. Every member must still be granted to the invocation at hand, and its file must be unchanged: same device, inode, length, mtime and ctime, checked with one `stat` per member.
+  - A changed or replaced file is read and verified in full.
+  - The validated, indexed reading book is kept: two books per process, within 512 MiB.
+  - Public reads still re-verify.
+- Host tests: 106 pass (1 ignored). Three are new:
+  - 36 chapter calls read the book once;
+  - a reused book still needs every grant and an unchanged file;
+  - the per-process bound.
+- The library was built with `bench/cast/build_android.sh` (NPU and GPU paths), as 1.5.1 was: `cd2653ef…`, with the same exports.
+- App 1.5.2 `7760d02` ships it.
+
+**Measured:**
+
+| Omnibus import | Emulator, Cast off, 1.5.1 → 1.5.2 | Phone, NPU ranker, 1.5.1 → 1.5.2 |
+|---|---|---|
+| Import (test wall time) | 303 s → **33 s** | 14 min 31 s (screen on) → **52 s** (lock screen, woken every 15 s) |
+| `cast.segment`, 201 calls | 0.69 s → **0.014 s** each (first 1.20 s) | 2.05 s → **0.030 s** each (first 2.94 s) |
+| `cast.mentions`, 201 calls | 0.69 s → **0.011 s** each | 2.05 s → **0.026 s** each |
+| `cast.attribute` | 2.0 s → 0.96 s each (4 chapters) | 7.3 s → 3.1 s (chapter 1) |
+| `:import` peak | 1.14 → **1.71 GB** | 1.16 → 1.42 GB |
+| First take ready | 17.7 → 20.9 s | 57.8 → 49.3 s, heard |
+| `:preparation` peak | 1.17 → 1.19 GB | 1.16 → 1.16 GB |
+
+- **Same outputs:** artifact digests and the ids derived from them differ between two imports with different source names. Mapped through each book's mention sets, these are identical between Cast 1.5.1 and 1.5.2:
+  - on the emulator: 201 segmentations, 130,307 mentions, 25,410 candidates and 1,218 attribution decisions;
+  - on the phone: 201 segmentations, 130,289 mentions, 25,402 candidates and chapter 1's decisions.
+- **Errors:** no `revision_conflict` and no crash on either device.
+
+**Now the import is mostly Document:**
+- `document.extract` and `document.prepare` take 9 + 11 s on the phone.
+- The Cast stages take about 17 s together.
+
+**Not explained:** the higher `:import` peak, +0.57 GB on the emulator at the attribution step. A likely candidate is the kept reading book, but that was not measured.
