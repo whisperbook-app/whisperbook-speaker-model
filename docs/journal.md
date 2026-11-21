@@ -1103,4 +1103,9 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - **Per recording:** 9.7 s, of which synthesis is 3.9 s, `voice.prepare` 2.8 s, Conductor 2.4 s and timing 0.9 s.
 - **Then preparation stopped** on the punctuation-only utterance (`limit_exceeded`). It stops preparation, not just playback.
 
-**Next:** never send letterless text to Voice; treat it as a silent gap.
+**Merged with the punctuation fix** (app 1.5.6 `ac4a70f`; owner: "Yes merge them"):
+- On the phone, letterless passages are left out with no error.
+- Each "leave out" is a Conductor `correct` command that took 381 s and 424 s on the phone.
+- Preparation made only 8 recordings in 15 minutes.
+
+**Next:** profile the Conductor's `correct` on a long book.

@@ -1326,3 +1326,25 @@ The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
 - **Then preparation stopped:** at 8 min 35 s it reached the punctuation-only utterance and ended in `limit_exceeded: Empty or oversized utterance`. The test failed on that error, so its `preparation-rate.json` was not rewritten.
 - **Errors otherwise:** no `revision_conflict` and no crash.
 - **What this means:** the punctuation-only utterance does not just stop playback; it stops preparation of the book.
+
+### Merged with the punctuation fix: app 1.5.6 on the phone (owner: "Yes merge them")
+
+**The merge:**
+- `integrate/long-book-1.5.1` was fast-forwarded to `fix/unspeakable-passages` (`ac4a70f`, app 1.5.6, by `app-listening-sessions`).
+- That branch was cut from this branch's 1.5.4. It adds:
+  - 1.5.5: the bounded-command retry, renumbered from `70f5253`;
+  - 1.5.6: a passage with no letter or digit is left out with the line menu's "leave out" correction instead of being sent to Voice.
+- Native libraries: Cast 1.5.2, Conductor 1.4.2, Document 1.5.0, Voice 1.1.1.
+- 199 unit tests pass. Lint: 0 errors.
+
+**Measured on the phone** (15 min, unlocked, screen on, charging):
+- **No errors:** no `limit_exceeded`, `revision_conflict` or crash.
+- **Passages left out:** two letterless passages were left out (`Left out passage …: it has no letter or digit to read`).
+- **Slow:** only 8 recordings were made in 15 minutes. Contiguous ready passages stayed at 37.
+- **Cause, measured:** each "leave out" is one Conductor `correct` command, and those two took **381 s and 424 s**. Every other command took 1.1–1.3 s, and synthesis took 3.6–5.1 s, as before.
+- **In between:** between the two corrections, the worker prepared a passage every 9–10 s.
+
+**Proposed, not measured:**
+- On a long book, the Conductor's handling of a correction does work in proportion to the whole book. Conductor 1.4.2 decodes the reading tree for corrections and their text projection, but decoding alone should take seconds, not minutes, so something else is involved.
+- With 138 letterless passages in this book, leaving each out this way would cost hours.
+- Profiling one `correct` on the phone would show where the time goes.
