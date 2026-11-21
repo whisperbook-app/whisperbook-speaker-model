@@ -1093,4 +1093,9 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - **Rate:** about 27 s to prepare each passage of about 3.3 s of audio.
 - **Where the time goes:** in the windowed chapter, 57% is the app re-hashing the book's large files for each operation's grants and closures (3.0 s a call). Synthesis takes 18% (4.9 s a passage, slower than real time by itself), Voice prepare and timing 16%, and Conductor commands 10%.
 
-**Next:** keep the app's verified digests per process, keyed by file identity, as Cast 1.5.2 does.
+**App 1.5.4** (`21cbab8`; owner: "Yes, fix the app"): verified digests are kept per file identity, and the grant cache's bound is raised from 256 to 4,096 artifacts.
+- **On the phone, hash cache only:** 22 s per recording instead of 27 s, grants 2.3 s a call instead of 3.0 s.
+- **The bound:** shown by a device test, not yet on the phone, which was in use.
+- **Contiguous playback stops at a punctuation-only utterance** that Voice refuses: 138 of them in this book.
+
+**Next:** measure 1.5.4 on the phone when it is free.

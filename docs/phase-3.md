@@ -1293,3 +1293,21 @@ The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
 - The Voice and Conductor per-call costs (4.3 s and 1.3 s per passage) are the next layer.
 - Even with no overhead, synthesis on this phone stays about 1.5 times slower than listening. A listening session therefore needs its chapters prepared ahead, which is what the 1.5.0 listening-session default is for.
 - The lock screen and dozing likely slowed all of this, as they halved the import before. The screen-on rate is unknown.
+
+### The app stops re-reading a book's files on every operation (owner: "Yes, fix the app")
+
+**What changed:** app 1.5.4 `21cbab8` (branch `integrate/long-book-1.5.1`).
+- **`VerifiedObjects`:** a store object the process hashed is trusted while it is the same file, checked with one `Os.stat`.
+- **`GrantDiscovery`:** the adjacency cache holds 4,096 artifacts, up from 256, and 16,384 child references, up from 4,096. A 201-chapter book's candidates reach about 400 files.
+
+**Measured on the phone** (15 min at the lock screen, hash cache only, before the bound changed):
+
+| Windowed chapter 2 | Before | Hash cache only |
+|---|---|---|
+| Time per recording | 27 s | **22 s** |
+| Grants and closures, per call | 3.0 s | 2.3 s |
+
+- **Why the gain was small:** the hash was about a quarter of each walk. The rest was re-scanning evicted JSON, which the new bound targets.
+- **Bound check:** a device test with a long book's closure shape fails at 256 entries (404 needed) and passes with the new bound. That bound was not yet measured on the phone: the phone was in use.
+
+**Measured, the next blocker:** the contiguous ready passages stopped at 37. The 38th is a punctuation-only utterance (`?` and a closing quote, cut off by Cast after an ellipsis) that Voice refuses. Preparation went on past it, but playback cannot. `voice-timing` found 138 such utterances in this book. The proposed fix, not done: never send text without a letter or digit to Voice, and treat it as a silent gap.
