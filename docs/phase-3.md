@@ -1376,3 +1376,23 @@ The rest of the thread's time was Voice work (14%, including `Store::verify_tree
 **Proposed, not measured:**
 - Index `source_map` by `block_id` and the raw blocks by `block_id` once per call, or start from the blocks whose source ranges can contain the anchor.
 - That should bring a correction on this book down to seconds, and would help any correction on a long book, the reader's own included.
+
+### Conductor 1.4.3: corrections in seconds (owner: "Yes, fix it")
+
+**What changed:** Conductor `2230487` and `1438d37` (1.4.3, branch `fix/place-indexed`, worktree `wb-worktrees/conductor-place-indexed`, cut from main `9e6c826`).
+- `place` builds a source-map index by block id, and a raw-block index by id, once per call, on first need.
+- It keeps the source map's order and the first raw block of a duplicated id.
+- Errors are raised where they were.
+- New tests (`src/place_tests.rs`):
+  - equivalence with a frozen copy of 1.4.2's `place` over direct, mapped, cross-join, quote-fallback, ambiguous and unplaced anchors and the error cases;
+  - a 3,000-block book: 2.37 s before, 72 ms after (debug build).
+- 296 tests pass.
+- App 1.5.7 (`d4acd9f`) ships it, built with the app's toolchain (`2ed3c28b…`).
+
+**Measured on the phone** (opt-in test `measureLeaveOutCorrectionOfExplicitLargeBook`, through the reader's correction path):
+- a "leave out" took **3.0 s** and "read it too" **1.8 s**, both `attached`;
+- with 1.4.2, the "leave out" corrections during preparation took 381–424 s, on other passages of the same book.
+
+**15 minutes of preparation with 1.5.7:**
+- 94 recordings, about 9.4 s each, with no error;
+- no letterless passage was reached in that run.

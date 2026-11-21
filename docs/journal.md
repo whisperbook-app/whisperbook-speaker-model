@@ -1113,4 +1113,7 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - **Where:** 75% in `authority::place`, which for each of about 40,000 reading blocks scans the whole source map, and the raw blocks, by comparing `block_id` strings. JSON indexing took 33% and `memcmp` 33%.
 - **Fix, proposed:** index both maps by `block_id` once per call.
 
-**Next:** fix `place` in the Conductor.
+**Conductor 1.4.3** (`1438d37`; app 1.5.7 `d4acd9f`; owner: "Yes, fix it"):
+- `place` now indexes the source map and the raw blocks once per call.
+- On the phone a "leave out" correction takes 3.0 s and "read it too" 1.8 s, against 381–424 s before. Outputs match the frozen 1.4.2 form.
+- Preparation in 15 minutes: 94 passages, about 9.4 s each.
