@@ -1117,3 +1117,38 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 - `place` now indexes the source map and the raw blocks once per call.
 - On the phone a "leave out" correction takes 3.0 s and "read it too" 1.8 s, against 381–424 s before. Outputs match the frozen 1.4.2 form.
 - Preparation in 15 minutes: 94 passages, about 9.4 s each.
+
+## Phase 4 planned; steps 1 and 2: files checked once per process, 2026-11-21
+
+**What:** the owner's "plan the next phase and start implementing it and look for what we can do in parallel if we have room for it in memory, another option would be pipelining where we split the work over the cpu gpu and npu". The plan and everything below are in [phase-4.md](phase-4.md).
+
+**Measured first** (the phone's 1.5.7 run and a profile already on disk):
+- A recording takes 9.6 s for 3.4 s of audio: 0.35 s of audio per second of preparation.
+- One native call is in flight 90% of the time, on about one core of eight, with 5.8 GB of memory free.
+- The speech model is 12% of the preparation threads' cycles. Software SHA-256 is 33.5%. The rest is mostly re-reading and re-checking the book's JSON on every call.
+
+**So the plan is (proposed):**
+1. Voice checks a book's files once per process.
+2. The Conductor does the same.
+3. The app prepares the next passage while the last one's commands run.
+4. Two or three synthesis lanes.
+5. The next chapter is attributed on the NPU while speech goes on.
+6. Speech on the GPU only if the model is then more than half of a passage and the check is not met.
+
+**Done:**
+- **Voice `2098948`** (step 1) and **Conductor `f57c7d2`** (step 2, written by a parallel worker, read and re-tested here). Neither is pushed, and neither has a new version number.
+- **Apps 1.5.8 `4ae2c36` and 1.5.9 `806ea16`** swap in the two libraries, one at a time.
+- **Two tools here:** `bench/android/prep_rate.sh` runs the app's preparation test, and `bench/android/native_timing.py` reports where the time went and counts the audio from the takes.
+
+**Measured on the emulator** (the omnibus, 5 minutes of preparation):
+
+| | 1.5.7 | 1.5.8, Voice | 1.5.9, Voice and Conductor |
+|---|---|---|---|
+| One recording | 7.79 s | 2.01 s | **0.94 s** |
+| Audio per second of preparation | 0.43 s | 1.66 s | **3.67 s** |
+| The three Voice calls | 5.97 s | 0.56 s | 0.59 s |
+| A Conductor command | 1.05 s | 0.62 s | 0.069 s |
+
+No error in any run. Each library gives the outputs of the one it replaces, checked on the Mac.
+
+**Not measured:** the phone, where the model is slower than on the emulator. The runs wait for the owner's go-ahead.

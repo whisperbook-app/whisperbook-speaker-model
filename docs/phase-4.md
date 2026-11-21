@@ -1,0 +1,234 @@
+# Phase 4: passages ready faster than they are heard (started 2026-11-21)
+
+Phase 3 put the ranker in the app and made a long book import and prepare without breaking. Phase 4 is about speed after the import: **the phone must prepare audio faster than the owner listens to it.** Before this phase it made 0.35 s of audio per second of preparation.
+
+The owner asked for it on 2026-11-21: "plan the next phase and start implementing it and look for what we can do in parallel if we have room for it in memory, another option would be pipelining where we split the work over the cpu gpu and npu while minimizing context switches".
+
+Each statement is marked **measured**, **read** (from code), **proposed**, **decided** or **unknown**. Nothing here is decided yet: the plan is proposed, and steps 1 and 2 were done on the owner's "start implementing it". Per-step entries go in [journal.md](journal.md).
+
+## Where it stands (2026-11-21)
+
+| Seconds of audio per second of preparation | Emulator, 5 minutes | Phone, 15 minutes |
+|---|---|---|
+| Before: app 1.5.7 | 0.43 | 0.35 |
+| Step 1, Voice: app 1.5.8 | 1.66 | not run |
+| Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | not run |
+
+- **Steps 1 and 2 are written, committed in their repositories and measured on the emulator.** Nothing is pushed.
+- **The check below is not measured.** It is on the phone, and the phone runs wait for the owner's go-ahead.
+- **The emulator runs on the Mac's cores.** Its speech model takes 0.5 s a passage. On the phone the model's time is still an estimate, about 1.2 s.
+- **Next:** the phone runs with app 1.5.9, then step 3.
+
+**Open for the owner:**
+1. The phone runs: 15 minutes with the screen on, then 15 with it off.
+2. The check's numbers, below.
+3. The two-second rule. The Conductor change records a file only once its last change is two seconds old. Voice and Cast have no such rule. The three should agree.
+4. Release numbers. Voice `2098948` is still 1.1.1 and Conductor `f57c7d2` still 1.4.3.
+5. The `sha2-asm` download for SHA-256 with the ARM instructions. It now matters little.
+
+## Where a passage's time goes today (measured)
+
+**The run:** the 15-minute preparation test on the Nothing Phone (3), app 1.5.7 (Voice 1.1.1, Conductor 1.4.3), the omnibus, screen on and charging. It is the run at the end of [phase-3.md](phase-3.md). Its files are in `work/phase3/app/prep-rate-phone-1.5.7/`.
+
+**The tool:** `bench/android/native_timing.py` reads the app's native timing lines from a logcat. It gives the time per recording and per operation, and how many native calls were in flight at once.
+
+```sh
+python3 bench/android/native_timing.py work/phase3/app/prep-rate-phone-1.5.7/logcat.txt \
+    --rate-json work/phase3/app/prep-rate-phone-1.5.7/preparation-rate.json
+```
+
+**One passage, 80 recordings in one `:preparation` process:**
+
+| Operation | Calls per recording | Each | Share of the wall time |
+|---|---|---|---|
+| `voice.synthesize` | 1 | 3.46 s | 36% |
+| Conductor `command_bounded` | 2 | 1.29 s | 28% |
+| `voice.prepare` | 1 | 2.17 s | 23% |
+| Conductor `head` | 5 | 0.125 s | 7% |
+| `voice.timing` | 1 | 0.65 s | 7% |
+| Conductor `page` | 4 | 0.05 s | 2% |
+| **One recording** | | **9.61 s** | |
+
+- **Audio:** 3.38 s per recording, so **0.35 s of audio per second of preparation**. The 3.38 s is the average passage of the test's playlist; this run's own takes were not collected.
+- **One call at a time:** one native call was in flight for 90% of the wall time, two for 7%, none for 3%.
+- **Cores:** the process used 1.05–1.21 of the phone's 8 cores.
+- **Memory:** `:preparation` peaked at 2.10 GB. The phone's available memory never fell under 5.8 GB, of 15.5 GB.
+- **Heat:** thermal status reached 1 at the end, with the battery at 38 °C.
+- **Between chapters:** the worker stopped, `:import` attributed the next chapter, and a new worker started. No recording was finished for 35 s, against 9.6 s for a normal cycle.
+
+**What those calls do with the time (measured):** a profile of the same loop already exists, taken with `simpleperf` on the phone for the correction work (app 1.5.6, Voice 1.1.1, Conductor 1.4.2; `work/phase3/app/conductor-correct-profile/perf-prep.data`). Read again for the five threads that prepared ordinary passages, 87,330 samples:
+
+| Share of those threads' CPU cycles | |
+|---|---|
+| Voice (`wb_voice_call`) | 63.7% |
+| Conductor (`wb_conductor_call`) | 20.4% |
+| **SHA-256, in software** (`sha2::sha256::compress256`), in both | **33.5%** |
+| Voice checking the closure before each operation (`Store::verify_tree`) | 24.0% |
+| Voice `prepare`, called by `voice.prepare` and again inside `voice.synthesize` | 23.7% |
+| └ decoding JSON artifacts and re-serialising them to check the canonical form | 17.5% |
+| Conductor's verification of references (`VerificationSession::reference`) | 17.5% |
+| **The speech model itself** (`SherpaOnnxOfflineTtsGenerateWithConfig`) | **12.0%** |
+
+- **Only about an eighth of the work is speech.** The rest re-reads, re-hashes and re-checks the book's files on every call.
+- **Estimate, not measured:** if cycles follow the wall time, the model takes about 1.2 s of a 9.6 s cycle. The profile counts CPU cycles on the calling threads. It does not show the model's second thread or time spent waiting for `fsync`.
+
+**Why (read, Voice `cbfbb7f`, `src/lib.rs`):**
+- **Every operation checks the whole closure first.** For a JSON artifact that means reading and hashing its bytes again. A passage's closure holds the 25.4 MB reading book and the 14.6 MB raw book.
+- **`voice.prepare` decodes the whole reading book** into a JSON tree and re-serialises it to check its canonical form. It then reads one block's text from it.
+- **`voice.synthesize` runs `prepare` again** to check its render request, so the book is decoded twice per passage.
+- **The digest cache forgets.** Voice keeps file digests for 128 paths and empties the cache when it is full.
+- **SHA-256 runs in software.** `sha2` 0.10.9 uses the ARM SHA instructions only with its `asm` feature, which Voice, Conductor and Cast do not enable.
+- **One speech engine per process, behind a lock.** Two syntheses in one process run one after the other.
+- **The thread count, the step count and the provider are part of each render's identity,** in Voice and in the Conductor. Changing one makes a book's existing takes stop matching their renders.
+
+**Why (read, Conductor `1438d37`, 1.4.3):**
+- **Every command reads and hashes its whole closure again:** the same book JSON as Voice, and the render's seven model files, 145 MB. That is about 230 MB per command. The Conductor keeps no digest between calls.
+- **It holds the database's write lock while it does so.**
+- **Every command also decodes and rewrites the whole book state,** and `accept_artifacts` runs two passes over every utterance of the book. These grow with the book and are not part of step 2.
+
+**Why (read, app `d4acd9f`):**
+- **The loop is serial.** For each passage: `voice.prepare`, `voice.synthesize`, then `voice.timing` beside the first Conductor command, then the second command, then the playlist. The next passage starts after that.
+- **Nothing in Voice needs the previous passage.** `voice.prepare` needs the script, the utterance id and two settings from the work item. The Conductor's commands must stay in order, and a process-wide lock already serialises them.
+- **The work page is asked for one item.** The Conductor's page can hold 64.
+- **The two workers never run together.** `:import` waits for `:preparation` to exit before it attributes a chapter, and the comment gives memory as the reason. The new worker loads the voices again and starts with empty caches.
+
+## What this says about the two options
+
+1. **Do neither first.** Seven eighths of the work is repeated checking. Running it in parallel, or moving the model to another chip, would spend the phone's cores and battery on re-hashing the book. Steps 1 and 2 remove it.
+2. **Then run passages in parallel on the CPU. There is room.** Preparation uses about one core of eight and leaves 5.8 GB free. Steps 3 and 4 use them.
+3. **Attribution on the NPU beside speech on the CPU.** This is the split over chips that fits today's parts: the ranker already runs on the NPU, and speech runs on the CPU. Today they take turns, at 35 s a turn. Step 5 lets them overlap.
+4. **Speech on the GPU or the NPU: not now (proposed).**
+   - The model is about an eighth of the work today, so it is not what makes preparation slow.
+   - This phone's NPU is fixed point only. Keeping the ranker's answers there took all of phase 2's calibration work, and a speech model's errors are heard, not counted.
+   - Supertonic's inputs change length with every passage. The NPU and GPU routes used here load one graph per fixed shape.
+   - The app's ONNX Runtime is a CPU build. A GPU route means QNN called directly, as for the ranker.
+   - Another provider is another render identity: every take already made for a book would have to be made again.
+   - **When to look again:** after step 4, if the model is more than half of a passage's time and the check below is not met. Step 6 is that measurement.
+
+## The check (proposed; the owner decides the numbers)
+
+On the owner's phone, with the omnibus, 15 minutes of preparation with nothing playing:
+
+1. **Speed, screen on:** at least **1.5 s** of audio per second of preparation.
+2. **Speed, screen off and not charging:** at least **1.0 s**. This is how a book is listened to. Screen off halved the import's speed in phase 3; the preparation rate with the screen off is **unknown**.
+3. **The same audio:** each passage's WAV has the same bytes as the serial path makes. Synthesis is seeded, so this can be compared exactly.
+4. **Memory:** `:preparation` under 3 GB at its peak, and at least 4 GB of the phone's memory still available.
+5. **Heat:** thermal status at most 1.
+
+## Steps, each with its own check
+
+| # | Step | Where | Check |
+|---|---|---|---|
+| 1 | **Voice checks a book's files once per process.** Keep what was verified while the file is the same file, as Cast 1.5.2 does. Keep the reading book's block texts instead of decoding the book per passage. | `whisperbook-voice`, branch `fix/verify-once-per-process` | Host tests; the same artifacts byte for byte; on the phone, `voice.prepare` and `voice.timing` under 0.1 s |
+| 2 | **Conductor does the same** for its commands. | `whisperbook-conductor`, its own branch | The same answers as 1.4.3; on the phone, a command under 0.2 s |
+| 3 | **The app prepares ahead.** It reads several work items, and prepares and synthesises the next passage while the Conductor commands of the last one run. One long-lived thread per lane, instead of coroutines that move between threads. | `whisperbook-android` | The same playlist and audio; two calls in flight most of the time |
+| 4 | **Two or three synthesis lanes**, as many as memory and the six fast cores allow. Voice needs one engine per lane; each keeps the profile's 2 threads, so three lanes fill the six fast cores. | `whisperbook-voice`, `whisperbook-android` | Seconds of audio per second for 1, 2 and 3 lanes; memory per lane; thermal status |
+| 5 | **The next chapter is attributed on the NPU while speech goes on.** The worker stays alive between chapters. | `whisperbook-android` | No gap between chapters; memory with both running |
+| 6 | **Only if needed:** time Supertonic's parts on the CPU, then try the heaviest on the GPU. | this repository, `bench/` | The model's share after step 4 |
+
+**Also proposed, small:** SHA-256 with the ARM instructions. It needs `sha2`'s `asm` feature and one crate that is not in the offline caches (`sha2-asm`), so it waits for the owner's approval of that download. After steps 1 and 2 it matters only for the first check of each file and for the import.
+
+**Order and what can run side by side:**
+- Steps 1 and 2 are in different repositories and do not touch each other.
+- Step 3 needs neither, but its numbers are only worth taking after both.
+- Steps 4 and 5 build on step 3.
+
+**Estimates for the phone (proposed, from the tables above, made before any step; the steps' own sections have what was measured):**
+
+| After | One recording | Audio per second of preparation |
+|---|---|---|
+| Today | 9.6 s | 0.35 |
+| Step 1 | about 4.8 s | about 0.7 |
+| Step 2 | about 2 s | about 1.7 |
+| Steps 3 and 4 | set by the model and the lanes | 3 or more |
+
+## Unknown
+
+- The model's real time per passage, its second thread's work, and the memory one synthesis engine takes.
+- The preparation rate with the screen off.
+- How much of `voice.synthesize` waits for `fsync`: each passage commits about 17 audio chunks, a WAV and a take, each with two syncs.
+- Why the test's "ready" count stayed at 37 while 94 recordings were made in the 1.5.7 run.
+- How a Conductor command and a `head` grow with the book. On the emulator a command takes 0.069 s after step 2. On the phone a `head` took 0.125 s in the 1.5.7 run and 0.011 s in the 1.5.4 run, with more passages prepared in the first; there are five per recording.
+
+## Step 1: Voice checks a book's files once per process (2026-11-21)
+
+**What changed:** Voice `2098948` (branch `fix/verify-once-per-process`, worktree `wb-worktrees/voice-verify-once`, cut from `cbfbb7f`, still version 1.1.1, not pushed).
+- **A verified artifact stays verified for the process.** An artifact the process verified, with its whole closure, is taken as verified by later calls while each file is the same file: device, inode, length, mtime and ctime, checked with one `stat` per member.
+- **Grants are never kept.** Every member must still be granted to the call at hand.
+- **A changed file is checked in full.** So is a replaced or symlinked one.
+- **The bytes of such an artifact are read without being hashed again,** and decoded without the canonical re-serialisation they already passed.
+- **`voice.prepare` reads its block from kept block texts,** two books within 128 MiB. They give what a search of the decoded book gives, its errors included.
+- **A JSON artifact is hashed once on its first check,** not once from its file and once from its bytes.
+- **The digest cache drops its oldest paths when full,** 4,096 of them, instead of emptying itself at 128.
+
+**Checked on the Mac:**
+- **Tests:** 35 unit (12 new), 1 memory and 24 integration tests pass, 5 ignored. Clippy and rustfmt are clean.
+- **The new tests fail when they should.** Each of four deliberate breakages fails at least one: the closure never trusted, bytes never taken as verified, a kept closure's grants not checked, a changed file still trusted.
+- **Same artifacts as 1.1.1:** on a 67 MB synthetic closure, the render request, realized text map and audio of six passages have the same digests from `cbfbb7f` and from `2098948`.
+- **Time outside the model** (`tests/passage_cost.rs`, release build, the same closure, a 250 ms test tone for speech):
+
+| One passage's three Voice calls | 1.1.1 (`cbfbb7f`) | `2098948` |
+|---|---|---|
+| First passage of a process | 1,021 ms | 395 ms |
+| Each later passage | about 848 ms | **about 84 ms** |
+
+**Measured on the emulator** (`emulator-5554`, AVD `Wisper_API_36`, the omnibus imported with 1.5.2, windowed, 5 minutes of preparation with nothing playing; app 1.5.7, then app 1.5.8 `4ae2c36`, which only swaps the Voice library):
+
+| | App 1.5.7 | App 1.5.8 |
+|---|---|---|
+| Recordings in 5 minutes | 38 | **149** |
+| One recording | 7.79 s | **2.01 s** |
+| Audio per second of preparation | 0.43 s | **1.66 s** |
+| `voice.prepare` | 2.14 s | **0.042 s** |
+| `voice.synthesize` | 2.97 s | **0.49 s** |
+| `voice.timing` | 0.86 s | **0.027 s** |
+| Conductor `command_bounded`, two per recording | 1.05 s | 0.62 s |
+| `:preparation` peak | 1.39 GB | 1.40 GB |
+
+- **No error in either run:** no crash and no revision conflict.
+- **The model on this emulator:** 0.49 s for 3.3 s of audio, on the Mac's cores. The phone's figure is still unknown.
+- **The Conductor is now 63% of a recording.**
+- **Not explained:** why the Conductor's commands got faster too. Voice no longer hashes beside them; that was not checked.
+- **The audio is counted from the takes.** `bench/android/prep_rate.sh` runs the app's test and collects the take records written during the run. `native_timing.py` adds up their frames. The test's own playlist stayed at 37 passages in every run, so its average is only a rough figure.
+- **Raw files:** `work/phase4/prep-rate-emu-1.5.7/` and `prep-rate-emu-1.5.8/`.
+
+**Not done:**
+- The phone. It needs the owner's go-ahead: 15 minutes with the screen on, then 15 with it off.
+- The same passage synthesised by both libraries on a device.
+- A Voice release number. `2098948` is still 1.1.1, and its outputs are 1.1.1's.
+
+## Step 2: the Conductor verifies an unchanged artifact once per process (2026-11-21)
+
+**What changed:** Conductor `f57c7d2` (branch `fix/verify-once-per-process`, worktree `wb-worktrees/conductor-verify-once`, cut from 1.4.3 `1438d37`, still version 1.4.3, not pushed). A parallel worker of this session wrote it while step 1 was being written. Its diff was read here, and its tests were run again here.
+- **A record of what the process verified:** by store path and full reference, with the file each artifact was read from and the references it names. 16,384 entries, oldest out first. No bytes and no grant.
+- **A command takes a reference as verified, with its whole closure,** when every member is recorded, each file is the same file, and the command grants every member.
+- **A member the command does not grant** sends the closure to a full verification, which gives that verification's error.
+- **A file is recorded only once its last change is two seconds old.** A filesystem stamps files from a clock that ticks, so a rewrite inside the tick of the last change keeps the same times. Voice and Cast do not have this rule.
+- **Still read on every command:** the command's own roots, and what it reads for content, such as the script, the realized text map and a take's audio. These are small.
+- **Not covered (read by the worker, not measured):** `adopt_script_fragment`, `adopt_analysis` and `open_book` still read their whole closure.
+
+**Checked on the Mac:**
+- **Tests:** 308 pass, 4 ignored (296 and 3 before). No earlier test was changed.
+- **The new tests fail when they should:** 9 of the 12 new ones fail when the record answers "not verified".
+- **Same results:** two books, one of which forgets the record before every call, give the same receipts, stored rows and bounded reads.
+- **Clippy** stops on three findings that were there before, none in this change. Rustfmt is clean.
+- **Time** (`tests/verify_once_timing.rs`, release build, 51 MB of JSON and 51 MB of model files): twenty commands took 4,055 ms before and 464 and 478 ms after.
+
+**Measured on the emulator** (the same device, book and test as step 1; app 1.5.9 `806ea16` swaps the Conductor library too):
+
+| | App 1.5.7 | App 1.5.8 | App 1.5.9 |
+|---|---|---|---|
+| Recordings in 5 minutes | 38 | 149 | **317** |
+| One recording | 7.79 s | 2.01 s | **0.94 s** |
+| Audio per second of preparation | 0.43 s | 1.66 s | **3.67 s** |
+| Conductor `command_bounded`, two per recording | 1.05 s | 0.62 s | **0.069 s** |
+| `voice.synthesize` | 2.97 s | 0.49 s | 0.52 s |
+| `:preparation` peak | 1.39 GB | 1.40 GB | 1.55 GB |
+
+- **No error:** no crash and no revision conflict. Three passages with nothing to read were left out.
+- **What a recording is made of now, on the emulator:** speech synthesis 55%, the two commands 15%, the app's own work between native calls 12%, pages and heads 10%, `voice.prepare` and `voice.timing` 7%.
+- **One call at a time, still:** 85% of the wall time. Steps 3 and 4 are what change that.
+- **The higher peak** was not looked into. The run prepared twice as many passages.
+- **Raw files:** `work/phase4/prep-rate-emu-1.5.9/`.
+
+**Not done:** the phone.

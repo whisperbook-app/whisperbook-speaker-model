@@ -107,6 +107,11 @@ The goal here is a **small English model that names the speaker of the lines the
 - `whisperbook-android`, its own branch: an "English speakers" model pack in place of Qwen for English books. **Decided (owner, 2026-11-19):** it runs on the phone's NPU with QAIRT's HTP libraries bundled in the app, with v3 in fp32 on the CPU as the permissive fallback. Not settled: whether a separate model pack counts as incorporated in the app under QAIRT's licence, and which QAIRT files ship (proposed: the runtime only).
 - `rune-whisperbook`: an ADR recording the switch, and `cast-eval` running the new profile.
 
+**Phase 4: passages ready faster than they are heard.**
+- *Status, 2026-11-21:* planned, and steps 1 and 2 done (owner: "plan the next phase and start implementing it"). **Measured on the phone before any step:** a recording takes 9.6 s for 3.4 s of audio, 0.35 s of audio per second of preparation; the speech model is 12% of the preparation threads' cycles, and re-checking the book's files on every call is most of the rest. **Step 1:** Voice `2098948` checks a book's files once per process. **Step 2:** Conductor `f57c7d2` does the same. Neither is pushed or renumbered. **Measured on the emulator:** apps 1.5.8 `4ae2c36` and 1.5.9 `806ea16` make 1.66 and then 3.67 s of audio per second of preparation, against 0.43 for 1.5.7, with no error. **Not run:** the phone. See `docs/phase-4.md`.
+- Remove the repeated checking, then prepare passages side by side on the CPU, then let the NPU attribute the next chapter while speech goes on. Speech on the GPU or NPU only if the model is then most of a passage.
+- *Check (proposed, the owner decides the numbers):* on the owner's phone, at least 1.5 s of audio per second of preparation with the screen on and 1.0 with it off; the same audio as the serial path; `:preparation` under 3 GB; thermal status at most 1.
+
 ## What this repository produces
 
 - **One model file** (ONNX) and its tokenizer files, never committed.
