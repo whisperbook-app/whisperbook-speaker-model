@@ -1069,4 +1069,10 @@ The web-address passage passes. 12 minutes of listening ran with no revision con
 
 Screen-off throttling explains about half the import time. Most of the rest is a fixed Cast cost of about 2 s per call, which 201 chapters multiply.
 
-**Next:** profile one `cast.segment` call to find that fixed cost.
+**Cast profiled on the phone** (owner: "Yes, profile Cast"; simpleperf, call graphs):
+- 97% of a chapter call's time goes into loading and re-verifying the whole reading-book closure (25 + 14.6 + 10 MB). The canonical-JSON re-serialisation alone takes 47%.
+- The segmentation and mention rules themselves take under 1.5%.
+- Two-thirds of the cycles are in Scudo's allocator.
+- Nothing is cached between calls. The app sends the whole book on each of the 402 calls.
+
+**Next:** Cast should verify from bytes and keep verified inputs per process, as Conductor 1.4.1 and 1.4.2 do.

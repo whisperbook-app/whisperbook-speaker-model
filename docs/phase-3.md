@@ -1184,3 +1184,42 @@ The same test on the same phone and app, with the screen kept awake. It was alre
 - **Screen off roughly doubles the import here.** The cpuset with the screen off was not recorded, so why it is slower is unknown.
 - **What remains is a fixed Cast cost per chapter.** About 2 s per segment call and per mentions call, even for small chapters, adds up to 824 s of the 871 s across 201 chapters. The emulator runs the same calls in 0.69 s.
 - **Proposed, not measured:** each call reloads or re-verifies whole-book inputs, the pattern Conductor 1.4.2 removed. Profiling one `cast.segment` call would confirm or refute it.
+
+### Where a Cast chapter call's 2 s goes (owner: "Yes, profile Cast")
+
+**Method:**
+- The system `simpleperf` profiled the app's processes on the phone (app 1.5.1, NPU ranker, Cast 1.5.1 `2fb0422`). The library ships with its symbol table, so symbols resolved on the phone.
+- The run imported the staged omnibus again. Two recordings were taken during the per-chapter Cast calls: 60 s flat at 1 kHz, and 30 s with frame-pointer call graphs at 500 Hz.
+- The phone sat at the lock screen and was woken every 15–20 s.
+- **Result:** import 15 min 57 s, including the profiler's overhead. `cast.segment` took 2.29 s per call and `cast.mentions` 2.22 s.
+
+**Measured** (the import worker's Cast thread, 97% of the app's samples):
+
+| Inclusive share of the worker thread, call graphs | |
+|---|---|
+| `InputSession::reading`: loading the whole reading book for the call | **97%** |
+| └ `VerifiedInputs::json_recursive`: the book's closure (reading book 25 MB → raw book 14.6 MB → source PDF 10 MB) | 82% |
+| └ canonical-JSON check: `serde_jcs::to_vec` re-serialising each parsed tree to compare with its bytes | 47% |
+| └ parsing into `serde_json::Value` | 19% |
+| └ dropping those trees (`forget_parsed`, `drop_glue<Value>`) | 16% |
+| └ SHA-256 | 7% |
+| └ deserialising into `ReadingBook` | 3% |
+| The segmentation or mention rules themselves | under 1.5% (below the report's cut) |
+
+- **By library, flat profile:**
+  - `libc` 65%, almost all of it Scudo: allocate, deallocate and quarantine, and the atomics and mutex in them;
+  - `libwhisperbook_cast.so` 31.5%.
+- **The allocator is where the time goes.** Building, re-serialising and dropping trees of a 25 MB JSON book, on every call, is allocation-bound.
+- **The code says why** (Cast `src/inputs.rs`): the typed-input cache is "an explicit, short-lived snapshot of this invocation's verified inputs", so nothing carries over from one call to the next.
+- **What the app sends** (`NativeComposition`, import loop): each `cast.segment` and `cast.mentions` call gets the whole `reading_book` plus a `chapter_id`. Cast 1.5.1 also accepts a chapter slice (`cast.chapter_slice.v1`), which the import does not use.
+
+**So each of the 402 calls re-verifies the whole book.** That is the conductor's 1.4.0 pattern, which Conductor 1.4.1 and 1.4.2 removed.
+
+**Proposed, not measured:**
+- **The fix in Cast:**
+  - verify an artifact from its bytes (length, SHA-256, a byte-level canonical check), without building and re-serialising a tree, as Conductor 1.4.1's `canonical_refs.rs` does;
+  - keep verified, immutable, content-addressed inputs for the life of the worker process, keyed by sha256.
+- **The fix in the app:** pass chapter slices. This changes what each call reads, but every call would still pay the slice's own verification.
+- **The expected gain:** if verification were near-free, the 905 s of segment and mentions would fall to the rules' own work. That is unmeasured, but under 1.5% of the profile.
+
+The profile files are kept locally in `work/phase3/app/cast-profile-phone/`.
