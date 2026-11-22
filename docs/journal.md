@@ -1252,3 +1252,20 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Next (proposed):** step 3b, second part. Stop decoding the same state about nine times per recording, to save work and heat.
 
+## Step 3b, second part: an unchanged book is decoded once, 2026-11-22
+
+**What:** the owner's "Yes, start it". Details in [phase-4.md](phase-4.md#step-3b-second-part-an-unchanged-book-is-decoded-once-2026-11-22).
+
+**Done:**
+- Conductor `f3d0bac` keeps the last states it decoded or stored, with their exact rows, and reuses one while the row is the same.
+- App 1.5.14 `e7c2beb` ships it. Neither is pushed.
+
+**Checked:** 312 Conductor tests pass. In tests, every reuse is checked against a fresh decode.
+
+**Measured on the emulator:**
+- A head took 0.005 s instead of 0.016 s.
+- All Conductor calls took 40% less time.
+- The audio is byte-identical, and the rate moves little because synthesis is the slower lane there.
+
+**Next (proposed):** 1.5.14's phone run with the screen on.
+

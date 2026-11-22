@@ -17,6 +17,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
 | Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
 | Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
+| Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | not run |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -38,7 +39,10 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - On the emulator a command takes half the time, with byte-identical audio.
   - On the phone, with the screen on, preparation makes **1.79 s of audio per second**, so the check's speed items are both met. A command takes 0.22 s instead of 0.52.
 - **Heat is now the check item not met:** thermal status 2 in the last 3 minutes of that run, with the battery at 41 °C.
-- **Next (proposed):** step 3b, second part. Heads and pages still decode the whole state about nine times per recording, about 1.1 s of the phone's work per recording. Less work per recording means less heat per minute of audio.
+- **Step 3b, second part, is written** (Conductor `f3d0bac`, app 1.5.14 `e7c2beb`, neither pushed).
+  - The Conductor keeps the state it decoded or stored, and reuses it while the stored row is byte for byte the same.
+  - On the emulator, a head takes 0.005 s instead of 0.016 s, and all Conductor calls take 40% less time. The audio is byte-identical.
+- **Next (proposed):** 1.5.14's phone run with the screen on, to see the heat and the rate.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -530,4 +534,42 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Second part (proposed, not written):**
 - **Reuse decoded state:** heads and pages decode the same state row again and again. A process cache of the decoded state, used while the stored row is byte for byte the same, would remove most of those decodes.
 - **Fewer heads in the app:** it asks for five heads per recording. Some could be the same head.
+
+## Step 3b, second part: an unchanged book is decoded once (2026-11-22)
+
+**The owner's go-ahead:** "Yes, start it".
+
+**Why (measured, phone, 1.5.13):**
+- The loop's Conductor calls took about 1.6 s per recording. Heads took 0.51 s of it and pages 0.55 s.
+- Each head, page and command decoded the book's whole stored state from its JSON row: about eleven times per recording.
+
+**What changed:** Conductor `f3d0bac` (branch `perf/command-cost`, on `ad52c88`, still 1.4.3, not pushed) and app 1.5.14 `e7c2beb` (`whisperbook-android`, not pushed; no app code).
+- **Kept states:** the process keeps the last two book states it decoded or stored, each with the exact stored row it is.
+- **Reuse:** a head, page, work view or command whose row is that row, byte for byte, takes the kept state. A command keeps the state it stored, with the row it wrote.
+- **The reading:** a kept state's reading is unloaded first. A reuse is therefore what decoding the row gives, and still reads and verifies the reading when it needs it. The integrity test that corrupts the stored reading still passes.
+
+**Checked:**
+- **Conductor tests:** 312 pass, 4 ignored.
+  - A head, two pages and a head of an unchanged book decode it once; they decoded it 4 times before.
+  - A head after a command decodes nothing; it decoded once before.
+  - A row changed by another connection is decoded, and its change seen.
+  - In tests, every reuse in the whole suite is checked against decoding its row again.
+
+| `emulator-5554`, 3 minutes, from the snapshot `pre-step3` | 1.5.13 | 1.5.14 |
+|---|---|---|
+| Conductor `head`, five per recording | 0.016 s | **0.005 s** |
+| `page (work)`, two per recording | 0.013 s | **0.002 s** |
+| `command_bounded`, two per recording | 0.060 s | 0.046 s |
+| All Conductor calls | 72.5 s | **43.7 s** |
+| The same 174 passages took | 118.1 s | 115.9 s |
+| `:preparation` peak | 1.32 GB | 1.26 GB |
+
+- **The same audio:** byte-identical with 1.5.11, 1.5.12 and 1.5.13 on every passage they share.
+- **Synthesis is the slower lane on the emulator,** so the rate moves little there.
+- **Raw files:** `work/phase4/prep-rate-emu-1.5.14/`.
+
+**Estimate for the phone (proposed):**
+- If heads and pages fall there as on the emulator, the loop's Conductor calls would take about 0.8 s per recording instead of 1.6 s.
+- The rate would then be set by synthesis, at about 1.8–2.0 s of audio per second.
+- The gain to look for is less work, and so less heat, per minute of audio.
 
