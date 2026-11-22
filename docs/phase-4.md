@@ -16,7 +16,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
 | Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
 | Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
-| Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | not run |
+| Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -33,10 +33,12 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - On the emulator it made the same 174 passages 1.47 times faster than 1.5.11, with byte-identical audio.
   - On the phone, with the screen on, it made 1.36 s of audio per second, against 1.20–1.23 for 1.5.10. The check's screen-on item (1.5) is still not met.
 - **The Conductor is now the slower lane on the phone.** A command took 0.54 s beside a synthesis and 0.41 s alone. It took 0.22–0.30 s in earlier runs, with less of the book prepared.
-- **Step 3b, first part, is written** (Conductor `ad52c88`, app 1.5.13 `503f361`, neither pushed).
+- **Step 3b, first part, is written and measured** (Conductor `ad52c88`, app 1.5.13 `7856923`, neither pushed).
   - A passage's render registration no longer rebuilds every line of the book. That rebuild was 54% of a command in a profile.
   - On the emulator a command takes half the time, with byte-identical audio.
-- **Next (proposed):** 1.5.13's phone run with the screen on, then, if the Conductor is still the slower lane, the heads and pages (step 3b, second part). Step 4 (more synthesis lanes) waits.
+  - On the phone, with the screen on, preparation makes **1.79 s of audio per second**, so the check's speed items are both met. A command takes 0.22 s instead of 0.52.
+- **Heat is now the check item not met:** thermal status 2 in the last 3 minutes of that run, with the battery at 41 °C.
+- **Next (proposed):** step 3b, second part. Heads and pages still decode the whole state about nine times per recording, about 1.1 s of the phone's work per recording. Less work per recording means less heat per minute of audio.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -468,7 +470,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **A render request feeds neither.** `adopt_take` does not rebuild.
 - **Every command, head and page decodes the whole state** from one JSON row. Every command also encodes the whole state and writes it back.
 
-**Changed (first part):** Conductor `ad52c88` (branch `perf/command-cost` on `f57c7d2`, still 1.4.3, not pushed) and app 1.5.13 `503f361` (`whisperbook-android`, not pushed; no app code).
+**Changed (first part):** Conductor `ad52c88` (branch `perf/command-cost` on `f57c7d2`, still 1.4.3, not pushed) and app 1.5.13 `7856923` (`whisperbook-android`, not pushed; no app code; it was `503f361` before its phone result was added).
 - **No rebuild for render requests:** an `accept_artifacts` of render requests alone skips the rebuild and the script projection. It still binds the render and resumes progressive playback.
 - **Fewer keys:** `refresh_wanted` computes its two legacy keys only when the wanted key changed. Exactly equivalent: an unchanged key leaves the line as it is.
 - **No quadratic search:** the rebuild finds each line's earlier copy through an index by id.
@@ -491,6 +493,39 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Estimate for the phone (proposed):**
 - The two commands of a recording took 1.06 s there. At half, the Conductor's side of a recording would be about 1.6 s, under the voice lane's 1.7 s.
 - That would make about 1.9–2.0 s of audio per second, if the lanes compete no more than they did.
+
+**Measured on the phone** (the owner's "Yes, run it"; 2026-11-22 15:10–15:26, 15 minutes, screen on with the app in front, not charging, chapter 5 after 1.5.12's run):
+
+| Screen on, not charging, chapter 5 | 1.5.12 | 1.5.13 |
+|---|---|---|
+| Audio per second of preparation | 1.36 | **1.79** |
+| One recording | 2.59 s | 2.16 s |
+| Conductor `command_bounded`, two per recording | 0.518 s | **0.219 s** |
+| Conductor `head`, five per recording | 0.084 s | 0.102 s |
+| `voice.synthesize` | 1.47 s | 1.50 s |
+| Two native calls in flight | 59.5% | 61.0% |
+| Thermal status, at most | 1 | **2** |
+
+- **The estimate held:** 1.79 against about 1.9–2.0 proposed.
+- **The voice lane is the slower one again:** about 1.74 s per recording, against about 1.6 s for the loop's Conductor calls.
+- **The loop's lane:** commands take 0.44 s per recording, heads 0.51 s and pages 0.55 s. Heads and pages are mostly decoding the whole state.
+- **The run itself:** no work ahead was dropped. There was no error, and the memory peak was 1.60 GB.
+- **Heat:**
+  - Thermal status reached 1 about 4 minutes in, and 2 from 13 minutes in (15:23:22) to the end.
+  - The prime core was capped at 2.52 GHz, then 2.40 GHz. The battery reached 41 °C.
+  - The rate held at 77–89 recordings every 3 minutes.
+- **Battery:** 52% to 43% in 16 minutes, with the screen on.
+- **Raw files:** `work/phase4/prep-rate-phone-1.5.13-screen-on/`, with `notes.txt`.
+
+**Against the check, now:**
+
+| | Check | Measured | |
+|---|---|---|---|
+| 1. Screen on | ≥ 1.5 | 1.79 (1.5.13) | met |
+| 2. Screen off, not charging | ≥ 1.0 | 1.24 (1.5.11; not run with 1.5.12 or 1.5.13) | met |
+| 3. The same audio as the serial path | | byte-identical on the emulator, 174 passages (1.5.12 and 1.5.13 against 1.5.11) | met on the emulator |
+| 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.74 GB, 6.51 GB | met |
+| 5. Heat | thermal status ≤ 1 | 2 in the last 3 minutes, screen on (1.5.13) | not met |
 
 **Second part (proposed, not written):**
 - **Reuse decoded state:** heads and pages decode the same state row again and again. A process cache of the decoded state, used while the stored row is byte for byte the same, would remove most of those decodes.

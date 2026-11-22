@@ -1237,7 +1237,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - Conductor `ad52c88` skips that rebuild for render requests alone.
 - `refresh_wanted` computes one key instead of three for an unchanged line.
 - The rebuild's quadratic search is now an index.
-- App 1.5.13 `503f361` ships it. Neither is pushed.
+- App 1.5.13 `7856923` ships it (it was `503f361` before its phone result was added). Neither is pushed.
 
 **Checked:** 310 Conductor tests pass, including an equivalence test over 13 steps.
 
@@ -1245,5 +1245,10 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - A command took 0.060 s instead of 0.118 s, with byte-identical audio.
 - The rate barely moves there, because synthesis is the slower lane.
 
-**Next (proposed):** 1.5.13's phone run with the screen on.
+**Measured on the phone** (the owner's "Yes, run it", screen on, not charging, chapter 5):
+- **1.79 s of audio per second,** against 1.36 for 1.5.12. A command took 0.22 s instead of 0.52.
+- **The check's speed items are met.** Screen off was met earlier, with 1.5.11.
+- **Heat is not:** thermal status 2 in the last 3 minutes, with the battery at 41 °C.
+
+**Next (proposed):** step 3b, second part. Stop decoding the same state about nine times per recording, to save work and heat.
 
