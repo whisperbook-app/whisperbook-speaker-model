@@ -1180,3 +1180,17 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - `native_timing.py` warns when the log covers less of the test than the takes do.
 
 **Next (proposed):** step 2b, a partial wake lock while the workers prepare or import; then step 3.
+
+## Step 2b: the workers keep the CPU running with the screen off, 2026-11-22
+
+**What:** the owner's "Yes, start 2b". App 1.5.10 made 0.14 s of audio per second on the phone with the screen off, because nothing kept the CPU running. Details in [phase-4.md](phase-4.md#step-2b-preparation-and-import-keep-the-cpu-running-2026-11-22).
+
+**Done:** app 1.5.11 `379e1d3` (`whisperbook-android`, not pushed).
+- The preparation and import workers hold a partial wake lock while they work.
+- The lock renews on progress, and lapses 30 minutes after the last progress.
+
+**Checked:**
+- 6 unit tests, and a device test that fails when the lock is never taken.
+- On the emulator, the lock is held in every sample of a 3-minute screen-off run, and gone after it.
+
+**Not measured:** the phone with the screen off. It waits for the owner's go-ahead.

@@ -14,6 +14,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 1, Voice: app 1.5.8 | 1.66 | not run |
 | Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | 1.13, then stopped at chapter 3 |
 | 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
+| Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | not run |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -21,7 +22,8 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - With the screen off, preparation nearly stops, because the app holds no wake lock.
 - **The check is not met.** With the screen on the phone makes 1.20–1.23 s of audio per second, against 1.5. With it off it makes 0.14, against 1.0. Memory and heat are within the check.
 - **Speech synthesis is now half of a recording on the phone:** 1.3–1.9 s for about 3.3 s of audio.
-- **Next (proposed):** step 2b, a wake lock while preparing. Then step 3.
+- **Step 2b is written** (app 1.5.11 `379e1d3`, not pushed). On the emulator, the lock is held while preparing and gone afterwards. Its phone run, 15 minutes with the screen off, waits for the owner's go-ahead.
+- **Next (proposed):** that phone run, then step 3.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -298,3 +300,30 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 | 3. The same audio as the serial path | | | nothing to compare yet: no parallel path |
 | 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.67 GB, 7.10 GB | met |
 | 5. Heat | thermal status ≤ 1 | 1 | met |
+
+## Step 2b: preparation and import keep the CPU running (2026-11-22)
+
+**Why:** with the screen off, app 1.5.10 made 0.14 s of audio per second on the phone. Its foreground services kept their processes alive, but nothing kept the CPU running (see above).
+
+**What changed:** app 1.5.11 `379e1d3` (`whisperbook-android`, branch `integrate/long-book-1.5.1`, not pushed). The native libraries are 1.5.10's.
+- **`KeepAwake`** wraps a partial wake lock.
+  - `hold` takes it for 30 minutes.
+  - `renew`, called on progress, takes it again for another 30 minutes, at most once a minute and only while it is held.
+  - A worker that hangs lets the phone sleep 30 minutes after its last progress.
+- **The preparation worker** holds `whisperbook:preparation` for a run, and renews it with each "preparing" status.
+- **The import worker** holds `whisperbook:import` for an attempt, and renews it with each import status.
+- **Both release their lock** when the work ends and when their service is destroyed.
+- **The manifest declares `WAKE_LOCK`,** which `media3-exoplayer` already merged in.
+
+**Checked:**
+- 6 new unit tests.
+- A new device test: `dumpsys power` lists the lock while it is held and not after release. It fails when `acquire` is made to do nothing.
+- 205 unit tests pass. Lint has 0 errors and 8 warnings, as before.
+- **On the emulator,** 3 minutes of preparation with the screen off: the lock is listed in all 18 samples taken while the worker ran, and no lock after the run. 162 recordings, no error. This emulator never suspends its CPU, so its 2.97 s of audio per second says nothing about the screen-off rate.
+- **The sampler:** `bench/android/prep_rate.sh` now records the workers' wake locks every 10 s, with `:disabled` when the system ignores one.
+
+**Unknown until the phone run:**
+- Whether this phone's system honours a foreground service's partial wake lock in Doze.
+- The preparation rate with the screen off.
+- The battery it costs.
+- The import worker's lock at a chapter handoff.
