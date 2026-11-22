@@ -1406,3 +1406,14 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
   - From the import's end to the first recording: 39.0 s, against 55.6 s at chapter 9 with 1.5.18.
   - The closure check after the import took 15 ms instead of 11.1 s.
   - Cast's cold `cast.reconcile`, 15.6 s, is now the largest step.
+
+## Step 5, fourth part: Cast warmed during the import (design), 2026-11-22
+
+**What:** the owner's "Yes, design it". Details in [phase-4.md](phase-4.md#step-5-fourth-part-cast-warmed-during-the-import-design-proposed).
+- **The problem:** Cast's cold `cast.reconcile` (15–16 s, against 4–5 s warm) is now the largest step of a chapter start.
+- **Proposed:** `wb_cast_warm`, a process hint outside the wire protocol, started at the beginning of the import. It fills Cast's two per-process caches (verified files, and the decoded 25.4 MB reading book) and writes nothing.
+- **Rejected:**
+  - a throwaway reconciliation, which writes a 15 MB unused artifact per chapter;
+  - a new wire operation, which changes Cast's contract.
+- **Expected:** a chapter start with new characters in about 28–31 s instead of 39.0 s. Unknown until measured.
+- **Needs the owner:** a Cast version (1.5.4 on 1.5.3, which would ship the two-second rule as well), and whether a no-output warm-up may read what named roots lead to without a grant list.

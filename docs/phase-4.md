@@ -965,3 +965,52 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **What this version moves:** the closure check, 11.1 s, now done inside the import's wait.
 - **What it does not explain:** most of the other 5.5 s is the gap after the reconciliation. That is where the app reads the reconciled candidates, once per new character (read), so chapter 9 likely brought more new characters. Unknown; the chapters differ.
 - **What is left:** the reconciliation is now the largest step. It is 15–16 s because Cast verifies the book's files cold in this process; a warm one took 4–5 s with 1.5.14.
+
+### Step 5, fourth part: Cast warmed during the import (design, proposed)
+
+**The owner's go-ahead:** "Yes, design it". Nothing here is decided.
+
+**The problem (measured):**
+- **The reconciliation is now the largest step of a chapter start:** `cast.reconcile` took 15.0 s at chapter 9 and 15.6 s at chapter 11, out of 39.0 s with 1.5.20.
+- **Most of it is cold:** at chapter 6 with 1.5.14, the first reconciliation in a process took 11.5 s. The four after it, in the same process, took 4.2–4.9 s each.
+
+**Why it is cold (read, Cast 1.5.3 `src/store.rs`, `src/inputs.rs`):** Cast keeps two caches per process.
+- **`PROCESS_VERIFIED`:** each artifact verified with its whole closure, kept while its file stays the same file.
+- **`PROCESS_READINGS`:** the reading book decoded, validated and indexed, for two books. Here the reading book is 25.4 MB.
+- **What each call still redoes:** a reconciliation reads every chapter's mention set, each leading to the reading book and a segmentation. The mention sets and segmentations are decoded again on every call; that is part of the warm 4–5 s.
+- **So the cold extra, about 7–11 s, is filling those two caches.** Any call that reads the same inputs fills them.
+
+**Options:**
+1. **App only:** run a real `cast.reconcile` during the import, on the mention sets known before it. Rejected: it writes an unused `cast_candidates` artifact into the store at every chapter start, 15 MB on this book.
+2. **A new wire operation, such as `cast.warm`:** rejected. It changes Cast's wire contract: the operation list that `describe` publishes, and the rule that every operation returns one artifact.
+3. **Recommended: a process hint outside the wire protocol, `wb_cast_warm(store_path, request_json)`,** beside the existing `wb_cast_unload_model`.
+   - It verifies the closure of the roots the host names, the mention sets and the accepted cast, and decodes their reading book into `PROCESS_READINGS`.
+   - It writes nothing, emits no event, and returns a short JSON answer or an error; a panic is caught as in `wb_cast_call`.
+   - The real call keeps every check: its grants are authorised again, and each cached file's fingerprint is checked again (`trust_verified`).
+
+**Why it must start at the beginning of the import:**
+- 1.5.20's own check takes 14.3 s beside the import (14.8 s).
+- Started after that check, a Cast warm-up of about 10 s would end about 10 s after the import, and save next to nothing.
+- So it must run beside the import and that check, not after them. It therefore cannot wait for the app's grant list, which that check produces.
+- The host names the roots instead, and the warm-up reads only their closure. The real call's grants are the closure of the candidates and the accepted cast, which contains those roots.
+- **This is the one contract point for the owner:** for a call that writes nothing, Cast reads what the named roots lead to, without a grant list. The real call enforces the grants as today.
+
+**What would change:**
+- **Cast 1.5.4,** on the branch `fix/settled-files` (1.5.3). That branch's settled rule keeps a file still being written out of the cache.
+  - The new function, using the input phase that `cast.reconcile` uses today.
+  - **Tests:** a warmed process decodes the reading book once across the warm-up and the reconciliation; the warm-up writes no object; a missing or changed file is verified again; a null or invalid argument gives an error answer.
+- **The app:**
+  - `bridge.cpp` gains a `warm(module, path, request)` that resolves `wb_<module>_warm`. A library without it answers "unsupported", so an older Cast makes the warm-up a no-op.
+  - `PreparationService` starts it at the beginning of the wait, beside 1.5.20's check, with the mention sets and accepted cast known before the import.
+  - The worker goes on once both warm-ups have ended, so the worst case equals today's.
+
+**Expected (proposed):**
+- The reconciliation after the import at about warm speed: 4–5 s instead of 15–16 s.
+- A chapter start with new characters in about 28–31 s instead of 39.0 s, if the warm-up ends within the import's 15 s.
+- **Unknown:**
+  - how long the warm-up takes on the phone beside the import and 1.5.20's check;
+  - how much of the cold extra each of the two caches explains.
+
+**Also seen (read), for later:**
+- The app reads the 15 MB reconciled proposal once per new character, to find that character (`acceptCharacterProposals`).
+- That is likely most of the 7.6 s gap after chapter 9's reconciliation. One reading for all of them would remove most of it.
