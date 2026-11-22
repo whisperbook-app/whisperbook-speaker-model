@@ -1398,3 +1398,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 **Measured on the emulator** (one snapshot, the same chapter): the check after the import took 6 ms instead of 1,604 ms, with the same first take.
 
 **Not measured:** the phone.
+- **On the phone (owner, "Yes, run it"), chapter 10:**
+  - The check ran beside the import and finished 0.6 s before it.
+  - The chapter brought no new character, so the case it targets was not measured.
+  - From the import's end to the first recording: 13.7 s.

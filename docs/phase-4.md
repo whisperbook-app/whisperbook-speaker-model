@@ -940,4 +940,11 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **The first take:** the same size, 143,533 frames.
 - 231 unit tests pass.
 
-**Expected on the phone (proposed):** about 10 s less than chapter 9's 55.6 s. Not measured yet.
+**Expected on the phone (proposed):** about 10 s less than chapter 9's 55.6 s, at a chapter with new characters.
+
+**Measured on the phone** (the owner's "Yes, run it"; 22:11, chapter 10, screen off, a 27.3 °C skin):
+- **The check ran beside the import and finished first:** 441 files in 14.2 s, 0.6 s before the import exited (14.8 s). Running alone after the import (chapter 9), it had taken 11.1 s. No slowdown of the import showed: 14.8 s, against 13.7–14.3 s for chapters 8 and 9.
+- **Chapter 10 brought no new character,** so no acceptance and no reconciliation followed. The check this version moves was not needed after the import, and the case it targets was not measured.
+- **What did gain:** the planned part's closure check took 0.16 s, against 2.5 s cold at chapter 8 with 1.5.18.
+- **From the import's end to the first recording: 13.7 s.** That is the plan, two commands and the first passage.
+- **Still unknown:** the gain at a chapter that brings new characters. It needs further chapter starts on the phone until one does.
