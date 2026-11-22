@@ -57,8 +57,8 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 
 **Open for the owner:**
 1. The check's numbers, below.
-2. The two-second rule. The Conductor change records a file only once its last change is two seconds old. Voice and Cast have no such rule. The three should agree.
-3. Release numbers. Voice `2098948` is still 1.1.1 and Conductor `f57c7d2` still 1.4.3.
+2. The two-second rule. The Conductor records a file only once its last change is two seconds old. Voice `91c9036` and Cast 1.5.3 `da20cb1` now do the same (2026-11-22, on branches, not yet in the app), so the three agree. Open: whether to ship them.
+3. Release numbers. Voice (`2098948`, then `91c9036`) is still 1.1.1, and Conductor (`f57c7d2`, `ad52c88`, `f3d0bac`) still 1.4.3. Cast `da20cb1` is 1.5.3.
 4. The `sha2-asm` download for SHA-256 with the ARM instructions. It now matters little.
 
 ## Where a passage's time goes today (measured)
@@ -756,4 +756,61 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - No rest until about 40 °C.
 - Then rests that settle where the heat made balances the heat lost, if the skin reading does not jump when the load falls gradually. That is unknown.
 - If it holds, roughly 1.2–1.5 s of audio per second over 15 minutes with the screen off.
+
+## While the phone charged: the two-second rule in Voice and Cast, and a design for step 5 (2026-11-22)
+
+**The owner's request:** "we can proceed with the steps that doesn't require this one while the phone is charging".
+
+### The two-second rule in Voice and Cast (done, not in the app)
+
+**The rule:**
+- The Conductor (`f57c7d2`) records a file as verified only once its last change is two seconds old. A filesystem stamps times from a clock that ticks, so a rewrite inside the tick of the last change keeps the same device, inode, length and times.
+- Voice and Cast trusted a fingerprint at once, so the three disagreed. This was open item 2.
+
+**Done:**
+- **Voice `91c9036`** (`whisperbook-voice`, branch `fix/settled-files` on `2098948`, worktree `wb-worktrees/voice-verify-once`, still 1.1.1, not pushed):
+  - `file_fingerprint` gives a fingerprint only for a file whose later of mtime and ctime is two seconds before the clock, read first.
+  - The older digest cache keeps only settled files.
+  - A new test fails without the rule. 61 tests pass, 6 ignored; clippy and rustfmt are clean.
+- **Cast 1.5.3 `da20cb1`** (`whisperbook-cast`, branch `fix/settled-files` on 1.5.2 `a08621c`, new worktree `wb-worktrees/cast-settled`, not pushed):
+  - `read_fingerprinted` gives a fingerprint only for a settled file.
+  - A new test, a reading book rewritten just before a call is not recorded, fails without the rule. 107 tests pass, 1 ignored; clippy and rustfmt are clean.
+- **Neither is in the app yet,** so that 1.5.16's phone run measures the pacing alone.
+- **What it costs:** a file younger than two seconds is verified in full again on its next use. For a book, that is only what was written in the last two seconds.
+
+### Step 5: the gap at a chapter boundary (design, proposed)
+
+**What happens today (read, app 1.5.16):**
+1. **The handover:** preparation reaches a chosen chapter with no attribution. It starts the import worker (`ChapterPipeline.startNext`) and exits.
+2. **The import:** it waits for the preparation process to be gone (`awaitExit`; the comment gives memory as the reason). It then attributes the chapter with Cast on the NPU, and starts preparation again.
+3. **The restart:** preparation waits for the import process to exit. It loads the voices again, with every per-process cache empty (Voice's record, the Conductor's kept states), then sets up the chapter.
+4. **Characters, one at a time:** preparation accepts each character the chapter names but the book has not bound, one by one (`acceptCharacterProposal`). **Each acceptance runs `cast.reconcile` over the mention sets of the whole book.**
+
+**Measured:**
+
+| Chapter start | What took the time |
+|---|---|
+| 1.5.14, chapter 6, screen off | the import's attribution 18 s; then five `cast.reconcile`, 11.5, 4.2, 4.7, about 6 and 6 s (logcat); the first recording 139 s after the run began |
+| 1.5.10, chapter 4, unlocked | 16 s with no recording; two `cast.reconcile`, 7.3 s each |
+| 1.5.7 (phase 3) | 35 s with no recording |
+
+**Proposed, in order of value for effort:**
+1. **One reconciliation per chapter, not per character.**
+   - Reconcile once with the accepted cast, then accept every unbound candidate of the chapter.
+   - Five characters cost about 30 s on chapter 6.
+   - **To check first:** whether accepting one character changes what the next reconciliation proposes. Each acceptance passes the newly accepted cast. That needs Cast's and the Conductor's rules read, and an equivalence test on a fixture with several new characters.
+2. **Preparation stays alive across the boundary.**
+   - It waits for the import instead of exiting, and keeps its voices and caches warm.
+   - That saves the reload, about 5 s for the voices, and the first passages' full checks.
+3. **The next chapter attributed while the current one is voiced.**
+   - Start the import for the next chosen chapter while the current one still has, say, ten minutes of audio to prepare.
+   - **Memory:** preparation peaks at 1.6–1.9 GB on the phone, and at least 4.9 GB was still available. The import's NPU ranker took under half the CPU path's 1.0 GB (phase 3). The two together look affordable; that has to be measured.
+   - **The main risk:** both processes write the book's metadata (`current-book.json`), which is locked only within a process today.
+
+**What the gap is worth:**
+- A chosen session is about 70–80 minutes of audio, so about 40 minutes of preparation at 1.8 s per second.
+- A gap of 60–140 s is then 2.5–6% of preparation.
+- It matters more when the listener catches up with preparation at a chapter boundary.
+
+**Needs the phone:** every measurement above. The emulator has no ranker pack, so no chapter goes to the import worker there.
 

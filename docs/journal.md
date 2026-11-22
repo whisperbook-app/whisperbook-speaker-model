@@ -1328,3 +1328,19 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Next:** its phone run with the screen off, once the phone is charged, cooled and unplugged.
 
+## While the phone charged: the two-second rule in Voice and Cast, and step 5's design, 2026-11-22
+
+**What:** the owner's "we can proceed with the steps that doesn't require this one while the phone is charging".
+
+**Done (on branches, not in the app, not pushed):**
+- **Voice `91c9036`:** a file is taken as verified only once its last change is two seconds old, as in the Conductor. A new test fails without it, and 61 tests pass.
+- **Cast 1.5.3 `da20cb1`:** the same rule. A new test fails without it, and 107 tests pass.
+- **The three libraries now agree.** Shipping the two is held back so that 1.5.16's phone run measures only the pacing.
+
+**Designed (proposed):** step 5, the gap at a chapter boundary. Details in [phase-4.md](phase-4.md#step-5-the-gap-at-a-chapter-boundary-design-proposed).
+- At each chapter start, preparation runs `cast.reconcile` over the whole book's mentions once per new character: 4–11 s each, about 30 s for chapter 6's five.
+- Proposed, in order:
+  1. one reconciliation per chapter;
+  2. preparation stays alive across the boundary;
+  3. the next chapter attributed while the current one is voiced.
+
