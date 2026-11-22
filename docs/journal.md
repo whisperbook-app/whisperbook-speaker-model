@@ -1185,7 +1185,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **What:** the owner's "Yes, start 2b". App 1.5.10 made 0.14 s of audio per second on the phone with the screen off, because nothing kept the CPU running. Details in [phase-4.md](phase-4.md#step-2b-preparation-and-import-keep-the-cpu-running-2026-11-22).
 
-**Done:** app 1.5.11 `379e1d3` (`whisperbook-android`, not pushed).
+**Done:** app 1.5.11 `5bdc3d6` (`whisperbook-android`, not pushed).
 - The preparation and import workers hold a partial wake lock while they work.
 - The lock renews on progress, and lapses 30 minutes after the last progress.
 
@@ -1193,4 +1193,10 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - 6 unit tests, and a device test that fails when the lock is never taken.
 - On the emulator, the lock is held in every sample of a 3-minute screen-off run, and gone after it.
 
-**Not measured:** the phone with the screen off. It waits for the owner's go-ahead.
+**Measured on the phone** (the owner's "Yes, run it", screen off, not charging):
+- **1.24 s of audio per second of preparation,** and 1.23 in full Doze, against 0.14 with 1.5.10.
+- **The CPU ran every second of Doze** while the lock was held, and the lock was gone when the worker stopped.
+- **The preparation finished every chosen chapter** after 583 s ("Ready to listen").
+- **The check now:** screen off is met (1.24 against 1.0). Screen on is not (1.20–1.23 against 1.5). Memory and heat are within it.
+
+**Next (proposed):** step 3. The next phone rate run needs more chapters chosen, or a fresh copy of the book: the chosen ones are all prepared.

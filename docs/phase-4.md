@@ -14,16 +14,20 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 1, Voice: app 1.5.8 | 1.66 | not run |
 | Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | 1.13, then stopped at chapter 3 |
 | 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
-| Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | not run |
+| Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
   - 1.5.9 stopped at chapter 3, on a speaker the ranker names without evidence. App 1.5.10 fixes it.
   - With the screen off, preparation nearly stops, because the app holds no wake lock.
-- **The check is not met.** With the screen on the phone makes 1.20–1.23 s of audio per second, against 1.5. With it off it makes 0.14, against 1.0. Memory and heat are within the check.
-- **Speech synthesis is now half of a recording on the phone:** 1.3–1.9 s for about 3.3 s of audio.
-- **Step 2b is written** (app 1.5.11 `379e1d3`, not pushed). On the emulator, the lock is held while preparing and gone afterwards. Its phone run, 15 minutes with the screen off, waits for the owner's go-ahead.
-- **Next (proposed):** that phone run, then step 3.
+- **Step 2b fixes the screen-off case** (app 1.5.11 `5bdc3d6`, not pushed). The phone in full Doze kept its CPU running while the worker held its wake lock. Preparation made 1.24 s of audio per second with the screen off and not charging, as much as with the screen on.
+- **The check is half met.**
+  - Screen on: 1.20–1.23 s of audio per second, against 1.5. Not met.
+  - Screen off: 1.24, against 1.0. Met.
+  - Memory and heat are within the check.
+- **Speech synthesis is now about half of a recording on the phone:** 1.2–1.9 s for about 3.3 s of audio.
+- **The book on the phone is now fully prepared** for its chosen chapters. The 1.5.11 run ended on "Ready to listen" after 583 s, so the next rate run there needs more chapters chosen, or a fresh copy of the book.
+- **Next (proposed):** step 3, preparing the next passage while the last one's commands run.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -115,7 +119,7 @@ python3 bench/android/native_timing.py work/phase3/app/prep-rate-phone-1.5.7/log
 On the owner's phone, with the omnibus, 15 minutes of preparation with nothing playing:
 
 1. **Speed, screen on:** at least **1.5 s** of audio per second of preparation.
-2. **Speed, screen off and not charging:** at least **1.0 s**. This is how a book is listened to. Screen off halved the import's speed in phase 3. Preparation with the screen off made 0.14 s with app 1.5.10, which holds no wake lock (measured).
+2. **Speed, screen off and not charging:** at least **1.0 s**. This is how a book is listened to. Screen off halved the import's speed in phase 3. Preparation with the screen off made 0.14 s with app 1.5.10, which holds no wake lock, and 1.24 s with app 1.5.11, which does (measured).
 3. **The same audio:** each passage's WAV has the same bytes as the serial path makes. Synthesis is seeded, so this can be compared exactly.
 4. **Memory:** `:preparation` under 3 GB at its peak, and at least 4 GB of the phone's memory still available.
 5. **Heat:** thermal status at most 1.
@@ -152,7 +156,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 ## Unknown
 
 - The model's second thread's work, and the memory one synthesis engine takes. On the phone, `voice.synthesize` takes 1.3–1.9 s a passage (measured).
-- The preparation rate with the screen off once a wake lock is held, and whether this phone's system lets a foreground service hold one in Doze.
+- The import worker's wake lock at a chapter handoff on the phone. No chapter went to `:import` in the 1.5.11 run.
 - How much of `voice.synthesize` waits for `fsync`: each passage commits about 17 audio chunks, a WAV and a take, each with two syncs.
 - Why the test's "ready" count stayed at 37 while 94 recordings were made in the 1.5.7 run.
 - How a Conductor command and a `head` grow with the book. On the emulator a command takes 0.069 s after step 2. On the phone a `head` took 0.125 s in the 1.5.7 run and 0.011 s in the 1.5.4 run, with more passages prepared in the first; there are five per recording.
@@ -305,7 +309,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 
 **Why:** with the screen off, app 1.5.10 made 0.14 s of audio per second on the phone. Its foreground services kept their processes alive, but nothing kept the CPU running (see above).
 
-**What changed:** app 1.5.11 `379e1d3` (`whisperbook-android`, branch `integrate/long-book-1.5.1`, not pushed). The native libraries are 1.5.10's.
+**What changed:** app 1.5.11 `5bdc3d6` (`whisperbook-android`, branch `integrate/long-book-1.5.1`, not pushed). The native libraries are 1.5.10's.
 - **`KeepAwake`** wraps a partial wake lock.
   - `hold` takes it for 30 minutes.
   - `renew`, called on progress, takes it again for another 30 minutes, at most once a minute and only while it is held.
@@ -322,8 +326,34 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **On the emulator,** 3 minutes of preparation with the screen off: the lock is listed in all 18 samples taken while the worker ran, and no lock after the run. 162 recordings, no error. This emulator never suspends its CPU, so its 2.97 s of audio per second says nothing about the screen-off rate.
 - **The sampler:** `bench/android/prep_rate.sh` now records the workers' wake locks every 10 s, with `:disabled` when the system ignores one.
 
-**Unknown until the phone run:**
-- Whether this phone's system honours a foreground service's partial wake lock in Doze.
-- The preparation rate with the screen off.
-- The battery it costs.
-- The import worker's lock at a chapter handoff.
+**Measured on the phone** (the owner's "Yes, run it"; 2026-11-22 13:35–13:51, screen off, not charging, the same book and test as the earlier phone runs):
+
+| Screen off, not charging | 1.5.10 | 1.5.11 |
+|---|---|---|
+| Audio per second of preparation | 0.14 | **1.24** |
+| The same, in full Doze | 0.08 | **1.23** |
+| CPU running, per minute in Doze | 0–7 s | **60 s** |
+| Recordings | 32 in 15 min | 213 in 9 min 43 s, then done |
+| `voice.synthesize` | — | 1.18 s |
+| Conductor `command_bounded`, two per recording | — | 0.300 s |
+| `:preparation` peak | — | 1.48 GB |
+
+- **The lock held in Doze.** The battery history shows `whisperbook:preparation` taken at the worker's start, and the phone in full Doze 2 min 37 s later. The CPU still ran every second until the worker stopped.
+- **`dumpsys power` listed the lock** in all 56 samples taken while the worker ran. It was never disabled, and it was gone after the run.
+- **The run ended early, and normally.** 583 s in, preparation reported "Ready to listen": every chosen chapter is now prepared on the phone. The worker stopped, and its lock went with it. The rate is over those 583 s.
+- **Screen off now matches screen on:** 1.24, against 1.20–1.23 for 1.5.10 with the screen on.
+- **Battery:** 71% to 67% over the 10 minutes of preparation. The battery reached 37 °C at most, and thermal status 1 at most.
+- **Memory:** at least 6.51 GB available.
+- **One interruption:** the power key woke the screen for about 3 s at 13:43:57, which ended Doze until 13:46:37. During the Doze minutes before it, the rate was 1.23.
+- **Not exercised:** the import worker's lock. No chapter went to `:import`.
+- **Raw files:** `work/phase4/prep-rate-phone-1.5.11-screen-off/`, with `notes.txt`.
+
+**Against the check, now:**
+
+| | Check | Measured | |
+|---|---|---|---|
+| 1. Screen on | ≥ 1.5 | 1.20–1.23 (1.5.10) | not met |
+| 2. Screen off, not charging | ≥ 1.0 | 1.24 (1.5.11) | met |
+| 3. The same audio as the serial path | | | nothing to compare yet: no parallel path |
+| 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.67 GB, 6.51 GB | met |
+| 5. Heat | thermal status ≤ 1 | 1 | met |
