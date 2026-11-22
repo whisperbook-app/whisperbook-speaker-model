@@ -18,7 +18,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
 | Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
 | Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | **1.93** screen on, **2.40** screen off, not charging |
-| Step 3c, waiting while the phone is hot: app 1.5.15 | no wait (the emulator reports no heat); byte-identical audio | not run |
+| Step 3c, waiting while the phone is hot: app 1.5.15 | no wait (the emulator reports no heat); byte-identical audio | **1.78** screen off, 190 s of pauses; thermal status 2 in 11 of 96 samples |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -46,8 +46,12 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - **On the phone, with the screen on, preparation makes 1.93 s of audio per second.** Thermal status stayed at 1 while it ran, and reached 2 just after it stopped. The voice lane sets the pace again.
 - **With the screen off, 1.5.14 makes 2.40 s of audio per second,** but thermal status reached 2 after 9 minutes.
 - **The check:** every speed item is met with room to spare. Heat is not met: preparation runs at full speed until the phone is hot, because nothing paces it.
-- **Step 3c is written** (app 1.5.15 `b717875`, not pushed). Preparation waits before a passage while the phone is within about 1 °C of thermal status 2, by Android's headroom forecast, and resumes about 2 °C below it.
-- **Next (proposed):** 1.5.15's phone run with the screen off, to see the thermal status stay at 1 and what speed is left.
+- **Step 3c is written and measured** (app 1.5.15 `6f5a301`, not pushed; it was `b717875` before its phone result was added).
+  - Preparation waits while the phone is within about 1 °C of thermal status 2, by Android's headroom forecast.
+  - With the screen off it made 1.78 s of audio per second, with 190 s of pauses.
+  - The status still reached 2 in 11 of 96 samples, and 3 in 2, each time just as a pause began: the phone's skin reading jumps 2–3 °C when the CPU goes idle.
+- **The check:** every speed item and memory are met. Heat is better than with 1.5.14, but still not met.
+- **Next (proposed):** pace with short rests between passages instead of long stops, starting earlier, so the load never drops all at once. It needs a charged phone for its run.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -669,7 +673,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **The published headroom thresholds** are 0.833, 0.967 and 1.0 for those statuses. One degree of skin is about 0.033 of headroom.
 - **The CPU cores** throttle at 105 °C. That is not what set the thermal status in these runs.
 
-**What changed:** app 1.5.15 `b717875` (`whisperbook-android`, not pushed; no native change).
+**What changed:** app 1.5.15 `6f5a301` (`whisperbook-android`, not pushed; no native change).
 - **When to wait:** before voicing a passage, `HeatPace` reads Android's 10-second headroom forecast. The phone counts as hot within 0.03 of the headroom of status 2, or at status 2. The loop then voices nothing ahead.
 - **How long:** it waits, checking every 10 s, until the headroom is 0.07 below status 2 and the status is at most 1. A pause lasts 5 minutes at most.
 - **What the user sees:** the notice says "Letting the phone cool down", and each wait is logged.
@@ -692,4 +696,40 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Estimate for the phone (proposed):**
 - With the screen off, preparation reached the moderate status's skin temperature in about 9 minutes, at 2.40 s of audio per second.
 - Pacing should hold the skin near 42 °C, preparing about half the time once warm. That would be roughly 1.2–1.6 s of audio per second over 15 minutes, still above the check's 1.0.
+
+**Measured on the phone** (the owner's "Yes, run it"; 2026-11-22 16:48–17:04, 15 minutes, screen off, not charging; started at a 31.4 °C skin; chapter id `chapter-6`, after 1.5.14's run):
+
+| Screen off, not charging | 1.5.14 (to the pickup, 7 min) | 1.5.15 (15 min) |
+|---|---|---|
+| Audio per second of preparation | 2.40 | **1.78** |
+| Waiting for the phone to cool | none | 190 s in 4 pauses (21%) |
+| Samples at thermal status 2 or more | from 9 minutes on | 11 of 96 (2 at status 3) |
+| Skin temperature, at most | (not recorded) | 44.1 °C |
+
+- **The pacing works as written.**
+  - It paused 4 times (50, 50, 30 and 60 s), each when the forecast came within about 1 °C of status 2. The skin was then at 41–42 °C.
+  - It resumed when the phone had cooled.
+- **Each pause began with a jump of the skin reading:** 41.5 to 43.9, 41.4 to 43.5 and 41.7 to 44.1 °C within 10 s, with the CPU idle. The status went to 2 (3 at 44.07 °C) for 20–40 s, then back to 1.
+- **The jump follows the load dropping (measured; mechanism unknown):**
+  - Busy to idle between two samples: the skin reading changed by +1.34 °C on average (7 times, up to +3.1).
+  - Busy to busy: +0.17 °C (67 times).
+  - The phone's "skin" looks like an estimate from internal sensors that reads higher when the CPU stops.
+- **The run itself:** the system woke the screen at the start for about 2 minutes (`Wake-up from dozing`); then it stayed off. There was full Doze from 16:53, and no error. The battery went from 28% to 19%.
+- **Raw files:** `work/phase4/prep-rate-phone-1.5.15-screen-off/`, with `notes.txt`.
+
+**Against the check, now:**
+
+| | Check | Measured | |
+|---|---|---|---|
+| 1. Screen on | ≥ 1.5 | 1.93 (1.5.14) | met |
+| 2. Screen off, not charging | ≥ 1.0 | 1.78 (1.5.15, paced) | met |
+| 3. The same audio as the serial path | | byte-identical on the emulator | met on the emulator |
+| 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.65 GB, 6.69 GB | met |
+| 5. Heat | thermal status ≤ 1 | 2 in 11 of 96 samples, 3 in 2 (1.5.15) | **not met** |
+
+**Next (proposed):** pacing without sudden stops.
+- **What:** short rests between passages, growing as the forecast nears the limit, instead of long pauses. Rests would start earlier, near 40 °C, so the load falls gradually.
+- **Why:** the skin reading jumps when the load stops. A gradual fall should not trigger that jump, if the jump follows the size of the load step. That is unknown.
+- **What it would cost:** speed, roughly 1.2–1.5 s of audio per second with the screen off (estimate), still above the check's 1.0.
+- **The phone first:** it is at 19%. Its next run needs it charged, then cooled, then unplugged.
 

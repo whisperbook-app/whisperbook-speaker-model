@@ -1298,7 +1298,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - The thermal status follows the skin temperature: 2 at 43 °C.
 - The phone publishes the headroom of each status.
 
-**Done:** app 1.5.15 `b717875`, not pushed.
+**Done:** app 1.5.15 `6f5a301`, not pushed.
 - Before voicing a passage, it waits while Android's headroom forecast is within about 1 °C of status 2.
 - It resumes about 2 °C below, checking every 10 s, with at most 5 minutes per pause.
 
@@ -1308,4 +1308,11 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - `prep_rate.sh` records the skin temperature.
 
 **Next (proposed):** 1.5.15's phone run with the screen off.
+
+**Measured on the phone** (the owner's "Yes, run it", screen off, not charging, 1.5.15 `6f5a301`, which was `b717875` before its phone result was added):
+- **1.78 s of audio per second,** with 190 s of pauses in 15 minutes.
+- **The status still reached 2 in 11 of 96 samples,** and 3 in 2. Each time was just as a pause began: the phone's skin reading jumps 2–3 °C when the CPU goes idle (+1.34 °C on average for busy-to-idle samples, +0.17 °C for busy-to-busy).
+- **The check:** heat is still not met.
+
+**Next (proposed):** rests between passages that grow gradually, starting near 40 °C, so the load never drops all at once. It needs the phone charged first.
 
