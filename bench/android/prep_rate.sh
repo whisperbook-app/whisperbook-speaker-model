@@ -8,6 +8,9 @@
 #   SCREEN=on  bench/android/prep_rate.sh ...   wakes the device whenever its screen goes off
 #   SCREEN=off bench/android/prep_rate.sh ...   turns the screen off first and never wakes it
 #   COLLECT=only bench/android/prep_rate.sh ... collects a run that already ended on the device
+#   TEST=<class#method> bench/android/prep_rate.sh ... runs another opt-in test of the measured book under the
+#     same capture, e.g. com.whisperbook.modular.ChapterHandoverAcceptanceTest (app 1.5.18 and later), which ends
+#     once the next unattributed chapter has its first take; it writes no preparation-rate.json
 #
 # A phone on wireless debugging drops off adb when it dozes: with the screen off, after about 2.5 minutes on the
 # owner's phone. The test goes on in the app; this script waits for its result until MINUTES + 5 minutes, then
@@ -39,6 +42,8 @@ P=com.whisperbook.modular.debug
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 SCREEN=${SCREEN:-as-is}
 COLLECT=${COLLECT:-}
+RATE_TEST=com.whisperbook.modular.ImportAcceptanceTest#measurePreparationRateOfExplicitLargeBook
+TEST=${TEST:-$RATE_TEST}
 DEVICE=/data/local/tmp/wb-prep-rate
 a() { "$ADB" -s "$SERIAL" "$@"; }
 # A device on wireless debugging (host:port) can drop off adb, above all with its screen off: reconnect it.
@@ -128,12 +133,13 @@ trap 'stop_capture; a shell rm -rf $DEVICE || true' EXIT
 
 start=$(date +%s)
 a shell am instrument -w \
-  -e class com.whisperbook.modular.ImportAcceptanceTest#measurePreparationRateOfExplicitLargeBook \
+  -e class "$TEST" \
   -e run_private_large_pdf true -e prep_minutes "$MINUTES" \
   $P.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/instrument.txt" 2>&1 || true
 # If adb dropped, the test goes on in the app: wait for it to write its result.
 deadline=$((start + MINUTES * 60 + 300))
-until a shell "run-as $P sh -c 'test files/verification/preparation-rate.json -nt files/verification/prep-rate-start'" \
+until [ "$TEST" != "$RATE_TEST" ] ||
+    a shell "run-as $P sh -c 'test files/verification/preparation-rate.json -nt files/verification/prep-rate-start'" \
     2> /dev/null || [ "$(date +%s)" -gt $deadline ]; do
   reconnect
   sleep 15
@@ -149,7 +155,13 @@ if [ "$COLLECT" = only ]; then
     ActivityManager:I AndroidRuntime:E DEBUG:F libc:F '*:S' > "$OUT/logcat-part-$part.txt"
   echo "collected $(date +%H:%M:%S) with COLLECT=only" >> "$OUT/summary.txt"
 fi
-a shell run-as $P cat files/verification/preparation-rate.json > "$OUT/preparation-rate.json"
+echo "$TEST" > "$OUT/test.txt"
+# Only the rate test writes preparation-rate.json: after another test the device holds an older run's.
+if [ "$TEST" = "$RATE_TEST" ]; then
+  a shell run-as $P cat files/verification/preparation-rate.json > "$OUT/preparation-rate.json"
+else
+  rm -f "$OUT/preparation-rate.json"
+fi
 # A timing record names its take and so matches too; native_timing.py keeps the takes.
 a shell "run-as $P sh -c 'cd files/library/store/objects && find . -type f -newer ../../../verification/prep-rate-start -size -4k -exec grep -h whisperbook.take {} +'" |
   tr -d '\r' > "$OUT/takes.ndjson" || true
@@ -179,5 +191,9 @@ awk -F'\t' 'NR > 1 && $3 != "-" && $3 + 0 > hwm { hwm = $3 + 0 }
         printf "screen awake in %d of %d samples; woken %d times\n", awake, samples, woke
         printf "wake locks: preparation in %d samples, import in %d, disabled in %d\n", locked, importing, off
         printf "skin temperature at most %.1f C\n", skin }' "$OUT/samples.tsv"
-python3 "$HERE/native_timing.py" "$OUT/logcat.txt" --takes "$OUT/takes.ndjson" \
-  --rate-json "$OUT/preparation-rate.json" | tee "$OUT/native-timing.txt"
+if [ -f "$OUT/preparation-rate.json" ]; then
+  python3 "$HERE/native_timing.py" "$OUT/logcat.txt" --takes "$OUT/takes.ndjson" \
+    --rate-json "$OUT/preparation-rate.json" | tee "$OUT/native-timing.txt"
+else
+  python3 "$HERE/native_timing.py" "$OUT/logcat.txt" --takes "$OUT/takes.ndjson" | tee "$OUT/native-timing.txt"
+fi

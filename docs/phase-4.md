@@ -19,9 +19,10 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
 | Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | **1.93** screen on, **2.40** screen off, not charging |
 | Step 3c, waiting while the phone is hot: app 1.5.15 | no wait (the emulator reports no heat); byte-identical audio | **1.78** screen off, 190 s of pauses; thermal status 2 in 11 of 96 samples |
-| Step 3c, gradual rests: app 1.5.16 | paced by the emulator's fake thermal HAL (2.75 s rest per passage); byte-identical audio | not run (the phone needs charging) |
+| Step 3c, gradual rests: app 1.5.16 | paced by the emulator's fake thermal HAL (2.75 s rest per passage); byte-identical audio | 1.93 screen off, but only 9.4 minutes: the chapter ended; thermal status 1 at most |
+| Step 5, one reconciliation and a worker kept: apps 1.5.17 and 1.5.18 (1.5.16's pacing) | not run | **1.37** screen off, 238 s of rests and stops; **thermal status 1 at most in all 84 samples** |
 
-- **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
+- **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** The app branch and this repository's `phase-1` are on their private remotes (pushed 2026-11-22 20:46); the Conductor, Voice and Cast branches are not pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
   - 1.5.9 stopped at chapter 3, on a speaker the ranker names without evidence. App 1.5.10 fixes it.
   - With the screen off, preparation nearly stops, because the app holds no wake lock.
@@ -53,7 +54,10 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - The status still reached 2 in 11 of 96 samples, and 3 in 2, each time just as a pause began: the phone's skin reading jumps 2–3 °C when the CPU goes idle.
 - **The check:** every speed item and memory are met. Heat is better than with 1.5.14, but still not met.
 - **The gradual pacing is written** (app 1.5.16 `d331cf7`, not pushed). Before each passage it rests, from nothing at about 40 °C of skin up to 6 s about 0.6 °C under status 2. The long stop is kept only at status 2.
-- **Next:** 1.5.16's phone run with the screen off, once the phone is charged, cooled and unplugged.
+- **Measured on the phone, 2026-11-22 evening** (see [The phone runs of 1.5.16 and 1.5.18](#the-phone-runs-of-1516-and-1518-2026-11-22-evening)):
+  - 15 minutes with the screen off (1.5.18, with 1.5.16's pacing): **thermal status 1 at most in all 84 samples**, at 1.37 s of audio per second.
+  - At a chapter start: **55.6 s** from the import's end to the first recording, against about 102 s for 1.5.14. The gain is 1.5.17's; 1.5.18's kept process shows none at a run's start.
+- **The check:** every item is now met on the phone, heat included, from one 15-minute run sampled every 10 s.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -865,3 +869,54 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 1. 1.5.16, with the screen off, from the kept APKs, so that it measures the pacing alone.
 2. 1.5.18, at a chapter start.
 
+
+### The phone runs of 1.5.16 and 1.5.18 (2026-11-22 evening)
+
+**The owner's go-ahead:** "Charged, unplugged now", after "Tell me when the phone is charged and unplugged, and I'll run 1.5.16, then 1.5.18".
+
+**1.5.16, the pacing alone** (the kept APKs; 20:38–20:54, chapter 6, a 26.2 °C skin at the start; measured):
+- **The run was short:** preparation finished chapter 6 after 9.4 minutes ("Ready to listen"). The power button was pressed after 8.1 minutes, so the screen was on for the rest.
+- **Thermal status:** 1 at most; skin 40.9 °C at most. 15 rests, 31 s in all, from about 39 °C.
+- **Speed:** 1.93 s of audio per second of preparation. Too short to judge the heat: 1.5.15 met status 2 only after its ninth minute.
+
+**1.5.18 at a chapter start** (`ChapterHandoverAcceptanceTest` through `bench/android/prep_rate.sh`'s new `TEST=`; measured):
+- **Chapter 7:** the test failed after 79 s, before the first recording. It read the book page by page while the worker wrote it, and saw it change between two pages. Fixed in app 1.5.19 `a1e43a0`, a test-only change.
+- **Chapter 8:** the test passed but ended before any recording, because its end condition was the chapter's coverage being above 0. It now waits for the chapter's first passage to have its take.
+- **The process stays every time:** preparation went on 0.3–1.1 s after the import exited, in the same process, on all three chapters.
+- **Chapter 9, from the import's end to the first recording: 55.6 s.** The import itself took 14.3 s.
+  - the closure check, 11.1 s;
+  - one `cast.reconcile`, 15.0 s;
+  - the acceptances and the voices, about 14 s;
+  - the plan, then the first passage (voice 3.6 s).
+- **1.5.14 at chapter 6, the old path, the same breakdown: about 102 s.** It paid a closure check of 7.4 s, then five reconciliation rounds, one per new character: 11.5 s for the first round's reconciliation, and about 15 s for each of the four later rounds.
+- **So the 46 s saved come from 1.5.17's single reconciliation.**
+- **Keeping the process (1.5.18) shows no gain at a run's start.** The first process loaded nothing before the handover, so the closure check and the first reconciliation are paid after it in both versions.
+- **Unknown:** the gain when the worker crosses into an unattributed chapter with warm caches. In these runs preparation stops at the end of the chosen chapter ("Ready to listen") instead of crossing.
+
+**1.5.18 for 15 minutes with the screen off** (21:05–21:20, chapter 7, a 31.1 °C skin at the start; 1.5.16's pacing; measured):
+
+| Screen off, not charging | 1.5.15 (chapter 6) | 1.5.18 (chapter 7) |
+|---|---|---|
+| Audio per second of preparation | 1.78 | **1.37** (1.40 from the first take) |
+| Rests and stops | 190 s in 4 stops (21%) | 47 rests (108 s) and 5 stops (130 s): 238 s (28%) |
+| Samples at thermal status 2 or more | 11 of 96 (2 at status 3) | **0 of 84** |
+| Skin temperature, at most | 44.1 °C | 42.7 °C |
+
+- **Status 2 never appeared in the samples.** They are 10 s apart, so a shorter spell is possible.
+- **The long stops did not go away.** Five came from the 10-second forecast reaching the moderate headroom, at a 41.5–42.3 °C skin, not from the status. The rests alone did not hold the forecast below the limit.
+- **The run's start included a chapter start:** the first recording came 74 s in. That is chapter 7's characters, left unaccepted by the failed test, plus the voices loading.
+- **The run itself:** the Claude session ended at 21:19, which killed the script; the test went on in the app and wrote its result at 21:20. The run was collected at 21:49 with `COLLECT=only`.
+- Peak 1.94 GB; at least 7.72 GB available.
+- **Raw files:** `work/phase4/prep-rate-phone-1.5.16-screen-off/`, `chapter-start-phone-1.5.18*/` and `prep-rate-phone-1.5.18-screen-off/`, each with `notes.txt`.
+
+**Against the check, now:**
+
+| | Check | Measured | |
+|---|---|---|---|
+| 1. Screen on | ≥ 1.5 | 1.93 (1.5.14, unpaced) | met; not run with pacing |
+| 2. Screen off, not charging | ≥ 1.0 | 1.37 (1.5.18, paced) | met |
+| 3. The same audio as the serial path | | byte-identical on the emulator | met on the emulator |
+| 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.94 GB, 7.72 GB | met |
+| 5. Heat | thermal status ≤ 1 | 0 of 84 samples at 2 (1.5.18) | **met**, in one 15-minute run |
+
+**Next (proposed):** do the new worker's cold work while the import runs. The closure check (11 s) and, likely, the voices loading come after the handover today, while the worker sits idle for the import's 14 s. Doing them during the wait would cut the 56 s by about 11 s or more. Unknown: how long the voices take to load.

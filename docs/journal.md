@@ -1371,3 +1371,20 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Not measured:** the phone.
 
+
+## The phone runs of 1.5.16 and 1.5.18, and app 1.5.19, 2026-11-22
+
+**What:** the owner's "Charged, unplugged now". Details in [phase-4.md](phase-4.md#the-phone-runs-of-1516-and-1518-2026-11-22-evening).
+
+**Measured on the phone, screen off, unplugged:**
+- **1.5.16 alone:** chapter 6 ran out after 9.4 minutes, and the power button was pressed at 8.1. Thermal status 1 at most; too short to judge the heat.
+- **1.5.18, 15 minutes with 1.5.16's pacing:** thermal status 1 at most in all 84 samples, at 1.37 s of audio per second. There were 238 s of rests and stops, 28% of the time. 1.5.15 gave 1.78 s, with status 2 in 11 of 96 samples.
+- **1.5.18 at a chapter start:** 55.6 s from the import's end to the first recording (chapter 9), against about 102 s for 1.5.14 (chapter 6).
+  - The gain comes from 1.5.17's single reconciliation.
+  - The kept process (1.5.18) went on after the import every time, but shows no gain at a run's start: it had loaded nothing before the handover.
+
+**Fixed:** the chapter-start device test read the book while the worker wrote it, and ended before any recording. App 1.5.19 `a1e43a0` is a test-only change.
+
+**The check:** every item is now met on the phone, heat included, from one 15-minute run sampled every 10 s.
+
+**Tool:** `bench/android/prep_rate.sh` takes `TEST=` to run another opt-in test of the measured book under the same capture.
