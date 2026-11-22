@@ -1258,7 +1258,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Done:**
 - Conductor `f3d0bac` keeps the last states it decoded or stored, with their exact rows, and reuses one while the row is the same.
-- App 1.5.14 `1980030` ships it (it was `e7c2beb` before its phone result was added). Neither is pushed.
+- App 1.5.14 `3bb1ff3` ships it (it was `e7c2beb`, then `1980030`, before its phone results were added). Neither is pushed.
 
 **Checked:** 312 Conductor tests pass. In tests, every reuse is checked against a fresh decode.
 
@@ -1270,10 +1270,23 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 **Next (proposed):** 1.5.14's phone run with the screen on.
 
 **Measured on the phone** (the owner's "Yes, unplugged now", screen on, not charging, chapter 5):
-- **1.93 s of audio per second** with 1.5.14 `1980030` (it was `e7c2beb` before its phone result was added), against 1.79 for 1.5.13.
+- **1.93 s of audio per second** with 1.5.14 `3bb1ff3` (it was `e7c2beb`, then `1980030`, before its phone results were added), against 1.79 for 1.5.13.
 - **The Conductor's calls** took a head 0.022 s instead of 0.102 s, and about 0.8 s per recording instead of 1.6 s.
 - **Heat:** thermal status stayed at 1 while preparing, and reached 2 for half a minute just after.
 - **The check is met with the screen on,** heat at the limit.
 
 **Next (proposed):** a 1.5.14 run with the screen off.
+
+## 1.5.14 with the screen off: 2.40 s of audio per second, and too hot, 2026-11-22
+
+**What:** the owner's "Yes, run it". 15 minutes with the screen off, after the phone cooled to 31 °C, on chapter 6, chosen in the app just before. Details in [phase-4.md](phase-4.md#step-3b-second-part-an-unchanged-book-is-decoded-once-2026-11-22).
+
+**Measured:**
+- **2.40 s of audio per second with the screen off,** in full Doze, until the phone was picked up 9 minutes in. With the phone in use after that, 1.76.
+- **The import's wake lock worked with the screen off** while it attributed the chapter.
+- **Heat:** thermal status reached 2 after 9 minutes with the screen off, and 3 later with the phone in use.
+
+**The check:** every speed item is met with room to spare. Heat is not, because nothing in the app paces preparation for heat. The Conductor would stop only at "critical", and the app never reports the thermal state to it.
+
+**Next (proposed, the owner decides):** step 3c, pacing by heat.
 
