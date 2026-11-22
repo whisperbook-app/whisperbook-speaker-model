@@ -1152,3 +1152,31 @@ Screen-off throttling explains about half the import time. Most of the rest is a
 No error in any run. Each library gives the outputs of the one it replaces, checked on the Mac.
 
 **Not measured:** the phone, where the model is slower than on the emulator. The runs wait for the owner's go-ahead.
+
+## Phase 4 on the phone: 1.2 s of audio per second with the screen on, nearly nothing with it off, 2026-11-22
+
+**What:** phase 4's phone runs, on the owner's "Yes, phone is free" and "You have the hand on the phone". Each is 15 minutes of preparation on the omnibus, with `bench/android/prep_rate.sh`. Details in [phase-4.md](phase-4.md#the-phone-runs-2026-11-21-and-22).
+
+**Found (measured):**
+- **App 1.5.9 stopped after 9 min 52 s,** at chapter 3, with `unaccepted_character`. Cast's ranker names a speaker with an empty evidence list. The app accepted only candidates with evidence, and the Conductor's planner refuses a fragment whose candidate was not accepted.
+- **App 1.5.10 `36197c1` fixes it** (`whisperbook-android`, not pushed). A new device test fails with 1.5.9's code and passes with 1.5.10's.
+- **With the screen off, preparation nearly stops.** The phone was in full Doze 2 min 40 s after the screen went off, and from then on its CPU ran 0–7 s a minute. The app holds no wake lock.
+
+| App 1.5.10, phone | Audio per second of preparation |
+|---|---|
+| Locked, woken every 10 s, not charging | 1.20 |
+| Unlocked, app in front, charging from minute 10 | 1.23 |
+| Screen off, not charging | 0.14 |
+| For comparison: 1.5.7, unlocked, charging | 0.35 |
+
+- **Speech synthesis is now half of a recording:** 1.3–1.9 s a passage. A command takes 0.22–0.31 s, and `voice.prepare` 0.15 s.
+- **Memory and heat are within the check:** a 1.67 GB peak, at least 7.1 GB available, and thermal status at most 1.
+- **The check is not met:** 1.20–1.23 against 1.5 with the screen on, and 0.14 against 1.0 with it off.
+
+**Also, the tools:**
+- `bench/android/prep_rate.sh` reconnects a phone that drops off wireless debugging. It keeps capturing the log across drops, and waits for the test's result file.
+- `COLLECT=only` collects a run that ended while the phone was off adb.
+- The script now also keeps each take's file time and the phone's battery history from the run's start.
+- `native_timing.py` warns when the log covers less of the test than the takes do.
+
+**Next (proposed):** step 2b, a partial wake lock while the workers prepare or import; then step 3.

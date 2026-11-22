@@ -6,25 +6,28 @@ The owner asked for it on 2026-11-21: "plan the next phase and start implementin
 
 Each statement is marked **measured**, **read** (from code), **proposed**, **decided** or **unknown**. Nothing here is decided yet: the plan is proposed, and steps 1 and 2 were done on the owner's "start implementing it". Per-step entries go in [journal.md](journal.md).
 
-## Where it stands (2026-11-21)
+## Where it stands (2026-11-22)
 
 | Seconds of audio per second of preparation | Emulator, 5 minutes | Phone, 15 minutes |
 |---|---|---|
 | Before: app 1.5.7 | 0.43 | 0.35 |
 | Step 1, Voice: app 1.5.8 | 1.66 | not run |
-| Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | not run |
+| Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | 1.13, then stopped at chapter 3 |
+| 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
 
-- **Steps 1 and 2 are written, committed in their repositories and measured on the emulator.** Nothing is pushed.
-- **The check below is not measured.** It is on the phone, and the phone runs wait for the owner's go-ahead.
-- **The emulator runs on the Mac's cores.** Its speech model takes 0.5 s a passage. On the phone the model's time is still an estimate, about 1.2 s.
-- **Next:** the phone runs with app 1.5.9, then step 3.
+- **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
+- **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
+  - 1.5.9 stopped at chapter 3, on a speaker the ranker names without evidence. App 1.5.10 fixes it.
+  - With the screen off, preparation nearly stops, because the app holds no wake lock.
+- **The check is not met.** With the screen on the phone makes 1.20–1.23 s of audio per second, against 1.5. With it off it makes 0.14, against 1.0. Memory and heat are within the check.
+- **Speech synthesis is now half of a recording on the phone:** 1.3–1.9 s for about 3.3 s of audio.
+- **Next (proposed):** step 2b, a wake lock while preparing. Then step 3.
 
 **Open for the owner:**
-1. The phone runs: 15 minutes with the screen on, then 15 with it off.
-2. The check's numbers, below.
-3. The two-second rule. The Conductor change records a file only once its last change is two seconds old. Voice and Cast have no such rule. The three should agree.
-4. Release numbers. Voice `2098948` is still 1.1.1 and Conductor `f57c7d2` still 1.4.3.
-5. The `sha2-asm` download for SHA-256 with the ARM instructions. It now matters little.
+1. The check's numbers, below.
+2. The two-second rule. The Conductor change records a file only once its last change is two seconds old. Voice and Cast have no such rule. The three should agree.
+3. Release numbers. Voice `2098948` is still 1.1.1 and Conductor `f57c7d2` still 1.4.3.
+4. The `sha2-asm` download for SHA-256 with the ARM instructions. It now matters little.
 
 ## Where a passage's time goes today (measured)
 
@@ -110,7 +113,7 @@ python3 bench/android/native_timing.py work/phase3/app/prep-rate-phone-1.5.7/log
 On the owner's phone, with the omnibus, 15 minutes of preparation with nothing playing:
 
 1. **Speed, screen on:** at least **1.5 s** of audio per second of preparation.
-2. **Speed, screen off and not charging:** at least **1.0 s**. This is how a book is listened to. Screen off halved the import's speed in phase 3; the preparation rate with the screen off is **unknown**.
+2. **Speed, screen off and not charging:** at least **1.0 s**. This is how a book is listened to. Screen off halved the import's speed in phase 3. Preparation with the screen off made 0.14 s with app 1.5.10, which holds no wake lock (measured).
 3. **The same audio:** each passage's WAV has the same bytes as the serial path makes. Synthesis is seeded, so this can be compared exactly.
 4. **Memory:** `:preparation` under 3 GB at its peak, and at least 4 GB of the phone's memory still available.
 5. **Heat:** thermal status at most 1.
@@ -121,6 +124,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 |---|---|---|---|
 | 1 | **Voice checks a book's files once per process.** Keep what was verified while the file is the same file, as Cast 1.5.2 does. Keep the reading book's block texts instead of decoding the book per passage. | `whisperbook-voice`, branch `fix/verify-once-per-process` | Host tests; the same artifacts byte for byte; on the phone, `voice.prepare` and `voice.timing` under 0.1 s |
 | 2 | **Conductor does the same** for its commands. | `whisperbook-conductor`, its own branch | The same answers as 1.4.3; on the phone, a command under 0.2 s |
+| 2b | **Preparation keeps the CPU awake** (added 2026-11-22, after the phone runs). The preparation worker holds a partial wake lock while it has passages to prepare, and releases it when it stops or waits. The import worker needs the same. | `whisperbook-android` | 15 minutes with the screen off and not charging, at the screen-on rate; the lock released when preparation ends |
 | 3 | **The app prepares ahead.** It reads several work items, and prepares and synthesises the next passage while the Conductor commands of the last one run. One long-lived thread per lane, instead of coroutines that move between threads. | `whisperbook-android` | The same playlist and audio; two calls in flight most of the time |
 | 4 | **Two or three synthesis lanes**, as many as memory and the six fast cores allow. Voice needs one engine per lane; each keeps the profile's 2 threads, so three lanes fill the six fast cores. | `whisperbook-voice`, `whisperbook-android` | Seconds of audio per second for 1, 2 and 3 lanes; memory per lane; thermal status |
 | 5 | **The next chapter is attributed on the NPU while speech goes on.** The worker stays alive between chapters. | `whisperbook-android` | No gap between chapters; memory with both running |
@@ -131,6 +135,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Order and what can run side by side:**
 - Steps 1 and 2 are in different repositories and do not touch each other.
 - Step 3 needs neither, but its numbers are only worth taking after both.
+- Step 2b is small and touches only the app's workers. It comes before step 3, so that the screen-off check means something.
 - Steps 4 and 5 build on step 3.
 
 **Estimates for the phone (proposed, from the tables above, made before any step; the steps' own sections have what was measured):**
@@ -144,8 +149,8 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 
 ## Unknown
 
-- The model's real time per passage, its second thread's work, and the memory one synthesis engine takes.
-- The preparation rate with the screen off.
+- The model's second thread's work, and the memory one synthesis engine takes. On the phone, `voice.synthesize` takes 1.3–1.9 s a passage (measured).
+- The preparation rate with the screen off once a wake lock is held, and whether this phone's system lets a foreground service hold one in Doze.
 - How much of `voice.synthesize` waits for `fsync`: each passage commits about 17 audio chunks, a WAV and a take, each with two syncs.
 - Why the test's "ready" count stayed at 37 while 94 recordings were made in the 1.5.7 run.
 - How a Conductor command and a `head` grow with the book. On the emulator a command takes 0.069 s after step 2. On the phone a `head` took 0.125 s in the 1.5.7 run and 0.011 s in the 1.5.4 run, with more passages prepared in the first; there are five per recording.
@@ -193,8 +198,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **Raw files:** `work/phase4/prep-rate-emu-1.5.7/` and `prep-rate-emu-1.5.8/`.
 
 **Not done:**
-- The phone. It needs the owner's go-ahead: 15 minutes with the screen on, then 15 with it off.
-- The same passage synthesised by both libraries on a device.
+- The same passage synthesised by both libraries on a device. The phone runs are in [The phone runs](#the-phone-runs-2026-11-21-and-22).
 - A Voice release number. `2098948` is still 1.1.1, and its outputs are 1.1.1's.
 
 ## Step 2: the Conductor verifies an unchanged artifact once per process (2026-11-21)
@@ -231,4 +235,66 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **The higher peak** was not looked into. The run prepared twice as many passages.
 - **Raw files:** `work/phase4/prep-rate-emu-1.5.9/`.
 
-**Not done:** the phone.
+**On the phone:** see the next section.
+
+## The phone runs (2026-11-21 and 22)
+
+**How:** the owner's Nothing Phone (3) and the omnibus imported earlier. Each run is 15 minutes of preparation with nothing playing, made with `bench/android/prep_rate.sh` (`SCREEN=on` wakes the screen whenever it goes off; `SCREEN=off` turns it off first). The phone was not charging unless the table says so. Runs were made on the owner's "Yes, phone is free", and the owner used the phone during two of them. Raw files: `work/phase4/prep-rate-phone-*/`.
+
+**App 1.5.9 stopped after 9 min 52 s (measured).** At chapter 3's first passage, the import worker's `adopt_script_fragment` failed with `unaccepted_character`.
+- **Why (read):** Cast's English speaker ranker names a speaker as a `candidate` decision with `evidence: []` (`whisperbook-cast` `src/ranker.rs`).
+  - The app accepted only the candidates that had evidence.
+  - The Conductor's planner puts every candidate decision in the Script. It refuses a fragment whose candidate was never accepted (`whisperbook-conductor` `src/authority_windows.rs`).
+- **Steps 1 and 2 did not cause it:** apps 1.5.8 and 1.5.9 changed no app code.
+- **The fix is app 1.5.10** `36197c1` (`whisperbook-android`, branch `integrate/long-book-1.5.1`, not pushed). Every candidate decision is accepted, with or without evidence; alternatives still are not. A new device test failed on the phone with 1.5.9's code and passes with 1.5.10's.
+
+**Measured:**
+
+| | 1.5.7 (phase 3) | 1.5.9 | 1.5.10 | 1.5.10 | 1.5.10 |
+|---|---|---|---|---|---|
+| Screen | unlocked | locked, woken every 10 s | locked, woken every 10 s; the owner unlocked it halfway | unlocked, app in front | off |
+| Charging | yes | no | no | from minute 10 | no |
+| Prepared | 15 min | 9 min 52 s, then stopped | 15 min | 15 min | 15 min |
+| **Audio per second of preparation** | 0.35 (rough) | 1.13 | **1.20** | **1.23** | **0.14** |
+| One recording, main worker | 9.61 s | 2.83 s | 2.73 s | 3.83 s | — |
+| `voice.synthesize` | 3.46 s | 1.36 s | 1.32 s | 1.86 s | — |
+| `voice.prepare` | 2.17 s | 0.188 s | 0.151 s | 0.155 s | — |
+| `voice.timing` | 0.65 s | 0.099 s | 0.088 s | 0.094 s | — |
+| Conductor `command_bounded`, two per recording | 1.29 s | 0.198 s | 0.222 s | 0.313 s | — |
+| Conductor `head`, five per recording | 0.125 s | 0.023 s | 0.033 s | 0.050 s | — |
+| `:preparation` peak | 2.10 GB | 1.43 GB | 1.65 GB | 1.67 GB | — |
+| Lowest available memory | 5.8 GB | 7.10 GB | 7.18 GB | 7.19 GB | — |
+| Thermal status, at most | 1 | 0 | 1 | 1 | — |
+
+- **How the audio is counted:** from the take records written during each run, over the whole run, across worker processes. 1.5.7's figure is rough: it uses the playlist's average passage.
+- **The longer recordings in the unlocked run** are partly longer passages: 4.27 s of audio each, against 3.27 s.
+- **No error in the three 1.5.10 runs with the screen on.** Preparation went past chapter 3 into chapter 4. Two passages with nothing to read were left out.
+
+**What the screen-on runs say (measured, one run each):**
+- **Steps 1 and 2 hold on the phone:** about 3.4 times 1.5.7's audio per second. `voice.prepare` fell from 2.17 s to 0.15 s, and a command from 1.29 s to 0.22 s.
+- **Speech synthesis is now half of a recording:** 48% of the wall time in each 1.5.10 run.
+- **Still one native call at a time** for 88% of the wall time. The app's own code between calls takes 9%. Steps 3 and 4 are what change that.
+- **Using the phone slows preparation.** In the woken run, while the phone stayed locked, a recording took 2.50 s with the prime core at about 2.8 GHz. After the owner unlocked the phone, it took 3.04 s, with that core at about 1.9 GHz. The unlocked run was slower again, with thermal status 1 and the battery at 38 °C.
+- **The steps' own phone checks:**
+  - Step 1: `voice.timing` is under 0.1 s (0.088). `voice.prepare` is not (0.151).
+  - Step 2: a command is not under 0.2 s (0.222 and 0.313 with 1.5.10; 0.198 with 1.5.9).
+  - Neither was looked into further.
+
+**With the screen off, preparation nearly stops (measured).**
+- **What the phone did:** its battery history (`dumpsys batterystats --history`, kept in the run's folder) shows the screen going off at 00:29:01.
+  - From 00:29:03 the CPU suspended between bursts, woken by adb's Wi-Fi traffic.
+  - At 00:31:41 the phone entered full Doze, and Wi-Fi went off.
+  - From then on, the CPU ran 0–7 s a minute.
+- **What preparation made:** 14 recordings before 00:31:41, at 0.36 s of audio per second. In the 14.7 minutes after, it made 18, at 0.08. The timing log and the samples stop when Wi-Fi went off.
+- **Why (read):** the app holds no wake lock (no `PowerManager` use in `app/src/main`). Its foreground service keeps the process alive, but does not keep the CPU awake.
+- **The fix is step 2b (proposed).** Whether Android, and this phone's system, honour a foreground service's partial wake lock in Doze is unknown until measured.
+
+**Against the check:**
+
+| | Check | Measured | |
+|---|---|---|---|
+| 1. Screen on | ≥ 1.5 | 1.20–1.23 | not met |
+| 2. Screen off, not charging | ≥ 1.0 | 0.14 | not met: no wake lock |
+| 3. The same audio as the serial path | | | nothing to compare yet: no parallel path |
+| 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.67 GB, 7.10 GB | met |
+| 5. Heat | thermal status ≤ 1 | 1 | met |

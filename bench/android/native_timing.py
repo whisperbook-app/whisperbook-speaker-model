@@ -182,6 +182,16 @@ def main() -> None:
             if len(workers) > 1:
                 how += f" in {len(workers)} worker processes"
             audio = (how, seconds, run)
+            planned = None
+            if arguments.rate_json:
+                with open(arguments.rate_json) as handle:
+                    planned = json.load(handle).get("minutes")
+            if planned and run < 0.9 * planned * 60:
+                # The log stopped early (a device that dropped off adb): the takes are the whole run's.
+                print(
+                    f"warning: the log covers {run:.0f} s of the test's {planned * 60:.0f} s, "
+                    "so the audio per second below is too high; set the takes against the test's time"
+                )
     if audio is None and arguments.rate_json:
         with open(arguments.rate_json) as handle:
             rate = json.load(handle)
