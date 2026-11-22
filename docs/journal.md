@@ -1358,3 +1358,16 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Not measured:** the phone at a chapter start. 1.5.16's phone run is still pending, with its APKs kept apart.
 
+## Step 5, second part: preparation stays alive across the boundary, 2026-11-22
+
+**What:** the owner's "Yes, start it". App 1.5.18 `60b3b0b`, not pushed.
+- At a chapter with no attribution, the preparation worker waits in its process while the import worker attributes it, then goes on there.
+- It no longer exits and restarts with its voices reloaded and its caches empty.
+
+**Checked:**
+- 5 unit tests.
+- An opt-in device test on the measured book: on the emulator, preparation stayed alive while the import attributed chapter 5 in 4 s, then went on in the same process.
+- With the new path turned off, the process died and the test failed.
+
+**Not measured:** the phone.
+

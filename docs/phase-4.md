@@ -796,9 +796,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 
 **Proposed, in order of value for effort:**
 1. **One reconciliation per chapter, not per character.** Done in app 1.5.17 `cd566b6`; see below.
-2. **Preparation stays alive across the boundary.**
-   - It waits for the import instead of exiting, and keeps its voices and caches warm.
-   - That saves the reload, about 5 s for the voices, and the first passages' full checks.
+2. **Preparation stays alive across the boundary.** Done in app 1.5.18 `60b3b0b`; see below.
 3. **The next chapter attributed while the current one is voiced.**
    - Start the import for the next chosen chapter while the current one still has, say, ten minutes of audio to prepare.
    - **Memory:** preparation peaks at 1.6–1.9 GB on the phone, and at least 4.9 GB was still available. The import's NPU ranker took under half the CPU path's 1.0 GB (phase 3). The two together look affordable; that has to be measured.
@@ -836,4 +834,34 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Not run:** the phone at a chapter start. The emulator has no ranker pack.
 
 **The app branch:** 1.5.17 sits on top of 1.5.16, whose phone run is still pending. That run should use 1.5.16's APKs, kept in `wb-worktrees/.targets/app-1.5.16-apk/`, so that it measures the pacing alone.
+
+### Step 5, second part: preparation stays alive across the boundary (done, app 1.5.18)
+
+**The owner's go-ahead:** "Yes, start it".
+
+**What changed:** app 1.5.18 `60b3b0b` (`whisperbook-android`, not pushed; no native change).
+- **At a chapter with no attribution,** the windowed preparation worker starts the import worker with `preparation_stays`, and waits in its process instead of exiting.
+- **The import worker,** for such a request, neither waits for preparation to exit nor starts it again.
+- **Once the chapter's plan is saved,** the worker starts its run again in the same process, from the saved book. Its voices and per-process caches stay warm.
+- **`ChapterHandover`** decides each second:
+  - go on when the chapter is planned;
+  - stop with the import's message if the import reports an error or a cancellation;
+  - stop if the attempt ended without a plan, or if the import worker has been gone for 10 s without one;
+  - otherwise wait.
+- **Unchanged:** with an import already running, or on the whole-book path, the handover is as before.
+
+**Checked:**
+- 5 unit tests.
+- **An opt-in device test on the measured long book,** run on the emulator from the snapshot `pre-step3`:
+  - **With 1.5.18:** preparation stayed alive while the import attributed chapter 5 (4 s), then went on in the same process 0.2 s after the import exited, and planned the chapter.
+  - **With the new path turned off:** the preparation process died as the import started, and the test failed.
+- 229 unit tests and 25 device tests pass.
+
+**Not measured:**
+- **The time saved at a chapter start on the phone,** where the import uses the NPU ranker and the old restart took about 100 s before the first recording (1.5.14, chapter 6).
+- **Memory with both workers alive.**
+
+**The app branch now:** 1.5.16 (pacing), 1.5.17 (one reconciliation) and 1.5.18 (a worker kept alive). The pending phone runs are:
+1. 1.5.16, with the screen off, from the kept APKs, so that it measures the pacing alone.
+2. 1.5.18, at a chapter start.
 
