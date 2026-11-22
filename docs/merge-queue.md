@@ -7,7 +7,10 @@ One Claude session owns this queue and the phone: "Whisperbook merge queue". Eve
 ## Rules
 
 - One phone run at a time. Nothing else installs on the phone while a run is going.
-- A merge into any `main` waits for the owner's word on that item. Merges are fast-forward where the history allows it.
+- **Decided (owner, 2026-11-23 00:00, "yes merge after every pass"):** an existing branch whose phone run passes is merged into its `main` without asking again. Merges are fast-forward where the history allows it.
+- **Decided (owner, same message), `develop`:** once the existing branches are merged, each repository gets a `develop` branch from its `main`. New work from this queue (ports, relabels, app builds that swap a library, anything decided here rather than by the owner) goes there, fast-forward only, and is pushed. The owner and Claude decide together later what moves from `develop` to `main`.
+- **Decided (owner, same message), battery:** the phone stays plugged in overnight, so runs whose pass mark needs it on battery (screen off and not charging: the Doze rate and heat items) are deferred until the owner unplugs it. Runs while it charges measure correctness, memory and A/B speed between builds under the same conditions, not the battery items.
+- The phone has a secure lock. Runs work locked, with the screen woken every 10 s as in phase 4; no device setting is changed, and the lock is never entered.
 - A branch is deleted only after its commits are on `main` (or the owner says "drop" for that branch). Deleting a branch that is not merged needs the owner to type `discard`.
 - All nine repositories are private on GitHub, so every branch is pushed to `origin` as a backup.
 
