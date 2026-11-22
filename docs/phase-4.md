@@ -920,3 +920,24 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 | 5. Heat | thermal status ≤ 1 | 0 of 84 samples at 2 (1.5.18) | **met**, in one 15-minute run |
 
 **Next (proposed):** do the new worker's cold work while the import runs. The closure check (11 s) and, likely, the voices loading come after the handover today, while the worker sits idle for the import's 14 s. Doing them during the wait would cut the 56 s by about 11 s or more. Unknown: how long the voices take to load.
+
+### Step 5, third part: the waiting worker checks the chapter's character files during the import (done, app 1.5.20)
+
+**The owner's go-ahead:** "Yes, start it".
+
+**Read and measured (1.5.18 on the phone, chapter 9):**
+- **The closure check:** the first step after the import was the closure check of the book's character candidates and accepted cast. It took 11.1 s, cold in the process; a warm one takes about 0.56 s.
+- **That check's cache is per process:** the verified-object hashes and parsed references are kept by the process, which 1.5.18 keeps across the import.
+- **Voice loading is not a separate cost** (correcting the guess above): the first `voice.prepare` took 1.4 s in both 1.5.14 and 1.5.18.
+- **The first `cast.reconcile` is also cold,** 15.0 s against 4–5 s warm. Cast keeps its own per-process cache. Warming it would mean running a reconciliation whose result is thrown away, written into the store, so this part leaves it.
+
+**What changed:** app 1.5.20 `7d0139a` (`whisperbook-android`, pushed to its private remote; no native change).
+- While it waits for the import, the worker runs that closure check on an IO thread. Its result is only warm caches, and a failure is logged, not raised.
+
+**Checked on the emulator,** from the snapshot `pre-step3` and the same chapter in both runs:
+- **The check after the import:** 6 ms with 1.5.20, against 1,604 ms with 1.5.19. During the import, it had checked 411 files in 2,060 ms.
+- **From the import's end to the first recording:** 33.1 s against 34.5 s.
+- **The first take:** the same size, 143,533 frames.
+- 231 unit tests pass.
+
+**Expected on the phone (proposed):** about 10 s less than chapter 9's 55.6 s. Not measured yet.

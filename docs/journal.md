@@ -1388,3 +1388,13 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 **The check:** every item is now met on the phone, heat included, from one 15-minute run sampled every 10 s.
 
 **Tool:** `bench/android/prep_rate.sh` takes `TEST=` to run another opt-in test of the measured book under the same capture.
+
+## Step 5, third part: the chapter's character files checked during the import, 2026-11-22
+
+**What:** the owner's "Yes, start it". App 1.5.20 `7d0139a`, pushed to its private remote.
+- While the import attributes the next chapter, the waiting worker checks the files the chapter's first acceptance reads.
+- On the phone, that check took 11.1 s cold, after the import.
+
+**Measured on the emulator** (one snapshot, the same chapter): the check after the import took 6 ms instead of 1,604 ms, with the same first take.
+
+**Not measured:** the phone.
