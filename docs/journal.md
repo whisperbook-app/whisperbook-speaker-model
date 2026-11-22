@@ -1344,3 +1344,17 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
   2. preparation stays alive across the boundary;
   3. the next chapter attributed while the current one is voiced.
 
+## Step 5, first part: one reconciliation per chapter, 2026-11-22
+
+**What:** the owner's "Yes, start it". App 1.5.17 `cd566b6`, not pushed.
+
+**Read:** Cast's `cast.reconcile` builds its candidates from the mention sets alone, and the accepted cast only becomes the proposal's base. So one reconciliation gives what one per character gave.
+
+**Done:** a chapter's new characters are accepted from one reconciliation and one `accept_cast`.
+
+**Checked:**
+- A new device test imports a four-speaker book twice. One by one, it took 4 reconciliations and 4 cast revisions; together, 1 and 1, with the same bindings and aliases.
+- The test fails against a placeholder that loops over the old call.
+
+**Not measured:** the phone at a chapter start. 1.5.16's phone run is still pending, with its APKs kept apart.
+

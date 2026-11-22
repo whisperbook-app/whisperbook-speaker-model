@@ -795,10 +795,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 | 1.5.7 (phase 3) | 35 s with no recording |
 
 **Proposed, in order of value for effort:**
-1. **One reconciliation per chapter, not per character.**
-   - Reconcile once with the accepted cast, then accept every unbound candidate of the chapter.
-   - Five characters cost about 30 s on chapter 6.
-   - **To check first:** whether accepting one character changes what the next reconciliation proposes. Each acceptance passes the newly accepted cast. That needs Cast's and the Conductor's rules read, and an equivalence test on a fixture with several new characters.
+1. **One reconciliation per chapter, not per character.** Done in app 1.5.17 `cd566b6`; see below.
 2. **Preparation stays alive across the boundary.**
    - It waits for the import instead of exiting, and keeps its voices and caches warm.
    - That saves the reload, about 5 s for the voices, and the first passages' full checks.
@@ -813,4 +810,30 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - It matters more when the listener catches up with preparation at a chapter boundary.
 
 **Needs the phone:** every measurement above. The emulator has no ranker pack, so no chapter goes to the import worker there.
+
+### Step 5, first part: one reconciliation per chapter (done, app 1.5.17)
+
+**The owner's go-ahead:** "Yes, start it".
+
+**Read (Cast 1.5.2, `src/lib.rs`):** `cast.reconcile` builds its candidates from the mention sets alone. The accepted cast it is given is only checked, then recorded as the proposal's `base_cast`. So one reconciliation gives the same candidates as one per character, and the question left open above is answered.
+
+**What changed:** app 1.5.17 `cd566b6` (`whisperbook-android`, not pushed; no native change).
+- `acceptCharacterProposals` accepts every unbound candidate of a list from one reconciliation, with one `accept_artifacts` and one `accept_cast` naming them all, as a book's first chapter already does. It then sets each character's suggested voice.
+- Preparation accepts a chapter's new characters in one call. The reader's single acceptance is unchanged.
+
+**Checked:**
+- **A new device test** imports a book in which four characters speak, twice, through the real Cast and Conductor:
+  - one by one: 4 reconciliations and 4 cast revisions;
+  - together: 1 and 1;
+  - each candidate is bound to the same `character-<candidate>`, with the same aliases. The voices compare empty: these books have no voice assignment yet.
+- **The test fails** with a placeholder that loops over the old one-by-one call.
+- **24 device tests pass** on the emulator, and 224 unit tests.
+
+**What changes in the book:** the cast's revision counts one acceptance per chapter instead of one per character, and one proposal is accepted instead of one per character. The bindings, characters, aliases and voices are the same.
+
+**Estimate (proposed):** about 25 s saved at a chapter start with five new characters, on the phone with the omnibus.
+
+**Not run:** the phone at a chapter start. The emulator has no ranker pack.
+
+**The app branch:** 1.5.17 sits on top of 1.5.16, whose phone run is still pending. That run should use 1.5.16's APKs, kept in `wb-worktrees/.targets/app-1.5.16-apk/`, so that it measures the pacing alone.
 
