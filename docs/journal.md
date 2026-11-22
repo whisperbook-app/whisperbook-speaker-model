@@ -1431,3 +1431,8 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - From the import's start to the first recording: even, 44.6 s against 45.0 s.
 
 **Not measured:** the phone, which decides it.
+- **On the phone (owner, "Yes, run them"),** charging, two chapter starts:
+  - **Chapter 13, with new characters:** `cast.reconcile` took 3.2 s instead of 15.6 s. From the import's start to the first recording: 49.9 s, against 53.7 s (chapter 11, 1.5.20).
+  - **Chapter 12, with no new character:** 36.6 s against 28.5 s (chapter 10). The worker waited 7.2 s for warm-ups, which take about 20 s each at background priority, longer than the import.
+  - **Net: small, and negative without new characters.**
+- **Stopped** at the merge queue's request: no further phone runs from this session.

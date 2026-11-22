@@ -1045,3 +1045,26 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Expected on the phone (proposed):** a gain, but this is unknown until measured.
 - **Why there:** the phone has 8 cores, its import runs the ranker on the NPU, and its cold reconciliation is 15.6 s, against 3.5 s on the emulator.
 - **What could cancel it:** the import slowing down, as it did on the emulator. Unknown.
+
+**Measured on the phone** (the owner's "Yes, run them"; 2026-11-22 23:58 and 2026-11-23 00:13; screen off, a 28.8 °C skin; **charging**, unlike the 1.5.20 runs; raw files in `work/phase4/chapter-start-phone-1.5.21-ch12/` and `-ch13/`, each with `notes.txt`):
+
+| From the import's start to the first recording | 1.5.20 | 1.5.21 |
+|---|---|---|
+| A chapter with new characters (11, 13) | 53.7 s | **49.9 s** |
+| — the import | 14.8 s | 16.2 s |
+| — the wait after it, for the warm-ups | 1.2 s (the wait's poll) | 4.7 s |
+| — `cast.reconcile` | 15.6 s | **3.2 s** |
+| — the rest | 22.1 s | 25.8 s (more new characters: 5 acceptance commands, against 3) |
+| A chapter with no new character (10, 12) | 28.5 s | **36.6 s** |
+| — the wait after the import, for the warm-ups | 0.1 s | 7.2 s |
+
+- **Cast's warm-up works:** the reconciliation after it took 3.2 s instead of 15.6 s.
+- **The net gain is small, and a chapter with no new character loses.**
+  - At background priority, each warm-up takes about 20 s: the closure check 19.2–19.6 s, Cast 20.9–21.7 s. The import takes 14.5–16.2 s, and the worker waits for both warm-ups.
+  - With new characters, the start is 3.8 s quicker (7%). With none, it is 8.1 s slower, waiting for work that chapter does not need.
+- **Different chapters and different charging:** these are not paired runs.
+- **What it suggests (proposed, not started):**
+  - The two warm-ups verify the same files twice, once in Kotlin and once in Cast.
+  - The worker should not wait for them after the import ends, or should wait only when the chapter has a character to accept.
+- **Not in the app's `VERIFICATION.md` yet,** which needs a new app version.
+- **Stopped here** at the request of the "Whisperbook merge queue" session, which now runs the phone and the queue (`docs/merge-queue.md`).
