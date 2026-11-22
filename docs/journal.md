@@ -1316,3 +1316,15 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Next (proposed):** rests between passages that grow gradually, starting near 40 °C, so the load never drops all at once. It needs the phone charged first.
 
+## Step 3c, second try: rests that grow as the phone warms, 2026-11-22
+
+**What:** the owner's "Yes, build it". App 1.5.16 `d331cf7`, not pushed.
+- It rests before each passage, from nothing at about 40 °C of skin to 6 s about 0.6 °C under status 2.
+- 1.5.15's long stop is kept only at status 2.
+
+**Checked:**
+- 10 unit tests, and 20 device tests on the emulator.
+- On the emulator, whose fake thermal HAL reads warm, it rested 2.75 s before every passage as called for, with byte-identical audio.
+
+**Next:** its phone run with the screen off, once the phone is charged, cooled and unplugged.
+

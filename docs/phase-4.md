@@ -19,6 +19,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
 | Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | **1.93** screen on, **2.40** screen off, not charging |
 | Step 3c, waiting while the phone is hot: app 1.5.15 | no wait (the emulator reports no heat); byte-identical audio | **1.78** screen off, 190 s of pauses; thermal status 2 in 11 of 96 samples |
+| Step 3c, gradual rests: app 1.5.16 | paced by the emulator's fake thermal HAL (2.75 s rest per passage); byte-identical audio | not run (the phone needs charging) |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -51,7 +52,8 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - With the screen off it made 1.78 s of audio per second, with 190 s of pauses.
   - The status still reached 2 in 11 of 96 samples, and 3 in 2, each time just as a pause began: the phone's skin reading jumps 2–3 °C when the CPU goes idle.
 - **The check:** every speed item and memory are met. Heat is better than with 1.5.14, but still not met.
-- **Next (proposed):** pace with short rests between passages instead of long stops, starting earlier, so the load never drops all at once. It needs a charged phone for its run.
+- **The gradual pacing is written** (app 1.5.16 `d331cf7`, not pushed). Before each passage it rests, from nothing at about 40 °C of skin up to 6 s about 0.6 °C under status 2. The long stop is kept only at status 2.
+- **Next:** 1.5.16's phone run with the screen off, once the phone is charged, cooled and unplugged.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -732,4 +734,26 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **Why:** the skin reading jumps when the load stops. A gradual fall should not trigger that jump, if the jump follows the size of the load step. That is unknown.
 - **What it would cost:** speed, roughly 1.2–1.5 s of audio per second with the screen off (estimate), still above the check's 1.0.
 - **The phone first:** it is at 19%. Its next run needs it charged, then cooled, then unplugged.
+
+## Step 3c, second try: rests that grow as the phone warms (2026-11-22)
+
+**The owner's go-ahead:** "Yes, build it".
+
+**Why (measured, 1.5.15):** each long pause began with a 2–3 °C jump of the skin reading as the CPU stopped, enough to reach status 2 and once 3.
+
+**What changed:** app 1.5.16 `d331cf7` (`whisperbook-android`, not pushed).
+- **Rests:** before each passage is voiced, `HeatPace.rest` gives a rest that grows linearly with the 10-second headroom forecast. There is none below 0.10 under the moderate status (about 40 °C of skin on the owner's phone), and up to 6 s at 0.02 under it (about 42.4 °C).
+- **Where:** a passage voiced ahead rests on the voice lane, so the Conductor's work for the last passage goes on.
+- **The long stop** of 1.5.15 now applies only at the moderate status or its headroom.
+
+**Checked:**
+- 10 unit tests; 224 unit tests pass in all.
+- 20 device tests pass on the emulator.
+- **The emulator reads warm:** its fake thermal HAL puts the moderate status at a 32 °C skin and reports 30.1 °C, a headroom of about 0.90. So 1.5.16 rested 2.75 s before every passage there, as those readings call for: 51 recordings in 3 minutes, with byte-identical audio.
+- **Emulator speed figures are paced from this version on.**
+
+**Estimate for the phone (proposed):**
+- No rest until about 40 °C.
+- Then rests that settle where the heat made balances the heat lost, if the skin reading does not jump when the load falls gradually. That is unknown.
+- If it holds, roughly 1.2–1.5 s of audio per second over 15 minutes with the screen off.
 
