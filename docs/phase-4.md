@@ -15,7 +15,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | 1.13, then stopped at chapter 3 |
 | 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
 | Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
-| Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | not run |
+| Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -28,8 +28,11 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - Memory and heat are within the check.
 - **Speech synthesis is now about half of a recording on the phone:** 1.2–1.9 s for about 3.3 s of audio.
 - **The book on the phone is now fully prepared** for its chosen chapters. The 1.5.11 run ended on "Ready to listen" after 583 s, so the next rate run there needs more chapters chosen, or a fresh copy of the book.
-- **Step 3 is written** (app 1.5.12 `92d195d`, not pushed). On the emulator it made the same 174 passages 1.47 times faster than 1.5.11, with byte-identical audio. Its phone run waits for the owner's go-ahead. The phone needs the next listening session chosen first (chapter 5, about 79 minutes, offered in the app).
-- **Next (proposed):** step 3's phone run with the screen on, the check item still not met.
+- **Step 3 is written and measured** (app 1.5.12 `cf7756a`, not pushed).
+  - On the emulator it made the same 174 passages 1.47 times faster than 1.5.11, with byte-identical audio.
+  - On the phone, with the screen on, it made 1.36 s of audio per second, against 1.20–1.23 for 1.5.10. The check's screen-on item (1.5) is still not met.
+- **The Conductor is now the slower lane on the phone.** A command took 0.54 s beside a synthesis and 0.41 s alone. It took 0.22–0.30 s in earlier runs, with less of the book prepared.
+- **Next (proposed):** step 3b. Find why a Conductor command grows with the book, and cut the five heads per recording. Step 4 (more synthesis lanes) would not help while the Conductor is the slower lane.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -364,7 +367,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 
 **Why (measured, phone, 1.5.11):** a recording was about 1.4 s of Voice work (`voice.prepare` 0.12 s, `voice.synthesize` 1.18 s, `voice.timing` 0.08 s), then about 1.2 s of Conductor work and the app's own. One native call was in flight 90% of the time.
 
-**What changed:** app 1.5.12 `92d195d` (`whisperbook-android`, not pushed). Windowed preparation only.
+**What changed:** app 1.5.12 `cf7756a` (`whisperbook-android`, not pushed). Windowed preparation only.
 - **A voice lane:** one long-lived thread runs each passage's Voice work: render request, take and its checks, then timing.
 - **Voicing ahead:** the loop reads two work items. Once passage N's Voice work is done, the lane starts N+1's while the loop runs N's `accept_artifacts`, `adopt_take` and playlist.
 - **`Lookahead` holds that one piece of work ahead:**
@@ -396,7 +399,45 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - On the phone the two halves are about equal, so voicing ahead could bring a recording from 2.7 s to about 1.5 s. That would be about 2 s of audio per second.
 - The emulator gained less than the halves suggest, because synthesis there is most of a recording.
 
+**Measured on the phone** (the owner's "Yes, run it"; 2026-11-22 14:28–14:43, 15 minutes, screen on with the app in front, not charging):
+- **The book:** the next listening session was chosen first, through the app's "Prepare the next listening session?" (chapter id `chapter-5`, about 79 minutes).
+- **The import lock, seen on the phone for the first time:** the import worker held `whisperbook:import` while it attributed that chapter, about 20 s. Then preparation started.
+
+| Screen on, not charging | 1.5.10 (chapters 3–4) | 1.5.12 (chapter 5) |
+|---|---|---|
+| Audio per second of preparation | 1.20–1.23 | **1.36** |
+| One recording | 2.73–3.83 s | 2.59 s |
+| Two native calls in flight | about 3% | **59.5%** |
+| `voice.synthesize` | 1.32–1.86 s | 1.47 s |
+| Conductor `command_bounded`, two per recording | 0.222–0.313 s | **0.518 s** |
+| Conductor `head`, five per recording | 0.033–0.050 s | 0.084 s |
+| `:preparation` peak | 1.65–1.67 GB | 1.74 GB |
+
+- **The run itself:** no work ahead was dropped. There was no error, and one passage with nothing to read was left out.
+- **Where a recording's 2.6 s go now (measured, per recording):**
+  - **The loop's lane, about 2.1 s:**
+    - two commands, 1.06 s;
+    - five heads, 0.43 s;
+    - pages, 0.47 s;
+    - grants and closures, 0.12 s.
+  - **The voice lane, about 1.7 s:** synthesis 1.47 s, `voice.prepare` 0.16 s, `voice.timing` 0.09 s.
+- **Why the commands are slower (measured):**
+  - **Contention:** a command took 0.541 s while a synthesis ran beside it (589 calls), and 0.408 s alone (123 calls).
+  - **Growth:** even alone, a command now takes about 0.41 s, against 0.22–0.30 s in the earlier runs, which had less of the book prepared. This is the growth noted in the plan (read, Conductor 1.4.3): every command decodes and rewrites the whole book state.
+- **Heat:**
+  - Synthesis took 1.24 s for the first 6 minutes, then 1.45–1.69 s.
+  - From about 14:31 the prime core was capped at 2.52 GHz instead of 3.21.
+  - From about 14:34 the phone was at thermal status 1. The battery reached 40 °C.
+- **Battery:** 64% to 55% in 15 minutes with the screen on.
+- **Not measured:** 1.5.11 at the same point in the book. Without a snapshot on the phone, this run's gain over the serial loop there is unknown. The emulator's equal-state comparison is above.
+- **Raw files:** `work/phase4/prep-rate-phone-1.5.12-screen-on/`, with `notes.txt`.
+
+**What it says (proposed):**
+- **The loop's lane is now the critical one.** Voicing ahead cannot gain more until the Conductor's side of a recording is under the voice lane's 1.7 s.
+- **Step 3b:** find why a command grows with the book, and fix it in the Conductor. Cut the heads per recording in the app. Publish the playlist less often than once per recording only if playback never runs short.
+- **Step 4 waits.** More synthesis lanes would add load to the lane that is already waiting.
+
 **Not run:**
-- The phone.
+- The phone with the screen off.
 - A run that drops work ahead, such as a correction or a change of chapter during preparation.
 - The system-voice path.

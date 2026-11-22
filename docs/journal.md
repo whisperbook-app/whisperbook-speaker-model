@@ -1205,7 +1205,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **What:** the owner's "Yes, start step 3". Details in [phase-4.md](phase-4.md#step-3-the-next-passage-is-voiced-while-the-last-ones-commands-run-2026-11-22).
 
-**Done:** app 1.5.12 `92d195d` (`whisperbook-android`, not pushed).
+**Done:** app 1.5.12 `cf7756a` (`whisperbook-android`, not pushed; it was `92d195d` before its phone result was added).
 - Each passage's Voice work runs on one lane thread.
 - The next passage is voiced there while the loop runs the last one's Conductor commands.
 - Work done ahead is used only for the very same work item.
@@ -1216,5 +1216,11 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - Two native calls were in flight 46% of the time, against 2.7%.
 - The peak memory was the same.
 
-**Not measured:** the phone. It needs the owner's go-ahead, and the next listening session chosen in the app.
+**Measured on the phone** (the owner's "Yes, run it", screen on, not charging, chapter 5):
+- **1.36 s of audio per second,** against 1.20–1.23 for 1.5.10. Two calls were in flight 59.5% of the time.
+- **The check's screen-on item (1.5) is still not met.**
+- **The Conductor is now the slower lane.** A command took 0.54 s beside a synthesis and 0.41 s alone, against 0.22–0.30 s earlier in the book.
+- **Heat:** synthesis slowed after 6 minutes, at thermal status 1.
+
+**Next (proposed):** step 3b. Find why a Conductor command grows with the book, and cut the heads per recording.
 
