@@ -1417,3 +1417,17 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
   - a new wire operation, which changes Cast's contract.
 - **Expected:** a chapter start with new characters in about 28–31 s instead of 39.0 s. Unknown until measured.
 - **Needs the owner:** a Cast version (1.5.4 on 1.5.3, which would ship the two-second rule as well), and whether a no-output warm-up may read what named roots lead to without a grant list.
+
+## Step 5, fourth part, built: Cast warmed during the import, 2026-11-22
+
+**What:** the owner's "Yes, build it". Cast 1.5.4 `aa1a384` (`wb_cast_warm`) and app 1.5.21 `c2d7109`, both pushed to their private remotes.
+
+**Checked:**
+- 112 Cast tests and 231 app unit tests pass.
+- 25 device tests pass on the emulator. The new one fails with the old Cast library.
+
+**Measured on the emulator** (4 cores, one snapshot, two runs each):
+- The reconciliation after the import took about 1.05 s instead of 3.6 s, but the import took about 3.4 s longer, even at background priority.
+- From the import's start to the first recording: even, 44.6 s against 45.0 s.
+
+**Not measured:** the phone, which decides it.

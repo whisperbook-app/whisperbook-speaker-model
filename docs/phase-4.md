@@ -1014,3 +1014,34 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 **Also seen (read), for later:**
 - The app reads the 15 MB reconciled proposal once per new character, to find that character (`acceptCharacterProposals`).
 - That is likely most of the 7.6 s gap after chapter 9's reconciliation. One reading for all of them would remove most of it.
+
+### Step 5, fourth part, built: Cast warmed during the import (app 1.5.21, Cast 1.5.4)
+
+**The owner's go-ahead:** "Yes, build it". That covers Cast 1.5.4 on 1.5.3, which brings the two-second rule into the app, and a warm-up that reads without a grant list.
+
+**What changed (both pushed to their private remotes):**
+- **Cast 1.5.4 `aa1a384`** (`whisperbook-cast`, branch `fix/settled-files`): `wb_cast_warm(store_path, request_json)`, Rust `warm`.
+  - It reads a `cast.reconcile` payload's inputs exactly as the operation does, through the same input phase, now one function shared by both. It writes nothing; a warm-up's context refuses to write.
+  - **Built for the phone** with the NPU and GPU paths (`bench/cast/build_android.sh`): sha256 `31e5111e864ec780…`. It has the same exports and NEEDED libraries as before, plus `wb_cast_warm`.
+- **App 1.5.21 `c2d7109`** (`whisperbook-android`):
+  - **The bridge** gains a JNI `warm`.
+  - **`warmCastReconcile`** sends the payload that the acceptance will send.
+  - **While it waits for the import,** the worker runs that warm-up beside 1.5.20's closure check, both at background thread priority, and goes on once both have ended.
+  - **With an older Cast library,** the warm-up answers `unsupported` and nothing else changes.
+
+**Checked:**
+- **Cast tests:** 112 pass, 5 of them new. A placeholder warm-up that read nothing failed the main one.
+  - **A test fixed in passing:** a 1.5.3 test failed in 2 of 8 runs because it did not wait for its files to settle; it now waits.
+- **App:**
+  - 231 unit tests pass.
+  - 25 device tests pass on the emulator, with a new one through the real library. That one fails when built with the old Cast library.
+
+**Measured on the emulator** (4 cores; from the snapshot `pre-step3`, chapter 5; 1.5.20 and 1.5.21 alternated, two runs each):
+- **The reconciliation after the import** took about 1.05 s instead of 3.6 s. The warm-up read 201 mention sets in 8.3–9.2 s during the import.
+- **The first build ran the warm-ups at normal priority.** The import then took 11.8–14.9 s instead of 4.1–6.5 s: the warm-ups competed with it for 4 cores.
+- **At background priority** the import took 7.8–9.2 s instead of 4.7–5.4 s.
+- **From the import's start to the first recording:** 44.4 and 44.8 s with 1.5.21, against 45.5 and 44.5 s with 1.5.20. Even.
+
+**Expected on the phone (proposed):** a gain, but this is unknown until measured.
+- **Why there:** the phone has 8 cores, its import runs the ranker on the NPU, and its cold reconciliation is 15.6 s, against 3.5 s on the emulator.
+- **What could cancel it:** the import slowing down, as it did on the emulator. Unknown.
