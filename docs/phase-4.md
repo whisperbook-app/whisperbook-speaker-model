@@ -17,7 +17,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
 | Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
 | Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
-| Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | not run |
+| Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | **1.93** screen on, not charging (chapter 5) |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -39,10 +39,14 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - On the emulator a command takes half the time, with byte-identical audio.
   - On the phone, with the screen on, preparation makes **1.79 s of audio per second**, so the check's speed items are both met. A command takes 0.22 s instead of 0.52.
 - **Heat is now the check item not met:** thermal status 2 in the last 3 minutes of that run, with the battery at 41 °C.
-- **Step 3b, second part, is written** (Conductor `f3d0bac`, app 1.5.14 `e7c2beb`, neither pushed).
+- **Step 3b, second part, is written and measured** (Conductor `f3d0bac`, app 1.5.14 `1980030`, neither pushed).
   - The Conductor keeps the state it decoded or stored, and reuses it while the stored row is byte for byte the same.
   - On the emulator, a head takes 0.005 s instead of 0.016 s, and all Conductor calls take 40% less time. The audio is byte-identical.
-- **Next (proposed):** 1.5.14's phone run with the screen on, to see the heat and the rate.
+  - **On the phone, with the screen on, preparation makes 1.93 s of audio per second.** Thermal status stayed at 1 while it ran, and reached 2 just after it stopped. The voice lane sets the pace again.
+- **The check, with the screen on:**
+  - Speed, memory and heat while preparing are met.
+  - Heat is at the limit: the status reached 2 in the half-minute after the 15 minutes.
+- **Next (proposed):** a 1.5.14 run with the screen off. Screen off is how a book is listened to, and it was last measured with 1.5.11.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -543,7 +547,7 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - The loop's Conductor calls took about 1.6 s per recording. Heads took 0.51 s of it and pages 0.55 s.
 - Each head, page and command decoded the book's whole stored state from its JSON row: about eleven times per recording.
 
-**What changed:** Conductor `f3d0bac` (branch `perf/command-cost`, on `ad52c88`, still 1.4.3, not pushed) and app 1.5.14 `e7c2beb` (`whisperbook-android`, not pushed; no app code).
+**What changed:** Conductor `f3d0bac` (branch `perf/command-cost`, on `ad52c88`, still 1.4.3, not pushed) and app 1.5.14 `1980030` (`whisperbook-android`, not pushed; no app code; it was `e7c2beb` before its phone result was added).
 - **Kept states:** the process keeps the last two book states it decoded or stored, each with the exact stored row it is.
 - **Reuse:** a head, page, work view or command whose row is that row, byte for byte, takes the kept state. A command keeps the state it stored, with the row it wrote.
 - **The reading:** a kept state's reading is unloaded first. A reuse is therefore what decoding the row gives, and still reads and verifies the reading when it needs it. The integrity test that corrupts the stored reading still passes.
@@ -572,4 +576,43 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - If heads and pages fall there as on the emulator, the loop's Conductor calls would take about 0.8 s per recording instead of 1.6 s.
 - The rate would then be set by synthesis, at about 1.8–2.0 s of audio per second.
 - The gain to look for is less work, and so less heat, per minute of audio.
+
+**Measured on the phone** (the owner's "Yes, unplugged now"; 2026-11-22 15:42–15:58, 15 minutes, screen on with the app in front, not charging, chapter 5 after 1.5.13's run):
+
+| Screen on, not charging, chapter 5 | 1.5.12 | 1.5.13 | 1.5.14 |
+|---|---|---|---|
+| Audio per second of preparation | 1.36 | 1.79 | **1.93** |
+| Recordings in 15 minutes | 347 | 417 | 512 |
+| One recording | 2.59 s | 2.16 s | 1.76 s |
+| Conductor `command_bounded`, two per recording | 0.518 s | 0.219 s | 0.155 s |
+| Conductor `head`, five per recording | 0.084 s | 0.102 s | **0.022 s** |
+| `page (work)`, two per recording | 0.070 s | 0.086 s | **0.011 s** |
+| `voice.synthesize` | 1.47 s | 1.50 s | 1.35 s |
+| Thermal status while preparing, at most | 1 | 2 | **1** |
+| Battery temperature, at most | 40 °C | 41 °C | 40 °C |
+
+- **Where a recording's 1.76 s go:**
+  - The loop's Conductor calls now take about 0.8 s: commands 0.31 s, heads 0.11 s, pages 0.25 s, grants and closures 0.1 s.
+  - The voice lane takes about 1.58 s and sets the pace.
+- **The run itself:** no work ahead was dropped, and there was no error. Two passages with nothing to read were left out.
+- **Heat:**
+  - Thermal status stayed at 1 in every sample while the worker ran. It reached 2 in the four samples just after it stopped (15:58:02–15:58:33), then went back to 1.
+  - 1.5.13 reached 2 thirteen minutes in, while preparing.
+- **Battery:** 50% to 41%, the same as 1.5.13 used for 8% less audio. That is coarse, at the battery's 1% steps.
+- **Passage lengths:** the passages were shorter than in 1.5.13's run, 3.38 s of audio each against 3.85 s. Audio per second takes that into account.
+- **Raw files:** `work/phase4/prep-rate-phone-1.5.14-screen-on/`, with `notes.txt`.
+
+**Against the check, now:**
+
+| | Check | Measured | |
+|---|---|---|---|
+| 1. Screen on | ≥ 1.5 | 1.93 (1.5.14) | met |
+| 2. Screen off, not charging | ≥ 1.0 | 1.24 (1.5.11; not run since) | met |
+| 3. The same audio as the serial path | | byte-identical on the emulator with 1.5.12–1.5.14 | met on the emulator |
+| 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.60 GB, 6.97 GB | met |
+| 5. Heat | thermal status ≤ 1 | 1 while preparing; 2 for half a minute just after (1.5.14, screen on) | met while preparing, at the limit |
+
+**What it says (proposed):**
+- **More synthesis lanes (step 4) would add heat** to a run that is at the limit. It waits, unless the owner raises the speed target.
+- **Screen off is the case that matters for listening,** and it has had no run since 1.5.11. It is next.
 

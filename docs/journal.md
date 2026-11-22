@@ -1258,7 +1258,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Done:**
 - Conductor `f3d0bac` keeps the last states it decoded or stored, with their exact rows, and reuses one while the row is the same.
-- App 1.5.14 `e7c2beb` ships it. Neither is pushed.
+- App 1.5.14 `1980030` ships it (it was `e7c2beb` before its phone result was added). Neither is pushed.
 
 **Checked:** 312 Conductor tests pass. In tests, every reuse is checked against a fresh decode.
 
@@ -1268,4 +1268,12 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - The audio is byte-identical, and the rate moves little because synthesis is the slower lane there.
 
 **Next (proposed):** 1.5.14's phone run with the screen on.
+
+**Measured on the phone** (the owner's "Yes, unplugged now", screen on, not charging, chapter 5):
+- **1.93 s of audio per second** with 1.5.14 `1980030` (it was `e7c2beb` before its phone result was added), against 1.79 for 1.5.13.
+- **The Conductor's calls** took a head 0.022 s instead of 0.102 s, and about 0.8 s per recording instead of 1.6 s.
+- **Heat:** thermal status stayed at 1 while preparing, and reached 2 for half a minute just after.
+- **The check is met with the screen on,** heat at the limit.
+
+**Next (proposed):** a 1.5.14 run with the screen off.
 
