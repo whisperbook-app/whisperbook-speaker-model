@@ -1224,3 +1224,26 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Next (proposed):** step 3b. Find why a Conductor command grows with the book, and cut the heads per recording.
 
+## Step 3b, first part: a passage's render request no longer rebuilds the whole book, 2026-11-22
+
+**What:** the owner's "Yes, start 3b". Details in [phase-4.md](phase-4.md#step-3b-why-a-conductor-command-grows-with-the-book-2026-11-22).
+
+**Found (measured, `simpleperf` on the emulator):**
+- 54% of a Conductor command was `rebuild_overlays`, which recomputes every line of the book.
+- It ran on each passage's render registration, which reads none of it.
+- Heads and pages are mostly decoding the whole state row.
+
+**Done:**
+- Conductor `ad52c88` skips that rebuild for render requests alone.
+- `refresh_wanted` computes one key instead of three for an unchanged line.
+- The rebuild's quadratic search is now an index.
+- App 1.5.13 `503f361` ships it. Neither is pushed.
+
+**Checked:** 310 Conductor tests pass, including an equivalence test over 13 steps.
+
+**Measured on the emulator:**
+- A command took 0.060 s instead of 0.118 s, with byte-identical audio.
+- The rate barely moves there, because synthesis is the slower lane.
+
+**Next (proposed):** 1.5.13's phone run with the screen on.
+

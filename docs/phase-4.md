@@ -16,6 +16,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
 | Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
 | Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
+| Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | not run |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -32,7 +33,10 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - On the emulator it made the same 174 passages 1.47 times faster than 1.5.11, with byte-identical audio.
   - On the phone, with the screen on, it made 1.36 s of audio per second, against 1.20–1.23 for 1.5.10. The check's screen-on item (1.5) is still not met.
 - **The Conductor is now the slower lane on the phone.** A command took 0.54 s beside a synthesis and 0.41 s alone. It took 0.22–0.30 s in earlier runs, with less of the book prepared.
-- **Next (proposed):** step 3b. Find why a Conductor command grows with the book, and cut the five heads per recording. Step 4 (more synthesis lanes) would not help while the Conductor is the slower lane.
+- **Step 3b, first part, is written** (Conductor `ad52c88`, app 1.5.13 `503f361`, neither pushed).
+  - A passage's render registration no longer rebuilds every line of the book. That rebuild was 54% of a command in a profile.
+  - On the emulator a command takes half the time, with byte-identical audio.
+- **Next (proposed):** 1.5.13's phone run with the screen on, then, if the Conductor is still the slower lane, the heads and pages (step 3b, second part). Step 4 (more synthesis lanes) waits.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -441,3 +445,54 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - The phone with the screen off.
 - A run that drops work ahead, such as a correction or a change of chapter during preparation.
 - The system-voice path.
+
+## Step 3b: why a Conductor command grows with the book (2026-11-22)
+
+**The owner's go-ahead:** "Yes, start 3b".
+
+**Profiled (measured):**
+- **How:** `simpleperf` (cpu-clock, frame-pointer call graphs, 500 Hz) on the emulator for 90 s of preparation with app 1.5.12. 36,472 samples fell on the thread that makes the Conductor calls, 80% of them inside the Conductor. Raw files are in `work/phase4/conductor-profile-emu/`, with each sample's call chain.
+- **The emulator's book:** 922 lines in a 3.58 MB state row, 2.9 MB of it the lines. Each prepared line adds about 3 KB.
+
+| Share of the Conductor thread's samples | |
+|---|---|
+| Commands (`command_internal`) | 45.4% |
+| └ `rebuild_overlays` | 24.5% (54% of a command) |
+| └ `refresh_wanted`: three keys per line, canonical JSON and SHA-256 | 18.4% |
+| └ decoding and encoding the whole state, and SQLite | about 11% |
+| Pages | 18.2%: decoding the whole state (40%), checking each row's size (27%) |
+| Heads | 15.4%: decoding the whole state (60%) and freeing it (30%) |
+
+**Why (read, Conductor `f57c7d2`):**
+- **Every passage's render registration rebuilt the whole book.** `accept_artifacts` always ran `rebuild_overlays` and `refresh_script`. These recompute every covered line's speaker, voice binding and keys, then match each line against the previous copy of the whole list.
+- **A render request feeds neither.** `adopt_take` does not rebuild.
+- **Every command, head and page decodes the whole state** from one JSON row. Every command also encodes the whole state and writes it back.
+
+**Changed (first part):** Conductor `ad52c88` (branch `perf/command-cost` on `f57c7d2`, still 1.4.3, not pushed) and app 1.5.13 `503f361` (`whisperbook-android`, not pushed; no app code).
+- **No rebuild for render requests:** an `accept_artifacts` of render requests alone skips the rebuild and the script projection. It still binds the render and resumes progressive playback.
+- **Fewer keys:** `refresh_wanted` computes its two legacy keys only when the wanted key changed. Exactly equivalent: an unchanged key leaves the line as it is.
+- **No quadratic search:** the rebuild finds each line's earlier copy through an index by id.
+
+**Checked:**
+- **Conductor tests:** 310 pass, 4 ignored.
+  - A render-only acceptance does not rebuild. This test fails against the old behaviour.
+  - Two books given the same 13 steps keep the same state and receipts after each step, one of them through the full rebuild. The steps are takes, playback, a heard line, a correction, a later window, a restart, an undo and a voice change. After the fixture's setup the scenario accepts only render requests, so it checks the changed case and nothing wider.
+- **The readings cache in tests:** under `cfg(test)` it is per test thread. Shared, the new test's book made the count tests beside it read their reading again.
+
+| `emulator-5554`, 3 minutes, from the snapshot `pre-step3` | 1.5.12 | 1.5.13 |
+|---|---|---|
+| Conductor `command_bounded` | 0.118 s | **0.060 s** |
+| The same 174 passages took | 119.2 s | 118.1 s |
+| Recordings | 236 | 238 |
+
+- **The same audio:** byte-identical with 1.5.12 on 236 passages, and with 1.5.11 on 174.
+- **Synthesis is the slower lane on the emulator,** so the rate barely moves there.
+
+**Estimate for the phone (proposed):**
+- The two commands of a recording took 1.06 s there. At half, the Conductor's side of a recording would be about 1.6 s, under the voice lane's 1.7 s.
+- That would make about 1.9–2.0 s of audio per second, if the lanes compete no more than they did.
+
+**Second part (proposed, not written):**
+- **Reuse decoded state:** heads and pages decode the same state row again and again. A process cache of the decoded state, used while the stored row is byte for byte the same, would remove most of those decodes.
+- **Fewer heads in the app:** it asks for five heads per recording. Some could be the same head.
+
