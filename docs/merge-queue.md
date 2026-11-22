@@ -64,3 +64,13 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 ## Log
 
 - 2026-11-22: queue written. Every branch above is already on `origin` (some without a tracking upstream set locally), so nothing exists only on this Mac except the scratch worktrees' changes and rune-whisperbook's untracked files.
+- 2026-11-23 00:15, **P1 measured** (phase-4 session, `docs/phase-4.md`, `8a6cfbc`): both chapter-start tests of 1.5.21 pass on the phone (screen off, charging). Cast's reconciliation after the import is 3.2 s instead of 15.6 s, but the worker now waits for both warm-ups, about 20 s each at background priority, while the import takes 15–16 s. From the import's start to the first recording: 49.9 s against 53.7 s for a chapter with new characters, and 36.6 s against 28.5 s for a chapter without (different chapters, and 1.5.20 was not charging).
+- **P1 decided (Claude, under the owner's "merge after every pass"):** what passed goes to `main`, and 1.5.21 does not count as a pass, because it is 8 s slower for chapters without new characters, for a known reason.
+  - whisperbook-android `main` → 1.5.20 `7d0139a` (fast-forward, 27 commits; unit tests pass at that commit). `develop` = 1.5.21 `c2d7109`.
+  - whisperbook-conductor `main` → `f3d0bac` (fast-forward, 5 commits, in every app since 1.5.14; host tests pass). `develop` = `main`.
+  - whisperbook-cast `main` stays 1.5.2: 1.5.3 and 1.5.4 have only ever run in 1.5.21. `develop` = 1.5.4 `aa1a384` (112 host tests pass).
+  - whisperbook-speaker-model (N1): `main` → `8a6cfbc` (fast-forward from `phase-1`); this checkout now works on `develop`.
+  - rune-whisperbook (N2): `develop` `9563853` holds the untracked documents and `cast-eval`, copied as found. The main checkout still has them untracked, so its next pull of `develop` needs them moved first.
+- **New, P5 (proposed by the phase-4 session):** wait for the warm-ups only when the chapter has characters to accept, and stop checking the same files twice (app and Cast). Then 1.5.21's line can be measured again for `main`.
+- 2026-11-23 00:17: the phone dropped off wireless adb with its screen off ("No route to host"). A background loop reconnects when it wakes. The on-phone backup of the app's files (`files-bak-1.5.21`, before any Voice swap) was cut off by the drop; check it before P2.
+- Voice 1.1.2 and 1.2.0 are built for Android with the app's toolchain: `b794413044fe3a84…` and `375e518a0e0afd4a…`. A rebuild of 1.5.21's Voice (`2098948`) gives its shipped bytes, `baba17a868c293b1…`, so the toolchain reproduces the app's library.
