@@ -1402,3 +1402,7 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
   - The check ran beside the import and finished 0.6 s before it.
   - The chapter brought no new character, so the case it targets was not measured.
   - From the import's end to the first recording: 13.7 s.
+- **On the phone (owner, "Yes, run them"), chapter 11, which brought new characters:**
+  - From the import's end to the first recording: 39.0 s, against 55.6 s at chapter 9 with 1.5.18.
+  - The closure check after the import took 15 ms instead of 11.1 s.
+  - Cast's cold `cast.reconcile`, 15.6 s, is now the largest step.

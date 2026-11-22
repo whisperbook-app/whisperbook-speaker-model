@@ -947,4 +947,19 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **Chapter 10 brought no new character,** so no acceptance and no reconciliation followed. The check this version moves was not needed after the import, and the case it targets was not measured.
 - **What did gain:** the planned part's closure check took 0.16 s, against 2.5 s cold at chapter 8 with 1.5.18.
 - **From the import's end to the first recording: 13.7 s.** That is the plan, two commands and the first passage.
-- **Still unknown:** the gain at a chapter that brings new characters. It needs further chapter starts on the phone until one does.
+
+**Measured on the phone, at a chapter with new characters** (the owner's "Yes, run them"; 22:14, chapter 11, the next one; screen off, a 28.3 °C skin):
+
+| From the import's end to the first recording | Chapter 9, app 1.5.18 | Chapter 11, app 1.5.20 |
+|---|---|---|
+| The import itself | 14.3 s | 14.8 s, with the check running beside it (441 files, 14.3 s) |
+| The worker goes on after the import exits | 0.3 s | 1.2 s (the wait polls once a second) |
+| The acceptance's closure check | 11.1 s | **0.015 s** |
+| `cast.reconcile` | 15.0 s | 15.6 s |
+| A gap after the reconciliation | 7.6 s | 0.6 s |
+| The acceptances, the plan, the first passage | about 22 s | about 22 s |
+| **In all** | **55.6 s** | **39.0 s** |
+
+- **What this version moves:** the closure check, 11.1 s, now done inside the import's wait.
+- **What it does not explain:** most of the other 5.5 s is the gap after the reconciliation. That is where the app reads the reconciled candidates, once per new character (read), so chapter 9 likely brought more new characters. Unknown; the chapters differ.
+- **What is left:** the reconciliation is now the largest step. It is 15–16 s because Cast verifies the book's files cold in this process; a warm one took 4–5 s with 1.5.14.
