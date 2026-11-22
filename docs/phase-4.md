@@ -950,14 +950,16 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 
 **Measured on the phone, at a chapter with new characters** (the owner's "Yes, run them"; 22:14, chapter 11, the next one; screen off, a 28.3 °C skin):
 
+- **The import itself:** 14.3 s at chapter 9; 14.8 s at chapter 11, with the check running beside it (441 files, 14.3 s).
+
 | From the import's end to the first recording | Chapter 9, app 1.5.18 | Chapter 11, app 1.5.20 |
 |---|---|---|
-| The import itself | 14.3 s | 14.8 s, with the check running beside it (441 files, 14.3 s) |
 | The worker goes on after the import exits | 0.3 s | 1.2 s (the wait polls once a second) |
+| Reading the saved book again | 2.2 s | 1.9 s |
 | The acceptance's closure check | 11.1 s | **0.015 s** |
-| `cast.reconcile` | 15.0 s | 15.6 s |
+| `cast.reconcile` and the proposal's check | 15.7 s | 16.3 s |
 | A gap after the reconciliation | 7.6 s | 0.6 s |
-| The acceptances, the plan, the first passage | about 22 s | about 22 s |
+| The acceptances, the plan, the first passage | 18.9 s | 19.0 s |
 | **In all** | **55.6 s** | **39.0 s** |
 
 - **What this version moves:** the closure check, 11.1 s, now done inside the import's wait.
