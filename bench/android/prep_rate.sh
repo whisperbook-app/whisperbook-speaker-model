@@ -25,7 +25,8 @@
 # status, then wakefulness, whether the sampler woke the screen, the worker's cpuset, the clocks of cpu 2 and
 # cpu 7 in kHz, battery temperature in tenths of a degree, whether it is charging, and the workers' wake locks
 # held now (app 1.5.11 and later: "preparation", "import", each with ":disabled" when the system ignores it,
-# or "-"); "-" where there is no worker or no such file), takes.ndjson (the take records written during the run: no book text, only frame
+# or "-"), and the skin temperature in degrees as the thermal service reads it (the one that sets the thermal
+# status on the owner's phone); "-" where there is no worker or no such file), takes.ndjson (the take records written during the run: no book text, only frame
 # counts and references), take-times.txt (each take's file time, frames and sample rate), battery-history.txt
 # (the device's battery history from the run's start: CPU running, screen, Doze, Wi-Fi), native-timing.txt.
 set -eu
@@ -84,12 +85,14 @@ lock=$(dumpsys power | awk '/^ *PARTIAL_WAKE_LOCK +.whisperbook:/ {
   match($0, /whisperbook:[a-z-]+/); n = substr($0, RSTART + 12, RLENGTH - 12)
   if ($0 ~ /DISABLED/) n = n ":disabled"; l = l (l == "" ? "" : ",") n }
   END { print (l == "" ? "-" : l) }')
-printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%H:%M:%S)" "$rss" "$hwm" \
+skin=$(dumpsys thermalservice | awk '/^Current temperatures from HAL/ { f = 1 } f && /mName=skin,/ {
+  match($0, /mValue=[0-9.]+/); print substr($0, RSTART + 7, RLENGTH - 7); exit }')
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%H:%M:%S)" "$rss" "$hwm" \
   "$(awk '/MemAvailable/{print $2}' /proc/meminfo)" \
   "$(dumpsys thermalservice | awk -F': ' '/^Thermal Status: / && t == "" { t = $2 } END { print t }')" \
   "$wake" "$woke" "$cpuset" "$(clock 2)" "$(clock 7)" \
   "$(dumpsys battery | sed -n 's/^ *temperature: //p')" \
-  "$(dumpsys battery | grep -cE '(AC|USB|Wireless) powered: true')" "$lock"
+  "$(dumpsys battery | grep -cE '(AC|USB|Wireless) powered: true')" "$lock" "${skin:--}"
 SAMPLER_BODY
 a shell mkdir -p $DEVICE
 a push "$OUT/sample.sh" $DEVICE/sample.sh > /dev/null
@@ -112,7 +115,7 @@ a logcat -c
   done
 ) > /dev/null 2>&1 < /dev/null &
 LOGCAT=$!
-printf 'time\trss_kb\thwm_kb\tmem_available_kb\tthermal\twake\twoke\tcpuset\tcpu2_khz\tcpu7_khz\tbattery_tenths_c\tcharging\twake_lock\n' \
+printf 'time\trss_kb\thwm_kb\tmem_available_kb\tthermal\twake\twoke\tcpuset\tcpu2_khz\tcpu7_khz\tbattery_tenths_c\tcharging\twake_lock\tskin_c\n' \
   > "$OUT/samples.tsv"
 (
   while :; do
@@ -169,10 +172,12 @@ echo "app $(cat "$OUT/app-version.txt"), screen $SCREEN"
 awk -F'\t' 'NR > 1 && $3 != "-" && $3 + 0 > hwm { hwm = $3 + 0 }
   NR > 1 && (low == "" || $4 + 0 < low) { low = $4 + 0 }
   NR > 1 && $5 + 0 > heat { heat = $5 + 0 }
+  NR > 1 && $14 != "-" && $14 + 0 > skin { skin = $14 + 0 }
   NR > 1 { samples++; if ($6 == "Awake") awake++; woke += $7; if ($13 ~ /preparation/) locked++; if ($13 ~ /import/) importing++; if ($13 ~ /disabled/) off++ }
   END { printf "preparation peak %.2f GB; lowest available memory %.2f GB; thermal status at most %d\n",
           hwm / 1048576, low / 1048576, heat
         printf "screen awake in %d of %d samples; woken %d times\n", awake, samples, woke
-        printf "wake locks: preparation in %d samples, import in %d, disabled in %d\n", locked, importing, off }' "$OUT/samples.tsv"
+        printf "wake locks: preparation in %d samples, import in %d, disabled in %d\n", locked, importing, off
+        printf "skin temperature at most %.1f C\n", skin }' "$OUT/samples.tsv"
 python3 "$HERE/native_timing.py" "$OUT/logcat.txt" --takes "$OUT/takes.ndjson" \
   --rate-json "$OUT/preparation-rate.json" | tee "$OUT/native-timing.txt"

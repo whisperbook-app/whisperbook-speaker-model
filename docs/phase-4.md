@@ -18,6 +18,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | **1.36** screen on, not charging (chapter 5) |
 | Step 3b, a render request no longer rebuilds the book: app 1.5.13 | 5.01 on the same 174 passages; a command 0.060 s instead of 0.118 s | **1.79** screen on, not charging (chapter 5) |
 | Step 3b, an unchanged book decoded once: app 1.5.14 | 5.11 on the same 174 passages; Conductor calls 43.7 s instead of 72.5 s in 3 minutes | **1.93** screen on, **2.40** screen off, not charging |
+| Step 3c, waiting while the phone is hot: app 1.5.15 | no wait (the emulator reports no heat); byte-identical audio | not run |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -45,7 +46,8 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - **On the phone, with the screen on, preparation makes 1.93 s of audio per second.** Thermal status stayed at 1 while it ran, and reached 2 just after it stopped. The voice lane sets the pace again.
 - **With the screen off, 1.5.14 makes 2.40 s of audio per second,** but thermal status reached 2 after 9 minutes.
 - **The check:** every speed item is met with room to spare. Heat is not met: preparation runs at full speed until the phone is hot, because nothing paces it.
-- **Next (proposed, for the owner to decide):** step 3c, pacing by heat. Trade the spare speed for a cooler phone, for example by waiting between passages while the thermal status is at 2 or the headroom is low.
+- **Step 3c is written** (app 1.5.15 `b717875`, not pushed). Preparation waits before a passage while the phone is within about 1 °C of thermal status 2, by Android's headroom forecast, and resumes about 2 °C below it.
+- **Next (proposed):** 1.5.15's phone run with the screen off, to see the thermal status stay at 1 and what speed is left.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -657,4 +659,37 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 - **Open for the owner:**
   - Where to pace: at thermal status 2, or earlier by headroom.
   - Whether a slower but cool preparation is wanted while listening.
+
+## Step 3c: preparation waits while the phone is hot (2026-11-22)
+
+**The owner's go-ahead:** "Yes, start 3c". The owner did not choose the threshold or the speed to give up, so the defaults below are proposed and can be changed.
+
+**What the phone reports (read, `dumpsys thermalservice`, Android 17):**
+- **The thermal status follows the skin temperature:** 1 ("light") at 39 °C, 2 ("moderate") at 43 °C, 3 ("severe") at 44 °C.
+- **The published headroom thresholds** are 0.833, 0.967 and 1.0 for those statuses. One degree of skin is about 0.033 of headroom.
+- **The CPU cores** throttle at 105 °C. That is not what set the thermal status in these runs.
+
+**What changed:** app 1.5.15 `b717875` (`whisperbook-android`, not pushed; no native change).
+- **When to wait:** before voicing a passage, `HeatPace` reads Android's 10-second headroom forecast. The phone counts as hot within 0.03 of the headroom of status 2, or at status 2. The loop then voices nothing ahead.
+- **How long:** it waits, checking every 10 s, until the headroom is 0.07 below status 2 and the status is at most 1. A pause lasts 5 minutes at most.
+- **What the user sees:** the notice says "Letting the phone cool down", and each wait is logged.
+- **Phones that report less:**
+  - Without published thresholds, 0.967 is assumed.
+  - Without a headroom, the status alone decides.
+  - A phone that reports neither is never paced.
+- **Android's rate limit:** it refuses a second headroom within a second, so a reading under 2 s old is reused.
+- **Not done:**
+  - The app still does not report the thermal state to the Conductor (`set_conditions`).
+  - A long wait is not cut short when the listener is about to run out of prepared audio.
+
+**Checked:**
+- 8 unit tests and 2 device tests. 222 unit tests pass in all. Lint has 0 errors and 8 warnings, as before.
+- **On the emulator, which reports thermal status 0,** a 3-minute run from the snapshot never waited, and its takes are byte-identical with 1.5.14's on all 199 passages.
+- **The host, not the pacing, set the speed:** that run made 199 recordings against 243 for 1.5.14 earlier in the day. 1.5.14 run again just after made 183, with the Mac's load average at 8.4.
+
+**The sampler:** `bench/android/prep_rate.sh` now records the skin temperature, which sets the phone's thermal status.
+
+**Estimate for the phone (proposed):**
+- With the screen off, preparation reached the moderate status's skin temperature in about 9 minutes, at 2.40 s of audio per second.
+- Pacing should hold the skin near 42 °C, preparing about half the time once warm. That would be roughly 1.2–1.6 s of audio per second over 15 minutes, still above the check's 1.0.
 

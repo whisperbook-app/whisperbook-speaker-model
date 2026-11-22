@@ -1290,3 +1290,22 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **Next (proposed, the owner decides):** step 3c, pacing by heat.
 
+## Step 3c: preparation waits while the phone is hot, 2026-11-22
+
+**What:** the owner's "Yes, start 3c". Details in [phase-4.md](phase-4.md#step-3c-preparation-waits-while-the-phone-is-hot-2026-11-22).
+
+**Read on the phone:**
+- The thermal status follows the skin temperature: 2 at 43 °C.
+- The phone publishes the headroom of each status.
+
+**Done:** app 1.5.15 `b717875`, not pushed.
+- Before voicing a passage, it waits while Android's headroom forecast is within about 1 °C of status 2.
+- It resumes about 2 °C below, checking every 10 s, with at most 5 minutes per pause.
+
+**Checked:**
+- 8 unit tests and 2 device tests.
+- On the emulator, which reports no heat, it never waited, and the audio is byte-identical with 1.5.14.
+- `prep_rate.sh` records the skin temperature.
+
+**Next (proposed):** 1.5.15's phone run with the screen off.
+
