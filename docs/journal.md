@@ -1200,3 +1200,21 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - **The check now:** screen off is met (1.24 against 1.0). Screen on is not (1.20–1.23 against 1.5). Memory and heat are within it.
 
 **Next (proposed):** step 3. The next phone rate run needs more chapters chosen, or a fresh copy of the book: the chosen ones are all prepared.
+
+## Step 3: the next passage is voiced while the last one's commands run, 2026-11-22
+
+**What:** the owner's "Yes, start step 3". Details in [phase-4.md](phase-4.md#step-3-the-next-passage-is-voiced-while-the-last-ones-commands-run-2026-11-22).
+
+**Done:** app 1.5.12 `92d195d` (`whisperbook-android`, not pushed).
+- Each passage's Voice work runs on one lane thread.
+- The next passage is voiced there while the loop runs the last one's Conductor commands.
+- Work done ahead is used only for the very same work item.
+
+**Measured on the emulator,** from one snapshot, on the same 174 passages:
+- 1.5.11 took 175.4 s, and 1.5.12 took 119.2 s: 4.96 s of audio per second, against 3.37.
+- Both made byte-identical audio.
+- Two native calls were in flight 46% of the time, against 2.7%.
+- The peak memory was the same.
+
+**Not measured:** the phone. It needs the owner's go-ahead, and the next listening session chosen in the app.
+

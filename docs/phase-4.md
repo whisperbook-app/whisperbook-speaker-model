@@ -15,6 +15,7 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
 | Steps 1 and 2, Voice and Conductor: app 1.5.9 | **3.67** | 1.13, then stopped at chapter 3 |
 | 1.5.9 with that stop fixed: app 1.5.10 | not run | **1.20–1.23** screen on, **0.14** screen off |
 | Step 2b, a wake lock: app 1.5.11 | 2.97 (3 minutes, screen off; this emulator never sleeps) | **1.24** screen off, not charging (1.23 in full Doze) |
+| Step 3, the next passage voiced ahead: app 1.5.12 | **4.96** against 3.37 for 1.5.11 on the same 174 passages (3 minutes, from one snapshot) | not run |
 
 - **Steps 1 and 2 are written, committed in their repositories, and measured on the emulator and on the phone.** Nothing is pushed.
 - **The phone runs found two problems** (see [The phone runs](#the-phone-runs-2026-11-21-and-22)):
@@ -27,7 +28,8 @@ Each statement is marked **measured**, **read** (from code), **proposed**, **dec
   - Memory and heat are within the check.
 - **Speech synthesis is now about half of a recording on the phone:** 1.2–1.9 s for about 3.3 s of audio.
 - **The book on the phone is now fully prepared** for its chosen chapters. The 1.5.11 run ended on "Ready to listen" after 583 s, so the next rate run there needs more chapters chosen, or a fresh copy of the book.
-- **Next (proposed):** step 3, preparing the next passage while the last one's commands run.
+- **Step 3 is written** (app 1.5.12 `92d195d`, not pushed). On the emulator it made the same 174 passages 1.47 times faster than 1.5.11, with byte-identical audio. Its phone run waits for the owner's go-ahead. The phone needs the next listening session chosen first (chapter 5, about 79 minutes, offered in the app).
+- **Next (proposed):** step 3's phone run with the screen on, the check item still not met.
 
 **Open for the owner:**
 1. The check's numbers, below.
@@ -357,3 +359,44 @@ On the owner's phone, with the omnibus, 15 minutes of preparation with nothing p
 | 3. The same audio as the serial path | | | nothing to compare yet: no parallel path |
 | 4. Memory | peak < 3 GB, ≥ 4 GB available | 1.67 GB, 6.51 GB | met |
 | 5. Heat | thermal status ≤ 1 | 1 | met |
+
+## Step 3: the next passage is voiced while the last one's commands run (2026-11-22)
+
+**Why (measured, phone, 1.5.11):** a recording was about 1.4 s of Voice work (`voice.prepare` 0.12 s, `voice.synthesize` 1.18 s, `voice.timing` 0.08 s), then about 1.2 s of Conductor work and the app's own. One native call was in flight 90% of the time.
+
+**What changed:** app 1.5.12 `92d195d` (`whisperbook-android`, not pushed). Windowed preparation only.
+- **A voice lane:** one long-lived thread runs each passage's Voice work: render request, take and its checks, then timing.
+- **Voicing ahead:** the loop reads two work items. Once passage N's Voice work is done, the lane starts N+1's while the loop runs N's `accept_artifacts`, `adopt_take` and playlist.
+- **`Lookahead` holds that one piece of work ahead:**
+  - It is used only for the very same work item, compared as canonical JSON. Anything else drops it, and the item is voiced again.
+  - The check before `adopt_take` is unchanged.
+  - A failure ahead reaches the loop when it takes that item.
+  - The loop returns only once work ahead has stopped.
+- **`PassageWork`:** each item gets its own copy of the Voice settings, with the loop's seed and variant rules. A dropped item's changes to them are undone.
+- **Not done (proposed in the plan, not needed for this step):** a lane of its own for the Conductor. The loop's coroutine runs the Conductor's calls, as before.
+
+**Checked:**
+- 9 new unit tests for `Lookahead`, and 6 new device tests for `PassageWork`.
+- 214 unit tests pass. Lint has 0 errors and 8 warnings, as before.
+- **Same audio, measured:** both runs started from one emulator snapshot (`pre-step3`) and prepared for 3 minutes.
+  - Every one of the 174 passages that 1.5.11 made was made again by 1.5.12, from the same render request, with byte-identical audio.
+  - No passage has a second take, and nothing was dropped.
+
+| `emulator-5554`, the same 174 passages | 1.5.11, serial | 1.5.12, voiced ahead |
+|---|---|---|
+| Time | 175.4 s | **119.2 s** |
+| Audio per second of preparation | 3.37 | **4.96** |
+| Two native calls in flight | 2.7% of the time | **46%** |
+| No call in flight (the app's own code) | 9.9% | 2.6% |
+| `:preparation` peak | 1.29 GB | 1.29 GB |
+
+- **Raw files:** `work/phase4/prep-rate-emu-1.5.11-serial/` and `prep-rate-emu-1.5.12-ahead/`. An earlier 1.5.12 build, without the drop log, gave the same result: `prep-rate-emu-1.5.12-ahead-first/`.
+
+**Estimate for the phone (proposed, not measured):**
+- On the phone the two halves are about equal, so voicing ahead could bring a recording from 2.7 s to about 1.5 s. That would be about 2 s of audio per second.
+- The emulator gained less than the halves suggest, because synthesis there is most of a recording.
+
+**Not run:**
+- The phone.
+- A run that drops work ahead, such as a correction or a change of chapter during preparation.
+- The system-voice path.
