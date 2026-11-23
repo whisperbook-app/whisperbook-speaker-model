@@ -382,3 +382,6 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Emulator:** its open long book was given a tombstone by hand. On start there was no open book and no error, and the book was removed and swept. The emulator's data was then restored, byte for byte.
   - The APKs are in `.targets/app-1.5.41-apk`.
   - The phone stays on 1.5.40. Its leftover is already gone, so 1.5.41 changes nothing visible there.
+- 20:35, **the owner's "Yes, merge it":** Android **`develop` → 1.5.41 `0744392`** (fast-forward from 1.5.39 `fdcfc0a`, 2 commits, pushed). The `android-develop` worktree follows.
+  - `main` stays 1.5.27. The phone runs 1.5.40, one commit behind `develop`; 1.5.41 changes nothing visible there now.
+  - N3: `fix/delete-open-long-book` is inside `develop` and can go once it reaches `main`.
