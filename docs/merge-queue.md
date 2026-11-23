@@ -59,7 +59,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - At chapter 18, with no new character, `develop` is 2–3 s slower to the first take: 19.6–20.0 s from the import's end against 17.4–17.7 s, in both orders.
   - At chapter 19, with new characters, it is **10.9 s quicker**: 40.1 s against 50.4 s. Cast's reconciliation takes 5.3 s warm against 20.1 s cold.
   - Same audio at both. In this book, chapters 13 to 17 and 19 brought new characters; 12 and 18 did not (P1, P5, P8).
-  - **Decided (owner, "Yes, merge develop", 2026-11-23 14:30):** done, see the log.
+  - **Decided (owner, "Yes, merge develop", 2026-11-23 14:26):** done, see the log.
 
 ## Non-phone items
 
@@ -233,7 +233,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - `develop` loses 2–3 s at a chapter with no new character and gains 10.9 s at one with new characters.
   - In this book, 6 of the 8 chapters measured from chapter 12 on brought new characters.
   - **Proposed (Claude):** fast-forward android `main` to `develop` 1.5.27 `6752056`. Cast `main` would also move to `develop` 1.5.4 `aa1a384`, since 1.5.27 ships it. This waits for the owner's word, as the `develop` rule says.
-- 14:30, **D5 decided (owner, "Yes, merge develop"), done:**
+- 14:26, **D5 decided (owner, "Yes, merge develop"), done:**
   - **whisperbook-android `main` → 1.5.27 `6752056`** (fast-forward, 7 commits, `7d0139a..6752056`, pushed). Its 250 unit tests pass at that commit, run again just before the merge.
   - **whisperbook-cast `main` → 1.5.4 `aa1a384`** (fast-forward, 2 commits, pushed). Its 112 host tests pass, 1 ignored.
   - **How:** each main checkout was first checked to be clean (`git status --porcelain` empty) and on `main`, then `git merge --ff-only develop`, as P1 did.
