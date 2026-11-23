@@ -268,3 +268,8 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - No preparation was running, so the card did not show.
   - **Seen, not changed:** the drawn cover breaks a long word mid-word ("Chronicl / es of Amber"). That was there before 1.5.29.
   - The shelf also holds test imports from earlier measurements ("Large PDF import measurement <id>"). Archiving them is the owner's call.
+- 15:10, **1.5.30** `96033c9` on `ui/settings-and-preparation` (the owner's "Yes, fix it"):
+  - The drawn cover sets its title as large as fits, 17 down to 11 dp, so no word is split. With a ribbon, the title starts below it.
+  - 267 unit tests pass; lint is unchanged.
+  - Installed on the phone over 1.5.29, with the data kept. The Amber cover reads "Chronicles / of Amber, / The - Roger / Zelazny", and no crash was logged.
+  - `develop` still waits for the owner's look at the 1.5.29/1.5.30 screens.
