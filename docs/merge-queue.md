@@ -298,3 +298,16 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - `main` is unchanged in both: Android 1.5.27, Conductor `f3d0bac`.
   - **`feature/gendered-voices` now lags:** its Android 1.5.31/1.5.32 and Conductor 1.4.5 are below `develop`. Bringing it in needs a rebase with new numbers (Android 1.5.36+, Conductor 1.4.7) and small text conflicts in README and VERIFICATION.
   - N3: `feature/delete-book` (Android, Conductor) is inside `develop` and can go once it reaches `main`.
+- 19:15, **Voice 1.1.4 on the phone** (chunk-fix session): Android **1.5.36** `2e75e2a` on `fix/voice-1.1.4-no-chunks` (one commit on `develop` 1.5.35, pushed, not merged) was installed over 1.5.35 with the data kept.
+  - The phone now runs Voice 1.1.4. Its store is unchanged: 27,320 objects, none of them the chunk size.
+  - No preparation has run since, so the fix is not yet confirmed on the phone.
+- 19:35, **gendered voices replayed on `develop`** (the owner's "rebase gendered voices onto develop"). The old branches are left as they were and the new ones are pushed; a rebase in place would have needed a force push.
+  - **Conductor** `feature/gendered-voices-rebased` **1.4.7** `ea3bba8`: 1.4.5's change on `develop` 1.4.6, one commit. Only the version lines conflicted. A 1.4.7 release note was added to the README. 320 host tests pass, 4 ignored.
+  - **Android** `feature/gendered-voices-rebased` **1.5.37** `44530b3` and **1.5.38** `d49b258` (were 1.5.31/1.5.32), two commits on `develop` 1.5.35. 1.5.36 is taken by the chunk fix.
+    - Only `VERIFICATION.md` and the version conflicted. The code merged beside Delete's.
+    - 284 unit tests pass. Lint has 0 errors and 15 warnings: 1.5.30's 8 plus 7 online version checks.
+    - The APKs carry Conductor 1.4.7 `1739c955`, Cast 1.6.0, Voice 1.1.3 and Document 1.5.0. They are signed with the queue key `d296b24a` and frozen in `.targets/app-1.5.38-apk/`.
+  - **Not rebased:** Cast `f901562`, Voice `9eb613c` and contracts `62dc49e`. Their bases have not moved.
+  - **Not run** on the phone or the emulator.
+  - **Voice:** 1.5.38 carries Voice 1.1.3, which still writes the 0.2 s chunks. Joining it with 1.5.36 needs a Voice with both 1.1.3's genders and 1.1.4's single store.
+  - **N3:** the old `feature/gendered-voices` branches (Android `91bcfdf`, Conductor `1463008`) are superseded but unmerged. Deleting them needs `discard`.
