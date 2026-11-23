@@ -21,6 +21,8 @@
 # Install in increasing versionCode order, or set DOWNGRADE=1 (adb install -d, allowed for this debuggable app) to
 # run an A/B in the reverse order: run both orders when the phone's temperature drifts between turns.
 # COOL_C (default 34.0) and COOL_MAX_S (default 1200) set the starting skin temperature and how long to wait for it.
+# CONTINUE=1 installs and restores nothing: the run goes on from the state the last one left (<apk dir> is only
+# recorded). TEST=<class#method> is passed on to prep_rate.sh, e.g. com.whisperbook.modular.ChapterHandoverAcceptanceTest.
 set -eu
 [ $# -eq 4 ] || { echo "usage: $0 <serial> <apk dir> <minutes> <out dir>" >&2; exit 2; }
 S=$1 APKS=$2 MINUTES=$3 OUT=$4
@@ -29,21 +31,26 @@ ADB=${ADB:-/opt/homebrew/share/android-commandlinetools/platform-tools/adb}
 COOL_C=${COOL_C:-34.0}
 COOL_MAX_S=${COOL_MAX_S:-1200}
 DOWNGRADE=${DOWNGRADE:-}
+CONTINUE=${CONTINUE:-}
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 a() { "$ADB" -s "$S" "$@"; }
 mkdir -p "$OUT"
 
-a shell run-as $P test -d bak-ab/files || { echo "no backup at bak-ab/files" >&2; exit 1; }
-a install -r ${DOWNGRADE:+-d} "$APKS/app-debug.apk" > /dev/null
-a install -r ${DOWNGRADE:+-d} "$APKS/app-debug-androidTest.apk" > /dev/null
-a shell am force-stop $P
-a shell "run-as $P sh -c 'for d in files databases shared_prefs no_backup; do if [ -d bak-ab/\$d ]; then rm -rf \$d && cp -a bak-ab/\$d \$d; fi; done'"
-a shell "run-as $P sh -c 'du -sk files bak-ab/files'" > "$OUT/restore-du.txt"
+if [ -z "$CONTINUE" ]; then
+  a shell run-as $P test -d bak-ab/files || { echo "no backup at bak-ab/files" >&2; exit 1; }
+  a install -r ${DOWNGRADE:+-d} "$APKS/app-debug.apk" > /dev/null
+  a install -r ${DOWNGRADE:+-d} "$APKS/app-debug-androidTest.apk" > /dev/null
+  a shell am force-stop $P
+  a shell "run-as $P sh -c 'for d in files databases shared_prefs no_backup; do if [ -d bak-ab/\$d ]; then rm -rf \$d && cp -a bak-ab/\$d \$d; fi; done'"
+  a shell "run-as $P sh -c 'du -sk files bak-ab/files'" > "$OUT/restore-du.txt"
+fi
 {
   echo "apk_dir=$APKS"
   echo "app_sha256=$(shasum -a 256 "$APKS/app-debug.apk" | cut -c1-16)"
   echo "voice_sha256=$(unzip -p "$APKS/app-debug.apk" lib/arm64-v8a/libwhisperbook_voice.so | shasum -a 256 | cut -c1-16)"
-  echo "restored=$(date +%H:%M:%S)"
+  echo "installed=$(a shell dumpsys package $P | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r')"
+  if [ -z "$CONTINUE" ]; then echo "restored=$(date +%H:%M:%S)"; else echo "continued=$(date +%H:%M:%S)"; fi
+  echo "test=${TEST:-preparation rate}"
 } > "$OUT/ab.txt"
 
 skin() {

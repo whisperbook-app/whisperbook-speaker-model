@@ -117,3 +117,12 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
     - Voice: `release/1.1` `1db4f74` is the app's line; `main` `629db9b`.
     - rune-whisperbook: `develop` `9563853`.
     - This repository: `develop`, `main` `8a6cfbc`.
+- **P5 built (Claude, the owner's "Yes, do P5"):** app 1.5.26 `0caa539` on `perf/warm-ups-on-demand` (whisperbook-android, from `develop` 1.5.25, pushed; APKs in `.targets/app-1.5.26-apk/`).
+  - **What it does:** the two warm-ups still start beside the import, but the worker no longer waits for them once the chapter is attributed. It waits only before accepting new characters, the step that reads what both warm (`WarmUps`).
+  - **What it doesn't:** the other half of P5, the app and Cast checking the same files. Each verifies the bytes it reads itself, so removing one means trusting the other's check. **That is a contract decision for the owner (D4)**, best taken once the first half is measured.
+  - **Tests:** 248 unit tests pass (5 new). Lint has 0 errors; its 15 warnings are all in files P5 does not touch.
+  - **Phone protocol (proposed):** the chapter-start test, `TEST=…ChapterHandoverAcceptanceTest` through `queue_ab.sh`, at the next two unattributed chapters, for 1.5.25 then 1.5.26.
+    - Each build starts from the `bak-ab` copy, so both meet the same chapters: chapters 14 and 15 after P1's 12 and 13.
+    - Each run starts at 31 °C. `bench/android/chapter_start.py` gives where each start went; it reproduces P1's hand-written numbers for chapters 12 and 13.
+    - Pass mark: with no new character, 1.5.26 is quicker than 1.5.25; with new characters, it is no slower.
+  - **10:05, not run yet:** the phone is unplugged (87 %) and the owner is using it, so the runs wait for the owner's go-ahead. They take over the screen for about 30 minutes.
