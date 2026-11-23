@@ -252,3 +252,14 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - With several books, Settings is hidden: fix that, and split the app's settings from the current book's.
   - Preparation shows only text, so the reader does not notice it. It should get widgets that catch the eye, and not everything should use the same font and accent.
   - That work goes on a branch from `develop` as app 1.5.29. 1.5.28 is taken by P7's unmerged build.
+- 15:05, **the owner's UI remarks built as app 1.5.29** `7540fad` on `ui/settings-and-preparation` (whisperbook-android, from `develop` 1.5.27, pushed; APKs in `.targets/app-1.5.29-apk/`). Details are in its `VERIFICATION.md` entry.
+  - **Settings:** a button at the top of "Your stories", so no shelf can push it out of sight. Two tabs, **This story** and **App**; switching keeps the way back.
+  - **Preparation:** a card in a work hue of its own. A ring fills with the count in figures, beside a pulsing "Getting ready", the step and the time left. The interface is set in the sans with tabular figures, and the book stays in the serif.
+  - **Voices:** the ten Supertonic presets are named Claire, Maya, Elise, Lucie, Nora, Hugo, Adrian, Simon, Marc and Leon. Each is described from measurements of the owner's book on the phone: pitch per preset, 172–219 Hz for F1–F5 and 93–124 Hz for M1–M5, and pace.
+  - **Checks:** 265 unit tests pass; lint has 0 errors and the same 8 warnings. Seen on the emulator, by day and by night, through the debug preview; three defects were found there and fixed.
+  - **Not yet:** seen on the phone with a real book. `develop` moves to it after the owner looks.
+- **The owner's third question, answered from the code (measured, not changed):** voices are not chosen by gender.
+  - `voice.suggest` (whisperbook-voice, the same on `release/1.1`) gives the storyteller preset 0, a female voice measured at 190 Hz. It gives characters presets 1–9 in turn, by candidate id.
+  - Cast's candidates carry no gender. Cast reads he/she only to attribute speech.
+  - So the male first-person narrator of *Nine Princes in Amber* gets a female voice.
+  - **Proposed as its own piece of work:** Cast records each character's gender from its evidence, and the narrator's. Voice then suggests F presets for women and M presets for men.
