@@ -126,3 +126,19 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
     - Each run starts at 31 °C. `bench/android/chapter_start.py` gives where each start went; it reproduces P1's hand-written numbers for chapters 12 and 13.
     - Pass mark: with no new character, 1.5.26 is quicker than 1.5.25; with new characters, it is no slower.
   - **10:05, not run yet:** the phone is unplugged (87 %) and the owner is using it, so the runs wait for the owner's go-ahead. They take over the screen for about 30 minutes.
+- 10:04–10:24, **P5 measured, part 1** (the owner's "Yes, run it now"; screen woken, **on battery**, 86 to 83 %; each run from 31 °C; 1.5.25 and 1.5.26 each started from the same copy of the app's data, so both met chapters 14 and 15; `work/merge-queue/p5-*`, `p5-chapter-start.txt`):
+
+  | Seconds from the import's start | Ch. 14, 1.5.25 | Ch. 14, 1.5.26 | Ch. 15, 1.5.25 | Ch. 15, 1.5.26 |
+  |---|---|---|---|---|
+  | The import ends | 16.8 | 14.7 | 19.4 | 18.9 |
+  | The worker goes on | 23.5 (after both warm-ups) | **15.9** | 23.9 | **19.4** |
+  | It waits for the warm-ups before accepting characters | (included above) | 4.8 s | (included above) | 1.8 s |
+  | `cast.reconcile` | 3.8 s | 3.8 s | 4.6 s | 4.5 s |
+  | **First take** | **52.2** | **49.3** | **69.7** | **67.3** |
+  | From the import's end to the first take | 35.4 s | 34.6 s | 50.3 s | 48.4 s |
+
+  - **Both chapters brought new characters,** so the case P5 is for, a chapter with none, is not measured yet.
+  - **With new characters, 1.5.26 is no slower:** 0.8 and 1.9 s quicker from the import's end. It reads the saved book while the warm-ups finish, then waits for what is left. The reconciliation stays warm (3.8 and 4.5 s against 3.8 and 4.6 s).
+  - **Not decided:** `develop` stays at 1.5.25 until a chapter with no new character is measured.
+  - **Next (prepared, `scratchpad/p5-next.sh`):** chapter by chapter from here, back up, run 1.5.26, and at the first chapter with no new character, restore and run 1.5.25 at the same one. That needs the phone again, for about 10 minutes a chapter.
+- 10:25, the phone's `bak-ab` now holds the state after chapter 15 (107,629 entries in both copies), in place of the state after chapter 13. 1.5.26 is installed. The phone was handed back at 82 %.
