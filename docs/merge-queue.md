@@ -105,3 +105,15 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - **P3 decided (Claude):** 1.2.0 does not hold, 12 % slower. Voice `main` stays `629db9b`, and `fix/main-verify-memory-1.2.0` stays on its branch. Android `develop` goes back to 1.1.2: **1.5.25 `32f9cf0`** (1.5.24 with 1.5.22's Voice library, `b794413044fe3a84…`; 243 unit tests pass; APKs in `.targets/app-1.5.25-apk/`).
 - **New, P6 (proposed):** find where 1.2.0's extra 0.85 s per take goes (`voice.prepare` 0.57 s against 0.15, `voice.synthesize` 1.96 against 1.48), on the host, before the app moves to Voice's `main` line.
 - **N3, more to delete:** Voice `fix/one-block-read-1.1.2`, `fix/timing-and-verify-memory`, `fix/verify-once-per-process` and `fix/settled-files` are all in `release/1.1`.
+- 06:38–06:54, **P4's run for regressions measured** (`work/merge-queue/p4-1.5.25`, same data, from 31 °C, charging): app 1.5.25, which is the ported 1.2.7 UI with Voice 1.1.2, prepares at 1.38 s of audio per second, against 1.40 for 1.5.22 and 1.38 for 1.5.21. 330 of 330 shared utterances have byte-identical audio with 1.5.22's. Peak 1.65 GB, thermal status at most 1. Its per-call times are those of 1.5.22 (`voice.synthesize` 1.49 s, `voice.prepare` 0.15 s). The extra read of `preparation.json` costs nothing measurable.
+  - **Still the owner's:** keep or drop the UI after seeing it on the phone (D2). 1.5.25 is installed, with the data this run left. Look at This story at a narrow width, the count and time left while a long book gets ready, and switching stories while one is getting ready.
+  - The phone keeps the A/B's copy of the app's data (`bak-ab`, 7.0 GB in the app's own directory) for P5's A/B. Uninstalling the app deletes it.
+- **Where the queue stands, 06:55:** every run that can be made while the phone charges is done.
+  - **Waiting on the owner:** P5's go-ahead, P6's go-ahead, D2 (the UI on the phone), D3 (Codex's snapshot), N3 (deletions), and unplugging the phone for the battery runs.
+  - **`develop` against `main`:**
+    - Android: `develop` 1.5.25 `32f9cf0`, `main` 1.5.20.
+    - Cast: `develop` 1.5.4, `main` 1.5.2.
+    - Conductor: `develop` 1.4.4 `1a1d354`, `main` `f3d0bac`.
+    - Voice: `release/1.1` `1db4f74` is the app's line; `main` `629db9b`.
+    - rune-whisperbook: `develop` `9563853`.
+    - This repository: `develop`, `main` `8a6cfbc`.
