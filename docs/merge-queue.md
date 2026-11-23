@@ -248,3 +248,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
     - Android: `integrate/long-book-1.5.1`, `port/book-settings-progress`, `perf/warm-ups-on-demand`, and the four branches already inside `integrate`.
     - Cast: `fix/settled-files`.
     - `perf/cast-warm-up-after-closure` (1.5.28, P7) is not merged; deleting it needs `discard`.
+- 14:35, **D2 decided (owner, after looking at 1.5.27 on the phone): keep the ported UI**, "so far it looks good", with two remarks for new work on `develop`:
+  - With several books, Settings is hidden: fix that, and split the app's settings from the current book's.
+  - Preparation shows only text, so the reader does not notice it. It should get widgets that catch the eye, and not everything should use the same font and accent.
+  - That work goes on a branch from `develop` as app 1.5.29. 1.5.28 is taken by P7's unmerged build.
