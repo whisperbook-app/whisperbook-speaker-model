@@ -276,3 +276,25 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - 15:15, **the owner passed 1.5.29/1.5.30 ("Yes, move develop"):** Android **`develop` → 1.5.30 `96033c9`** (fast-forward from 1.5.27 `6752056`, 2 commits, pushed). Its 267 unit tests passed at that commit just before.
   - Android `main` stays 1.5.27 until the owner's next develop→main review.
   - N3: `ui/settings-and-preparation` is now inside `develop`, so it can be deleted once it reaches `main`.
+- **Gendered voices** (side session, the owner's question 3): Cast 1.6.0 `f901562`, Voice 1.1.3 `9eb613c`, Conductor 1.4.5 `1463008`, contracts `62dc49e` and Android `91bcfdf` (1.5.32) are on `feature/gendered-voices` in each repo. All are pushed and none is merged.
+  - Per that session's report, a fresh Amber import under 1.5.32 on the phone puts the male narrator on preset 5, and all 20 leads it checked are on presets of their gender. It found and fixed a bug in 1.5.31 on the phone.
+  - The phone went back to 1.5.30 with its data restored, and three test copies of Amber were archived.
+  - Not yet decided by the owner.
+- 17:49, **Delete in place of Archive** (the owner's "add delete option instead of archive"; side session): Android 1.5.33 `6492189` and Conductor 1.4.6 `a27fd50`, each on `feature/delete-book` from `develop`.
+  - **App:** Settings → Your library gives each book Delete, behind a dialog saying it cannot be undone and frees space. Archived books stay listed (tap restores, Delete deletes). The toggle shows only when an archived book exists.
+  - **Conductor:** `forget_book` removes one book's rows and receipts. `referenced_digests` lists what the remaining rows name. Both are advertised as `conductor.forget_book.v1`.
+  - **The sweep:** after a delete, store objects that nothing remaining names are removed. It follows JSON refs and spares models, other books, archived books, sessions, imports and the companion cache. It skips objects younger than 15 min and never runs during a preparation, import or model setup.
+  - README no longer says there is no destructive collection.
+- 18:00–18:45, **on the phone** (the owner's "Yes, run on phone" in that session, with a backup since removed at the owner's "Yes, remove it"):
+  - 1.5.34 `2fe1d1f` deleted only the three archived Amber test copies (`611af07b`, `69e9157c`, `98cd11e4`). No other book was archived.
+  - The store went from 7.08 GB to 3.49 GB (121,870 → 27,323 objects), and the library from 7.6 GB to 3.8 GB.
+  - Most of what went (3.41 GB) was 0.2 s PCM chunks that `voice.synthesize` saved as separate objects and no take names.
+  - 1.5.35 `3d932c6` added a read-only check: the four remaining books (`e09618f7`, `41f052f4`, `ab1213a8`, `e16ada25`) open. The current book built its queue and played 3.2 s in a standalone player at volume 0. The app's own player was not started, and nothing was heard.
+  - The phone now runs 1.5.35.
+- **Voice 1.1.4** `12d1587` on `fix/no-chunk-objects` (one commit on `release/1.1`, pushed, not merged): `voice.synthesize` no longer saves each 0.2 s chunk. Per its session, chunks were 45.6% of a chapter's Voice bytes on the host, and its tests pass. The phone keeps writing chunks until an APK with this Voice is installed.
+- 18:56, **the owner's "Yes, merge it":** fast-forward, pushed:
+  - **Conductor `develop` → 1.4.6 `a27fd50`** (from 1.4.4 `1a1d354`, 1 commit).
+  - **Android `develop` → 1.5.35 `3d932c6`** (from 1.5.30 `96033c9`, 3 commits). Android `develop` is what the phone runs.
+  - `main` is unchanged in both: Android 1.5.27, Conductor `f3d0bac`.
+  - **`feature/gendered-voices` now lags:** its Android 1.5.31/1.5.32 and Conductor 1.4.5 are below `develop`. Bringing it in needs a rebase with new numbers (Android 1.5.36+, Conductor 1.4.7) and small text conflicts in README and VERIFICATION.
+  - N3: `feature/delete-book` (Android, Conductor) is inside `develop` and can go once it reaches `main`.
