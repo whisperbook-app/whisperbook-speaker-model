@@ -361,3 +361,14 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - Opened once: a cold start in 2.8 s, no crash in the log. The home screen shows the open book and the 3 others on the shelf, as before.
   - **Books already on the phone keep their voices.** Their candidates are version 1, so their narrator stays as recorded. Voices by gender apply to books imported from now on. For an existing book, choosing a narrator voice in This story (e.g. Hugo, preset 5) does it by hand.
   - The phone now matches Android `develop`. `main` is 1.5.27.
+- 20:20, **bug: deleting the open long book** (the owner: "there is a bug when we try to delete a non existing book"). Seen on the phone, read only:
+  - Between 20:07:42 and 20:08:09 the owner deleted all four books: `e16ada25` (their own, the open one since 20:07:35), `ab1213a8`, `41f052f4` and `e09618f7`.
+  - `current-book.json` (12.6 MB) stayed, so the home screen kept `e16ada25` with `book_not_found`, and the next start wrote its record back.
+  - **Cause:** `LibraryDeletion.finish` read the open book's id with a helper limited to files of 1 MiB.
+  - **Fix: Android 1.5.40** `da5a7ff` on `fix/delete-open-long-book` (one commit on `develop` 1.5.39, pushed, not merged).
+    - `finish` uses the app's streaming `currentBookId()`.
+    - `resume` owes a sweep for a book it finishes.
+    - The first screen drops a book finished on start.
+  - **Checks:** 2 new tests failed before and pass now; 286 unit tests pass; lint has 0 errors. The APKs are in `.targets/app-1.5.40-apk`.
+  - **Not installed:** putting it on the phone was refused without the owner's go-ahead. Once it is installed, its first start should clear `e16ada25` and sweep the store (482 objects, 1.4 GB now).
+  - **Left on the phone:** `bak-ab` (10:41) and `bak-ch18` (14:06), older copies of the app's data from P5/P8. They hold the books as they were then.
