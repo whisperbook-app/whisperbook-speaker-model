@@ -142,3 +142,21 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Not decided:** `develop` stays at 1.5.25 until a chapter with no new character is measured.
   - **Next (prepared, `scratchpad/p5-next.sh`):** chapter by chapter from here, back up, run 1.5.26, and at the first chapter with no new character, restore and run 1.5.25 at the same one. That needs the phone again, for about 10 minutes a chapter.
 - 10:25, the phone's `bak-ab` now holds the state after chapter 15 (107,629 entries in both copies), in place of the state after chapter 13. 1.5.26 is installed. The phone was handed back at 82 %.
+- 10:26–10:56, **P5 measured, part 2** (the owner's second "Yes, run it now"; on battery, 81 to 76 %; each run from 31 °C):
+  - 1.5.26 ran chapter by chapter from the state after chapter 15. Chapters 16 and 17 brought new characters: 68.5 and 62.0 s to the first take, waiting 2.6 and 7.2 s for the warm-ups before accepting them. Neither has a 1.5.25 run beside it.
+  - **Chapter 18 brought none.** 1.5.25 then ran it from the same copy of the data (after chapter 17):
+
+  | Seconds from the import's start | 1.5.25 | 1.5.26 |
+  |---|---|---|
+  | The import ends | 17.4 | 14.5 |
+  | The worker goes on | 26.2 (after both warm-ups) | **14.8** |
+  | The closure warm-up ends | 25.1 | 23.7 |
+  | **First take** | **41.0** | **35.2** |
+  | From the import's end to the first take | 23.7 s | **20.7 s** |
+
+  - **Why only 3.0 s:** the closure warm-up takes 23.7 s at background priority and ends 9 s after the import. 1.5.26's first check after its plan, the next part's grants, waited 6.0 s for it through `GrantDiscovery`'s lock.
+- **P5 decided (Claude), for `develop`:** 1.5.26 passes the mark. It is 3.0 s quicker from the import's end with no new character, and no slower with new characters (chapters 14, 15). Android **`develop` → 1.5.26 `0caa539`** (fast-forward, pushed).
+- **Still open for `main`:** 1.5.20 has not run at the same chapter. Its chapter 10 (no new character, unpaired) took 13.7 s from the import's end, against 20.7 s here, so the 1.5.21 line may still lose against it.
+- **P5, continued: app 1.5.27 `6752056`** on the same branch (pushed; APKs in `.targets/app-1.5.27-apk/`). Once the import has ended, the warm-ups still running get normal priority back (`WarmUps.hurry()`): the import no longer needs the cores, and the worker waits on them.
+  - 250 unit tests pass (2 new). Lint is unchanged.
+  - **Proposed run:** chapter 18 from the phone's `bak-ab` (the state after chapter 17, 107,705 entries): 1.5.20 (downgrade; the `main` question), then 1.5.26, then 1.5.27. About 25 minutes.
