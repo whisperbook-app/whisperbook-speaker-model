@@ -84,3 +84,24 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **For the owner on the phone:** This story at a narrow width (a third link on the reading page goes against the design's "no extra controls" rule); the count and time left while a long book gets ready; switching stories while one is getting ready.
 - **P2/P3 protocol (proposed here):** before each run, restore the app's data from the on-phone backup, so 1.5.21, 1.5.22 and 1.5.23 prepare the same passages from the same state. Then the takes' audio can be compared byte for byte, and speed and `:preparation`'s peak (VmHWM) compared under the same charging conditions. Order 1.5.21 → 1.5.22 → 1.5.23, so no install is a downgrade. The screen is woken (`SCREEN=on`), which keeps wireless adb up.
 - Voice 1.1.2 and 1.2.0 are built for Android with the app's toolchain: `b794413044fe3a84…` and `375e518a0e0afd4a…`. A rebuild of 1.5.21's Voice (`2098948`) gives its shipped bytes, `baba17a868c293b1…`, so the toolchain reproduces the app's library.
+- 03:20, **the phone back on adb:** the reconnect loop never got it back, though the phone answered ping and its adb port all along. The Mac's adb server was stuck; `adb kill-server` and one `adb connect` fixed it. A reconnect loop has to restart the server.
+- **The A/B script's restore was quoted wrong, and so was the backup command in its header.** `adb shell` joins its arguments into one remote line, so `run-as … sh -c '…; …'` was split at `;` and the rest ran as the shell user, outside the app's directory. Fixed before any restore ran (`bench/android/queue_ab.sh`). For the same reason, the cut-off `files-bak-1.5.21` had never been written. The backup was then made with the app stopped: 7.0 GB, 107,555 entries in both copies.
+- 03:21–06:18, **P2/P3 measured** (screen woken, charging at 100 %, 15 min each, every build started from the same copy of the app's data; out dirs `work/merge-queue/ab-*` and `rev-*`):
+
+  | Build (Voice) | From 31 °C, newest first | Forward order, from 27.7 / 33.9 / 33.9 °C | `voice.prepare` + `voice.synthesize` + `voice.timing` per take |
+  |---|---|---|---|
+  | 1.5.21 (1.1.1 `2098948`) | 1.38 s of audio per second, 334 takes | 1.54, 379 | 0.15 + 1.48 + 0.085 s |
+  | 1.5.22 (1.1.2 `1db4f74`) | 1.40, 337 takes | 1.26, 296 | 0.15 + 1.47 + 0.084 s |
+  | 1.5.23 (1.2.0 `80e15b2`) | 1.21, 275 takes | 1.10, 248 | 0.57 + 1.96 + 0.022 s |
+
+  - **Same audio:** every utterance two builds both recorded has byte-identical audio (334 of 334, 275 of 275, 296 of 296, 248 of 248).
+  - **No take thrown away:** each build made one `voice.synthesize` and one `voice.timing` call per recording, and the logs have no rejection, so 1.2.0's tighter duration screen flagged nothing here. The sets of utterances differ because two workers interleave and a slower build gets less far.
+  - **The forward order is not a speed comparison.** 1.5.21 ran first on a cool phone: its first third ran at 34 °C with the big cores at 2.9 GHz, against 38 °C and 2.35 GHz for 1.5.22's. Hence the second run in reverse order, all from 31 °C. 1.2.0 is 12 % slower in both orders, from its own calls.
+  - **Memory:** `:preparation`'s peak is 1.64 to 1.71 GB, with thermal status at most 1. At its first plateau, 1.1.2 holds 861 MB against 871 MB for 1.1.1, so the 320 MB claimed on the host does not show on the phone. 1.2.0's peak is about 55 MB lower.
+  - **Pass mark:** none of the builds reaches 1.5 s/s while charging from 31 °C, and they were not measured on battery (deferred). This A/B decides between libraries, not the pass mark.
+- **P2 decided (Claude, "merge after every pass"):** 1.1.2 passes against 1.1.1: same audio, same speed, same memory, and it adds the settled-file rule and the one-block read. It is the app's Voice.
+  - whisperbook-voice: **`release/1.1` = `1db4f74`** (1.1.2, pushed). It is the app's line. It cannot fast-forward into `main`, which is the reading v2 line.
+  - whisperbook-android: the pass is on 1.5.21's code, which P1 kept off `main`, so it stays on `develop` until 1.5.21's line goes to `main` (P5).
+- **P3 decided (Claude):** 1.2.0 does not hold, 12 % slower. Voice `main` stays `629db9b`, and `fix/main-verify-memory-1.2.0` stays on its branch. Android `develop` goes back to 1.1.2: **1.5.25 `32f9cf0`** (1.5.24 with 1.5.22's Voice library, `b794413044fe3a84…`; 243 unit tests pass; APKs in `.targets/app-1.5.25-apk/`).
+- **New, P6 (proposed):** find where 1.2.0's extra 0.85 s per take goes (`voice.prepare` 0.57 s against 0.15, `voice.synthesize` 1.96 against 1.48), on the host, before the app moves to Voice's `main` line.
+- **N3, more to delete:** Voice `fix/one-block-read-1.1.2`, `fix/timing-and-verify-memory`, `fix/verify-once-per-process` and `fix/settled-files` are all in `release/1.1`.

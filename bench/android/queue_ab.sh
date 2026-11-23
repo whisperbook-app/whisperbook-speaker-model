@@ -14,24 +14,31 @@
 # byte for byte with bench/android/compare_takes.py.
 #
 # Make the backup once, before the first build's turn, with the app stopped:
-#   adb -s <serial> shell run-as com.whisperbook.modular.debug sh -c \
-#     'rm -rf bak-ab && mkdir bak-ab && for d in files databases shared_prefs no_backup; do [ -d $d ] && cp -a $d bak-ab/; done'
-# Install in increasing versionCode order: a downgrade is refused.
+#   adb -s <serial> shell "run-as com.whisperbook.modular.debug sh -c \
+#     'rm -rf bak-ab && mkdir bak-ab && for d in files databases shared_prefs no_backup; do [ -d \$d ] && cp -a \$d bak-ab/; done'"
+# adb shell joins its arguments into one remote command line, so the run-as part is quoted as one string:
+# otherwise the remote shell splits it at ';' and runs the rest as the shell user, outside the app's directory.
+# Install in increasing versionCode order, or set DOWNGRADE=1 (adb install -d, allowed for this debuggable app) to
+# run an A/B in the reverse order: run both orders when the phone's temperature drifts between turns.
+# COOL_C (default 34.0) and COOL_MAX_S (default 1200) set the starting skin temperature and how long to wait for it.
 set -eu
 [ $# -eq 4 ] || { echo "usage: $0 <serial> <apk dir> <minutes> <out dir>" >&2; exit 2; }
 S=$1 APKS=$2 MINUTES=$3 OUT=$4
 P=com.whisperbook.modular.debug
 ADB=${ADB:-/opt/homebrew/share/android-commandlinetools/platform-tools/adb}
 COOL_C=${COOL_C:-34.0}
+COOL_MAX_S=${COOL_MAX_S:-1200}
+DOWNGRADE=${DOWNGRADE:-}
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 a() { "$ADB" -s "$S" "$@"; }
 mkdir -p "$OUT"
 
 a shell run-as $P test -d bak-ab/files || { echo "no backup at bak-ab/files" >&2; exit 1; }
-a install -r "$APKS/app-debug.apk" > /dev/null
-a install -r "$APKS/app-debug-androidTest.apk" > /dev/null
+a install -r ${DOWNGRADE:+-d} "$APKS/app-debug.apk" > /dev/null
+a install -r ${DOWNGRADE:+-d} "$APKS/app-debug-androidTest.apk" > /dev/null
 a shell am force-stop $P
-a shell run-as $P sh -c 'for d in files databases shared_prefs no_backup; do if [ -d bak-ab/$d ]; then rm -rf $d && cp -a bak-ab/$d $d; fi; done'
+a shell "run-as $P sh -c 'for d in files databases shared_prefs no_backup; do if [ -d bak-ab/\$d ]; then rm -rf \$d && cp -a bak-ab/\$d \$d; fi; done'"
+a shell "run-as $P sh -c 'du -sk files bak-ab/files'" > "$OUT/restore-du.txt"
 {
   echo "apk_dir=$APKS"
   echo "app_sha256=$(shasum -a 256 "$APKS/app-debug.apk" | cut -c1-16)"
@@ -49,9 +56,9 @@ while :; do
   [ "$wake" = Awake ] || a shell input keyevent KEYCODE_WAKEUP
   v=$(skin)
   if [ -n "$v" ] && awk -v v="$v" -v c="$COOL_C" 'BEGIN { exit !(v <= c) }'; then break; fi
-  [ $(( $(date +%s) - t0 )) -gt 1200 ] && { echo "skin still $v after 20 min; running anyway" >> "$OUT/ab.txt"; break; }
+  [ $(( $(date +%s) - t0 )) -gt "$COOL_MAX_S" ] && { echo "skin still $v after $COOL_MAX_S s; running anyway" >> "$OUT/ab.txt"; break; }
   sleep 30
 done
-echo "start=$(date +%H:%M:%S) skin=$(skin) battery=$(a shell dumpsys battery | sed -n 's/^ *level: //p' | tr -d '\r')%" >> "$OUT/ab.txt"
+echo "cool_c=$COOL_C start=$(date +%H:%M:%S) skin=$(skin) battery=$(a shell dumpsys battery | sed -n 's/^ *level: //p' | tr -d '\r')%" >> "$OUT/ab.txt"
 
 SCREEN=on "$HERE/prep_rate.sh" "$S" "$MINUTES" "$OUT"
