@@ -276,7 +276,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - 15:15, **the owner passed 1.5.29/1.5.30 ("Yes, move develop"):** Android **`develop` → 1.5.30 `96033c9`** (fast-forward from 1.5.27 `6752056`, 2 commits, pushed). Its 267 unit tests passed at that commit just before.
   - Android `main` stays 1.5.27 until the owner's next develop→main review.
   - N3: `ui/settings-and-preparation` is now inside `develop`, so it can be deleted once it reaches `main`.
-- 16:50, **voices by gender built** (the owner's third question, as its own piece of work; a side session of this queue). One branch `feature/gendered-voices` in each of five repositories, from their `develop` (Voice from `release/1.1`, contracts from `main`), all pushed:
+- 15:50, **voices by gender built** (the owner's third question, as its own piece of work; a side session of this queue). One branch `feature/gendered-voices` in each of five repositories, from their `develop` (Voice from `release/1.1`, contracts from `main`), all pushed:
   - **whisperbook-contracts** `62dc49e`: `cast.candidate_gender.v1`.
     - cast_candidates version 2 gives each candidate a `gender` (female, male or unknown) and the book a `storyteller_gender`, from the book's own text only.
     - voice_library version 2 gives each voice a `gender`.
