@@ -55,7 +55,11 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - **D2, `book-settings-progress`:** port it (P4) or drop it. Its "progress in the notices" overlaps 1.5.0's.
 - **D3, Codex's 2026-11-15 snapshot in rune-whisperbook** (contract 1.2.0 composition, 920 lines with tests): keep it on its branch and clean the main checkout, or drop both.
 - **D4, the app and Cast checking the same files:** each verifies the bytes it reads, so letting one read serve both means trusting the other's check (contract decision; see P5 and the chapter 18 runs).
-- **D5, Android `develop` (1.5.27) into `main` (1.5.20):** 2–3 s slower to the first take at a chapter with no new character (measured at chapter 18, both orders), expected quicker at chapters with new characters (not measured at the same chapter). P7 is proposed to settle it.
+- **D5, Android `develop` (1.5.27) into `main` (1.5.20):** both kinds of chapter are now measured from the same data.
+  - At chapter 18, with no new character, `develop` is 2–3 s slower to the first take: 19.6–20.0 s from the import's end against 17.4–17.7 s, in both orders.
+  - At chapter 19, with new characters, it is **10.9 s quicker**: 40.1 s against 50.4 s. Cast's reconciliation takes 5.3 s warm against 20.1 s cold.
+  - Same audio at both. In this book, chapters 12 to 17 and 19 brought new characters, and 18 did not.
+  - **Proposed:** `develop` into `main`. Owner's call.
 
 ## Non-phone items
 
@@ -207,3 +211,25 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - **New risk for `develop` (proposed check, P8):** at the chapter after 18, 1.5.27's warm-up runs before that chapter's import, on the state after chapter 18. That is close to the input 1.5.28 crashed on. If it crashes, `develop` stops preparing this book at chapter 19, which is worse than the 2–3 s at stake in D5.
   - **Run:** 1.5.27 at chapter 18 from `bak-ab`, then chapter 19 from the state it leaves (`CONTINUE=1`). `:preparation`'s memory is sampled every second around the warm-up. About 10 minutes, or 20 if it crashes, because the test then waits its 15 minutes.
   - **If it crashes,** also run 1.5.20 at chapter 19 from the same state, so `main` is known too. The cause then goes to Cast as a bug: a warm-up or reconciliation that exhausts the phone's memory on this book's state after chapter 18.
+- 14:01–14:24, **P8 measured** (the owner's "Yes, run it now"). The phone was on battery, 45 to 40 %, with the screen woken. Each run started from 31 °C. `:preparation`'s memory was sampled every second, with a force-stop on any crash. Runs are in `work/merge-queue/p8-*`.
+  - **1.5.27 does not crash at chapter 19.** Its Cast warm-up read the state after chapter 18 before the import, as feared, and ended normally (201+ mention sets, 24.0 s from the import's start). `:preparation` stayed at 1.80 GB or less in the 1-second samples (VmHWM 2.12 GB), and no app crash was logged.
+  - **Chapter 19 brought new characters.** 1.5.27 ran it from the state 1.5.27 left after chapter 18, backed up on the phone as `bak-ch18`. Then 1.5.20 ran it from the same copy: this is D5's missing half. P8 was approved for the crash case only, so this one 1.5.20 run is the single addition, made within the 15 minutes asked for. No reverse-order repeat was made. Both started at 30.9 °C skin.
+
+  | Chapter 19, new characters | 1.5.20 (`main`) | 1.5.27 (`develop`) |
+  |---|---|---|
+  | The import ends, s from its start | 16.1 | 15.5 |
+  | The worker goes on | 19.1 | 15.9 |
+  | Waits for the warm-ups before accepting characters | — | 6.2 s |
+  | `cast.reconcile` | 20.1 s (cold) | 5.3 s (warm) |
+  | **First take** | **66.5** | **55.6** |
+  | From the import's end to the first take | 50.4 s | **40.1 s** |
+  | `:preparation`'s peak | 2.16 GB | 2.12 GB |
+
+  - **Same audio:** byte-identical takes at chapter 19, and at chapter 18 against 1.5.20's.
+  - **1.5.27 at chapter 18, again:** 19.6 s from the import's end, within the 19.7–20.0 s of 12:35 and 12:50.
+  - **What this says about 1.5.28's crash:** the state after chapter 18 is not enough to make Cast's warm-up run out of memory. 1.5.27 read it cold and stayed under 2 GB. 1.5.20's cold reconciliation at chapter 19 read the same state plus chapter 19, and peaked at 2.16 GB. What differed in 1.5.28 was that the warm-up started after the import, while the worker's Conductor commands ran beside it. Why that exhausted memory is **not known**. It only matters to a design that starts Cast after an import; none is on any branch to merge.
+  - The phone is left on 1.5.27, with the data restored from `bak-ab` (the state after chapter 17), at 40 %. `bak-ch18`, the state before chapter 19 (a chapter with new characters), stays on the phone for later A/Bs (7 GB; about 95 GB free).
+- **D5 is ready for the owner.** Measured from the same data:
+  - `develop` loses 2–3 s at a chapter with no new character and gains 10.9 s at one with new characters.
+  - In this book, 7 of the 8 chapters measured since chapter 12 brought new characters.
+  - **Proposed (Claude):** fast-forward android `main` to `develop` 1.5.27 `6752056`. Cast `main` would also move to `develop` 1.5.4 `aa1a384`, since 1.5.27 ships it. This waits for the owner's word, as the `develop` rule says.
