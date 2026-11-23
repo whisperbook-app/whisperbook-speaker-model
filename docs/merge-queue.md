@@ -356,3 +356,8 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - `main` is unchanged everywhere: Android 1.5.27, Conductor `f3d0bac`, Cast 1.5.4. Develop→main stays the owner's review.
   - **N3, inside the bases now** (can go once on `main`): Android, Conductor and Voice `feature/gendered-voices-rebased`, Cast and contracts `feature/gendered-voices`, Voice `fix/no-chunk-objects`, Android and Conductor `feature/delete-book`.
   - **N3, superseded but not inside** (deleting needs `discard`): Android `feature/gendered-voices` `91bcfdf`, Conductor `feature/gendered-voices` `1463008`, Voice `feature/gendered-voices` `9eb613c`, and Android `fix/voice-1.1.4-no-chunks` `2e75e2a` (1.5.36, the build on the phone).
+- 20:05, **`develop` 1.5.39 installed on the phone for good** (the owner's "Yes, install it"):
+  - Installed from `.targets/app-1.5.39-apk` (`5b5e7fdf…`) over 1.5.36 with `install -r`, the data kept. Before and after: 27,404 files, and the open book is `e09618f7`.
+  - Opened once: a cold start in 2.8 s, no crash in the log. The home screen shows the open book and the 3 others on the shelf, as before.
+  - **Books already on the phone keep their voices.** Their candidates are version 1, so their narrator stays as recorded. Voices by gender apply to books imported from now on. For an existing book, choosing a narrator voice in This story (e.g. Hugo, preset 5) does it by hand.
+  - The phone now matches Android `develop`. `main` is 1.5.27.
