@@ -341,3 +341,18 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
     - `bak-g139` was removed, and the pulled copies of the new objects were deleted from the scratchpad. The phone has 105 GB free, as before.
   - **Left on the phone from earlier queue runs:** `bak-ab` and `bak-ch18` (P5/P8). Removing them is the owner's call.
   - **Not done:** listening. The voices were not heard. The 1.5.39 entry in `VERIFICATION.md` still says "not checked on the phone". Correcting it would be a new app commit (1.5.40), so this log is the record.
+- 19:59, **the owner's "Yes, merge it": the gendered-voices set is in**. Every branch was fast-forwarded on `origin` (pushed by commit, none forced):
+
+  | Repo | Branch | From | To |
+  |---|---|---|---|
+  | Android | `develop` | 1.5.35 `3d932c6` | **1.5.39 `fdcfc0a`** |
+  | Conductor | `develop` | 1.4.6 `a27fd50` | **1.4.7 `ea3bba8`** |
+  | Voice | `release/1.1` | 1.1.2 `1db4f74` | **1.1.5 `4660917`** (with 1.1.4 `12d1587`) |
+  | Cast | `develop` | 1.5.4 `aa1a384` | **1.6.0 `f901562`** |
+  | contracts | `main` | `f39bc90` | **`62dc49e`** |
+
+  - The `android-develop` and `conductor-develop` worktrees and the local Voice `release/1.1` and Cast `develop` follow.
+  - Contracts' main checkout is left at `f39bc90`: it is a main checkout, so it was not written to.
+  - `main` is unchanged everywhere: Android 1.5.27, Conductor `f3d0bac`, Cast 1.5.4. Develop→main stays the owner's review.
+  - **N3, inside the bases now** (can go once on `main`): Android, Conductor and Voice `feature/gendered-voices-rebased`, Cast and contracts `feature/gendered-voices`, Voice `fix/no-chunk-objects`, Android and Conductor `feature/delete-book`.
+  - **N3, superseded but not inside** (deleting needs `discard`): Android `feature/gendered-voices` `91bcfdf`, Conductor `feature/gendered-voices` `1463008`, Voice `feature/gendered-voices` `9eb613c`, and Android `fix/voice-1.1.4-no-chunks` `2e75e2a` (1.5.36, the build on the phone).
