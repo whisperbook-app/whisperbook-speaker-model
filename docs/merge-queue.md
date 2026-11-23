@@ -385,3 +385,13 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - 20:35, **the owner's "Yes, merge it":** Android **`develop` → 1.5.41 `0744392`** (fast-forward from 1.5.39 `fdcfc0a`, 2 commits, pushed). The `android-develop` worktree follows.
   - `main` stays 1.5.27. The phone runs 1.5.40, one commit behind `develop`; 1.5.41 changes nothing visible there now.
   - N3: `fix/delete-open-long-book` is inside `develop` and can go once it reaches `main`.
+- 21:35, **Android 1.5.42** `cf7bbf5` on `feature/reader-ui`: the owner's five interface requests. It is one commit on `develop` 1.5.41, pushed and not merged.
+  - **Library** is its own page, reached from an icon beside Settings on the shelf.
+  - **Offline models** is a list of packs like extensions (on this phone, available, not for this phone). Each pack has its own page, and packs describe themselves, ready for plugins.
+  - **Chapters** are chips under the reading page's top bar; a tap starts listening there, with Undo.
+  - **The sentence menu** opens after a 250 ms hold.
+  - **The page scrolls slowly with the voice.** The cause of the jump was the long-book window: it started at the line being played. The reading page's window now starts 12 lines earlier and stays put while the voice moves through it.
+  - **Checks:** 303 unit tests pass (16 new); lint has 0 errors. On the emulator, the spoken line stays on a reading line 30% down while the text slides up, and a hand scroll pauses the follow for 3 s.
+  - **Files:** the APKs are in `.targets/app-1.5.42-apk`; the screens and `reading-follows-voice.gif` are in `.targets/app-1.5.42-screens`.
+  - **Emulator left on 1.5.42**, with its test data changed (narration prepared for the long PDF book). Wiping its data before a restore was blocked by a safety check. The 1.5.35 backup is `.targets/emulator-backup-1.5.35/data.tar`.
+  - **Not installed on the phone**, which waits for the owner's go-ahead.
