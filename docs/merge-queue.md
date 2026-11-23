@@ -300,7 +300,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Proposed follow-ups:**
     - Measure Piper's two French voices and state their genders.
     - Give a character one voice across chapters: whole-book mode binds each chapter's candidate separately.
-- 16:40, **voices by gender on the phone** (the owner's "Yes, run on phone"; 16:20–16:35; the queue's session was idle and no run was going):
+- 16:35, **voices by gender on the phone** (the owner's "Yes, run on phone"; 16:20–16:35; the queue's session was idle and no run was going):
   - **Before**, read from the phone without changing it: the queue's measured copy of the Amber PDF (`ab1213a8`, 1.5.x). The storyteller is on preset 0, and each of 20 leads is on female presets in 30–62 % of their chapters, men and women alike.
   - **A fresh import** under 1.5.31 (50 s, 201 chapters, ranker profile): `storyteller_gender` `male`, and all 20 leads with the right gender. Cast's reconcile took 3.06 s, gender pass included (3.2 s for 1.5.21's, without it).
   - **The first preparation under 1.5.31 failed:** `Schema envelope mismatch`. The app referenced every artifact it writes as version 1, so the version-2 voice library got a version-1 reference. **Fixed in 1.5.32** `91bcfdf` (the version the JSON states; 272 unit tests).
