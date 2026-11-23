@@ -300,3 +300,14 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Proposed follow-ups:**
     - Measure Piper's two French voices and state their genders.
     - Give a character one voice across chapters: whole-book mode binds each chapter's candidate separately.
+- 16:40, **voices by gender on the phone** (the owner's "Yes, run on phone"; 16:20–16:35; the queue's session was idle and no run was going):
+  - **Before**, read from the phone without changing it: the queue's measured copy of the Amber PDF (`ab1213a8`, 1.5.x). The storyteller is on preset 0, and each of 20 leads is on female presets in 30–62 % of their chapters, men and women alike.
+  - **A fresh import** under 1.5.31 (50 s, 201 chapters, ranker profile): `storyteller_gender` `male`, and all 20 leads with the right gender. Cast's reconcile took 3.06 s, gender pass included (3.2 s for 1.5.21's, without it).
+  - **The first preparation under 1.5.31 failed:** `Schema envelope mismatch`. The app referenced every artifact it writes as version 1, so the version-2 voice library got a version-1 reference. **Fixed in 1.5.32** `91bcfdf` (the version the JSON states; 272 unit tests).
+  - **Under 1.5.32**, two minutes of preparation pass (8 passages, 18.2 s of audio). The storyteller is on preset 5 (Hugo), the 12 male leads on M presets and the 8 female leads on F presets in every chapter, and the newest recordings use preset 5.
+  - **Afterwards:**
+    - The app's data was backed up before the run and put back after it (117,479 files, equal in names and sizes). 1.5.30 is reinstalled from the APK that was installed. The phone is as it was: the owner's current book and the measured book `ab1213a8`.
+    - At the owner's word ("you can delete the parsed books if we dont need them"), three import-measurement copies are **archived**: `611af07b`, `69e9157c`, `98cd11e4`. The app has no hard delete, so they can be restored from the shelf and their space is not freed.
+    - Kept: `ab1213a8` (used by `prep_rate.sh`) and `e09618f7` (an older 36-chapter import under the book's own name).
+    - The app's folder still holds the queue's older backups `bak-ab` and `bak-ch18`, about 7 GB each. They are not this session's, so they were left alone.
+  - APKs: `.targets/app-1.5.32-apk/`. Nothing is merged.
