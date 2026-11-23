@@ -273,3 +273,6 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - 267 unit tests pass; lint is unchanged.
   - Installed on the phone over 1.5.29, with the data kept. The Amber cover reads "Chronicles / of Amber, / The - Roger / Zelazny", and no crash was logged.
   - `develop` still waits for the owner's look at the 1.5.29/1.5.30 screens.
+- 15:15, **the owner passed 1.5.29/1.5.30 ("Yes, move develop"):** Android **`develop` → 1.5.30 `96033c9`** (fast-forward from 1.5.27 `6752056`, 2 commits, pushed). Its 267 unit tests passed at that commit just before.
+  - Android `main` stays 1.5.27 until the owner's next develop→main review.
+  - N3: `ui/settings-and-preparation` is now inside `develop`, so it can be deleted once it reaches `main`.
