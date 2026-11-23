@@ -322,3 +322,22 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **The gendered set to merge is now:** Android 1.5.39, Conductor 1.4.7, Voice 1.1.5 (to `release/1.1`, which also takes in 1.1.4), Cast 1.6.0 `f901562` and contracts `62dc49e`.
   - 1.5.36 (`fix/voice-1.1.4-no-chunks`) is covered by 1.5.39 if that goes in.
   - **Not run** on any device; the phone stays on 1.5.36.
+- 19:48–20:05, **1.5.39 on the phone** (the owner's "Yes, run it"; A024, wireless adb, on battery at 53 %, screen woken every 10 s, never unlocked, nothing playing):
+  - **Backup first:** the app's data was copied on the phone to `bak-g139`: 27,404 files, 3,791,874,081 bytes, equal to the original.
+  - **Install:** 1.5.39 (`.targets/app-1.5.39-apk`) went over 1.5.36 with the data kept. The owner's PDF was staged as `files/verification/large-import.pdf` (SHA-256 `49e10eb2…`, the same file as before; not in git).
+  - **Fresh import** (`ImportAcceptanceTest#measureExplicitlyStagedLargePdf`, 2,390 pages, 201 chapters): passed in 49.8 s, book `05e941df`.
+    - Candidates are version 2, with `storyteller_gender` `male`. Of 25,402 candidates, 4,251 are male, 724 female and 20,427 unknown. That is the same split as 1.5.32's run.
+  - **Two minutes of preparation** (`bench/android/prep_rate.sh`, `SCREEN=on`): 9 passages and 20.2 s of audio.
+    - Peak memory 1.05 GB; thermal status 0; skin at most 33.7 °C.
+    - `observe` took 81 % of the wall time (63 calls, 1.5 s each).
+  - **Voices by gender:**
+    - The narrator is voice 5 (male), and all 9 render requests use preset 5.
+    - All 4,975 gendered candidates are on voices of their gender, with none on the other.
+    - The 20 named leads are right in every chapter they appear in. The 12 men (Random, Eric, Corwin, Bleys, Julian, Caine, Benedict, Gerard, Brand, Oberon, Merlin, Luke) are on male voices, and the 8 women (Flora, Deirdre, Fiona, Llewella, Moire, Dara, Julia, Coral) on female ones.
+    - The labels with the most candidates are sentence openers and setting nouns ("If", "So", "Chaos", "Amber"), the whole-book limit the 1.5.31 entry names. They are unknown or get a gender as names do.
+  - **No chunks:** the 9 passages added 9 WAVs, 9 takes, 9 timings, 9 render requests and 9 text maps, and no audio/pcm object. No new object is 17,640 bytes.
+  - **Afterwards:**
+    - 1.5.36 was reinstalled (`-d`) and the data restored from `bak-g139`: 27,404 files, the same names and 3,791,874,081 bytes. The open book is `e09618f7` again, with 4 books.
+    - `bak-g139` was removed, and the pulled copies of the new objects were deleted from the scratchpad. The phone has 105 GB free, as before.
+  - **Left on the phone from earlier queue runs:** `bak-ab` and `bak-ch18` (P5/P8). Removing them is the owner's call.
+  - **Not done:** listening. The voices were not heard. The 1.5.39 entry in `VERIFICATION.md` still says "not checked on the phone". Correcting it would be a new app commit (1.5.40), so this log is the record.
