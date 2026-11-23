@@ -59,7 +59,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - At chapter 18, with no new character, `develop` is 2–3 s slower to the first take: 19.6–20.0 s from the import's end against 17.4–17.7 s, in both orders.
   - At chapter 19, with new characters, it is **10.9 s quicker**: 40.1 s against 50.4 s. Cast's reconciliation takes 5.3 s warm against 20.1 s cold.
   - Same audio at both. In this book, chapters 13 to 17 and 19 brought new characters; 12 and 18 did not (P1, P5, P8).
-  - **Proposed:** `develop` into `main`. Owner's call.
+  - **Decided (owner, "Yes, merge develop", 2026-11-23 14:30):** done, see the log.
 
 ## Non-phone items
 
@@ -233,3 +233,18 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - `develop` loses 2–3 s at a chapter with no new character and gains 10.9 s at one with new characters.
   - In this book, 6 of the 8 chapters measured from chapter 12 on brought new characters.
   - **Proposed (Claude):** fast-forward android `main` to `develop` 1.5.27 `6752056`. Cast `main` would also move to `develop` 1.5.4 `aa1a384`, since 1.5.27 ships it. This waits for the owner's word, as the `develop` rule says.
+- 14:30, **D5 decided (owner, "Yes, merge develop"), done:**
+  - **whisperbook-android `main` → 1.5.27 `6752056`** (fast-forward, 7 commits, `7d0139a..6752056`, pushed). Its 250 unit tests pass at that commit, run again just before the merge.
+  - **whisperbook-cast `main` → 1.5.4 `aa1a384`** (fast-forward, 2 commits, pushed). Its 112 host tests pass, 1 ignored.
+  - **How:** each main checkout was first checked to be clean (`git status --porcelain` empty) and on `main`, then `git merge --ff-only develop`, as P1 did.
+  - **What the app's `main` now ships, all from a `main` or release line:**
+    - Cast 1.5.4 (Cast `main`).
+    - Conductor `f3d0bac` (Conductor `main`, labelled 1.4.3; its `develop` 1.4.4 `1a1d354` is only the relabel, D1).
+    - Voice 1.1.2 `1db4f74` (Voice `release/1.1`, P3).
+    - Document 1.5.0 (`main`).
+  - **D2 went in with it.** `develop` held the ported 1.2.7 UI (`8c81a3d`, 1.5.24), so Android `main` now has it too. The proposal before the owner's yes did not say so. The owner still decides D2 after seeing the UI on the phone. Dropping it would now be a revert commit on `main`, with a version bump, not a reset; nothing is force-pushed.
+  - `main` and `develop` are now equal in both repositories.
+  - **N3 grows:** these branches' commits are now all on their `main` and can be deleted with the owner's go-ahead:
+    - Android: `integrate/long-book-1.5.1`, `port/book-settings-progress`, `perf/warm-ups-on-demand`, and the four branches already inside `integrate`.
+    - Cast: `fix/settled-files`.
+    - `perf/cast-warm-up-after-closure` (1.5.28, P7) is not merged; deleting it needs `discard`.
