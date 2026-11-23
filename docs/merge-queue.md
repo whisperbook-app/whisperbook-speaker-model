@@ -322,7 +322,7 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **The gendered set to merge is now:** Android 1.5.39, Conductor 1.4.7, Voice 1.1.5 (to `release/1.1`, which also takes in 1.1.4), Cast 1.6.0 `f901562` and contracts `62dc49e`.
   - 1.5.36 (`fix/voice-1.1.4-no-chunks`) is covered by 1.5.39 if that goes in.
   - **Not run** on any device; the phone stays on 1.5.36.
-- 19:48–20:05, **1.5.39 on the phone** (the owner's "Yes, run it"; A024, wireless adb, on battery at 53 %, screen woken every 10 s, never unlocked, nothing playing):
+- 19:48–19:56, **1.5.39 on the phone** (the owner's "Yes, run it"; A024, wireless adb, on battery at 53 %, screen woken every 10 s, never unlocked, nothing playing):
   - **Backup first:** the app's data was copied on the phone to `bak-g139`: 27,404 files, 3,791,874,081 bytes, equal to the original.
   - **Install:** 1.5.39 (`.targets/app-1.5.39-apk`) went over 1.5.36 with the data kept. The owner's PDF was staged as `files/verification/large-import.pdf` (SHA-256 `49e10eb2…`, the same file as before; not in git).
   - **Fresh import** (`ImportAcceptanceTest#measureExplicitlyStagedLargePdf`, 2,390 pages, 201 chapters): passed in 49.8 s, book `05e941df`.
