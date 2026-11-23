@@ -263,3 +263,8 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - Cast's candidates carry no gender. Cast reads he/she only to attribute speech.
   - So the male first-person narrator of *Nine Princes in Amber* gets a female voice.
   - **Proposed as its own piece of work:** Cast records each character's gender from its evidence, and the narrator's. Voice then suggests F presets for women and M presets for men.
+- 14:56, **1.5.29 installed on the phone** (the owner's "Yes, install it"; over 1.5.27, data kept: the state after chapter 17). It opened with no crash logged.
+  - On the first screen, Settings is at the top right and "Add a story" at the head of the shelf, with the interface in the sans.
+  - No preparation was running, so the card did not show.
+  - **Seen, not changed:** the drawn cover breaks a long word mid-word ("Chronicl / es of Amber"). That was there before 1.5.29.
+  - The shelf also holds test imports from earlier measurements ("Large PDF import measurement <id>"). Archiving them is the owner's call.
