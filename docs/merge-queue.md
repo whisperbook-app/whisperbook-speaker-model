@@ -54,6 +54,8 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - **D1, Conductor's label:** `f57c7d2`, `ad52c88` and `f3d0bac` all say 1.4.3, like the released `1438d37`. Proposed: a 1.4.4 release commit, checked byte for byte on the host before it goes into the app.
 - **D2, `book-settings-progress`:** port it (P4) or drop it. Its "progress in the notices" overlaps 1.5.0's.
 - **D3, Codex's 2026-11-15 snapshot in rune-whisperbook** (contract 1.2.0 composition, 920 lines with tests): keep it on its branch and clean the main checkout, or drop both.
+- **D4, the app and Cast checking the same files:** each verifies the bytes it reads, so letting one read serve both means trusting the other's check (contract decision; see P5 and the chapter 18 runs).
+- **D5, Android `develop` (1.5.27) into `main` (1.5.20):** 2–3 s slower to the first take at a chapter with no new character (measured at chapter 18, both orders), expected quicker at chapters with new characters (not measured at the same chapter). P7 is proposed to settle it.
 
 ## Non-phone items
 
@@ -160,3 +162,23 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - **P5, continued: app 1.5.27 `6752056`** on the same branch (pushed; APKs in `.targets/app-1.5.27-apk/`). Once the import has ended, the warm-ups still running get normal priority back (`WarmUps.hurry()`): the import no longer needs the cores, and the worker waits on them.
   - 250 unit tests pass (2 new). Lint is unchanged.
   - **Proposed run:** chapter 18 from the phone's `bak-ab` (the state after chapter 17, 107,705 entries): 1.5.20 (downgrade; the `main` question), then 1.5.26, then 1.5.27. About 25 minutes.
+- 12:35–12:55, **chapter 18 measured for 1.5.20, 1.5.26 and 1.5.27** (the owner's third "Yes, run it now"). The phone was on battery, 64 to 59 %, with the screen woken. Each run started from 31 °C and from the same `bak-ab` copy. The three builds ran in order and then in reverse, so a phone warming from run to run favours neither; thermal status stayed 0. Wireless debugging had moved to port 45717 and was found again through mDNS (`dns-sd`). Runs are in `work/merge-queue/ch18-*` and `ch18r-*`.
+
+  | Chapter 18, no new character (forward / reverse) | 1.5.20 (`main`) | 1.5.26 | 1.5.27 |
+  |---|---|---|---|
+  | The import ends, s from its start | 15.9 / 15.3 | 15.3 / 14.8 | 14.8 / 14.8 |
+  | The worker goes on | 19.1 / 18.9 (after its closure warm-up) | 16.1 / 16.0 | 15.9 / 16.0 |
+  | The closure warm-up takes | 19.1 / 18.9 s | 23.3 / 24.4 s | 23.2 / 22.5 s |
+  | The worker's first closure check (waits on `GrantDiscovery`'s lock) | 0.2 / 0.2 s | 4.2 / 5.3 s | 3.8 / 3.2 s |
+  | **First take** | **33.6 / 32.9** | 35.6 / 35.8 | 34.8 / 34.5 |
+  | **From the import's end to the first take** | **17.7 / 17.7 s** | 20.3 / 21.0 s | 20.0 / 19.7 s |
+  | `:preparation`'s peak | 1.33 / 1.38 GB | 2.13 / 2.12 GB | 2.13 / 2.13 GB |
+
+  - **Same audio:** all six takes are byte-identical to 1.5.20's first.
+  - **1.5.27 against 1.5.26:** 0.3 and 1.3 s quicker from the import's end, quicker in both orders. Its closure warm-up ends 7.7–8.4 s after the import, against 8.0–9.5 s. The gain is small because the priority was not the main cost.
+  - **Why the 1.5.21 line is still 2.0–3.3 s behind `main` here:** in 1.5.20 the closure warm-up runs alone and takes 19 s. In the 1.5.21 line, Cast's warm-up runs beside it over the chapter's characters: the app checks 453 files and Cast reads 201 mention sets. The closure warm-up then takes 22.5–24.4 s. The worker's first check waits for it on the lock, 3.2–5.3 s against 0.2 s. The two warm-ups slowing each other is inferred from these times, not traced. It would explain why raising both after the import (1.5.27) gains little.
+  - **`:preparation`'s peak at a chapter's start** is 0.8 GB higher in the 1.5.21 line, still under the 3 GB mark. The cause has not been checked.
+  - **What the 1.5.21 line buys in exchange (P1, P5 part 1):** at a chapter with new characters, Cast's reconciliation after the import takes 3.2–4.6 s warm, against 15.6 s cold in 1.5.20 (P1, different chapters). 1.5.20 has not run a chapter with new characters from the same data as 1.5.26 or 1.5.27.
+- **Decided (Claude), for `develop`:** 1.5.27 passes P5's mark against 1.5.26. It is quicker with no new character in both orders. With new characters it is not measured, but the worker waits for the warm-ups there anyway, so raising them can only shorten that wait (expected, not measured). Android **`develop` → 1.5.27 `6752056`** (fast-forward, pushed). It holds the same tree as the commit whose 250 unit tests passed. The phone is left on 1.5.27 with the data restored from `bak-ab` (the state after chapter 17), at 58 %.
+- **For `main` (the owner's review, D5):** the 1.5.21 line is 2–3 s slower than 1.5.20 to the first take at a chapter with no new character. Measured, at one chapter, in both orders. At chapters with new characters it is expected to be several seconds quicker, from its warm reconciliation, but that has not been measured at the same chapter. P7 would settle both.
+- **P7 (proposed):** start Cast's warm-up only once the closure warm-up has ended, rather than beside it. A chapter with no new character would then get 1.5.20's timing. At a chapter with new characters the accept step may wait longer for Cast, by an amount not known. Run it at chapter 18 against 1.5.20, and at a chapter with new characters against 1.5.20 and 1.5.27 from one copy of the data. That needs a phone backup from before such a chapter: `bak-ab` is after chapter 17, and chapter 19's kind is not known yet. The alternative, one read of those files serving both, is D4.
