@@ -372,3 +372,13 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Checks:** 2 new tests failed before and pass now; 286 unit tests pass; lint has 0 errors. The APKs are in `.targets/app-1.5.40-apk`.
   - **Not installed:** putting it on the phone was refused without the owner's go-ahead. Once it is installed, its first start should clear `e16ada25` and sweep the store (482 objects, 1.4 GB now).
   - **Left on the phone:** `bak-ab` (10:41) and `bak-ch18` (14:06), older copies of the app's data from P5/P8. They hold the books as they were then.
+- 20:19, **1.5.40 on the phone** (the owner's "Yes, install it"; over 1.5.39, data kept):
+  - Its first start finished the leftover delete: `current-book.json` and `books/e16ada25.json` are gone.
+  - The store went from 482 objects (1.4 GB) to 22 (1.3 GB, the models). No crash was logged.
+  - The home screen still showed `book_not_found: e16ada25-…`: the book had been opened before the clean-up ran. Closing it clears it for good.
+- 20:30, **Android 1.5.41** `0744392` on `fix/delete-open-long-book` (2 commits on `develop` 1.5.39, pushed, not merged):
+  - A book with a tombstone is never the open one (`current()`), and its record is never written back. 1.5.40's start-up refresh is reverted.
+  - 287 unit tests pass; lint has 0 errors.
+  - **Emulator:** its open long book was given a tombstone by hand. On start there was no open book and no error, and the book was removed and swept. The emulator's data was then restored, byte for byte.
+  - The APKs are in `.targets/app-1.5.41-apk`.
+  - The phone stays on 1.5.40. Its leftover is already gone, so 1.5.41 changes nothing visible there.
