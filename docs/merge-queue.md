@@ -395,3 +395,9 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Files:** the APKs are in `.targets/app-1.5.42-apk`; the screens and `reading-follows-voice.gif` are in `.targets/app-1.5.42-screens`.
   - **Emulator left on 1.5.42**, with its test data changed (narration prepared for the long PDF book). Wiping its data before a restore was blocked by a safety check. The 1.5.35 backup is `.targets/emulator-backup-1.5.35/data.tar`.
   - **Not installed on the phone**, which waits for the owner's go-ahead.
+- 21:52, **1.5.42 on the phone** (the owner's "Yes, install it"):
+  - Installed from `.targets/app-1.5.42-apk` (`0e7f40b6…`) over 1.5.40 with `install -r`, the data kept.
+  - Before and after: 9,211 files under `files/` (not counting the older `bak-ab` and `bak-ch18` copies). The one book `1e5e8c29` is kept.
+  - A cold start reached `MainActivity`, with no crash and no error from the app in the log.
+  - The phone was locked with its screen off, so the new pages were not seen there. The owner checks them on the phone.
+  - The phone now runs `feature/reader-ui`, one commit ahead of `develop` 1.5.41. `develop` and `main` are unchanged.
