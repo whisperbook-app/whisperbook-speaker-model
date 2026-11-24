@@ -426,3 +426,32 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Blocker 2, the measured book is gone:** `files/verification/large-import-result.json` (2026-11-21) names book `ab1213a8`, which the owner deleted at 20:07 yesterday (`books/ab1213a8….deleted`). The rate test opens that id with `savedBook`, which reads `books/<id>.json`, so it would fail before preparing anything (read in the source, not run). The phone's one book is `1e5e8c29`.
   - **Blocker 3, `bak-ab` already exists:** dated 2026-11-23 10:41, 107,360 files, 7.1 GB, holding five books as they were then (four since deleted, `ab1213a8` among them). The backup command in `queue_ab.sh`'s header starts with `rm -rf bak-ab`, and `queue_ab.sh` restores from whatever `bak-ab` holds. So either would lose that copy, or put the 2026-11-23 data over the owner's. `bak-ch18` (14:06, 107,378 files, 7.1 GB) holds the same five books. The live `files` is 9,314 files, 2.2 GB.
   - **Owed before check 1 can run:** B rebuilt with the queue key and frozen again; a measured book on the phone (for example `large-import-result.json` pointed at `1e5e8c29`, the owner's call); and the old `bak-ab` kept under another name or removed by the owner, before a fresh `bak-ab` is made.
+- 2026-11-24 12:15–13:34, **remote-engine check 1 on the phone, on Amber** (the owner's "Yes, use Amber", then "there is no need to backup the data"; A024, wireless adb, on battery from 77 % to 52 %, screen woken, never unlocked, nothing playing). Out dir `work/merge-queue/remote-engine-check1-2026-11-24`.
+  - **B rebuilt with the queue key:** `.targets/app-1.6.20-apk/` `app-debug.apk` `9a99c4ef…` (versionCode 87) and `app-debug-androidTest.apk` `5eb6e3ab…`, both signed `d296b24a`. Native libraries as in the 11:56 entry: 12 of 14 identical to 1.5.43's; Conductor (1.4.8 against 1.4.7) and the bridge differ. The rate test is the same in both builds (no diff in `ImportAcceptanceTest.kt`).
+  - **Before the run:**
+    - App stopped. `files` held 9,314 files, 2,269,619,386 bytes; `shared_prefs` and `no_backup` were empty. A SHA-256 list of `files` was kept in the out dir.
+    - The owner's old `bak-ab` was renamed `bak-ab-20261123` (7,096,808 kB, 107,360 files, unchanged).
+    - `large-import-result.json` was saved as `large-import-result.json.orig-ab1213a8` at the data root. Its `book_id` was set to `1e5e8c29`, nothing else changed.
+    - A fresh `bak-ab` was taken as in `queue_ab.sh`'s header: 9,314 files and the same bytes. Its hashes equal the list's, except the repointed file.
+  - **Three turns, 15 min each, each from the fresh `bak-ab`:**
+
+    | Turn | Start (skin, battery) | Audio per second of preparation | Recordings | Peak `:preparation` | Waits for the phone to cool | Rests |
+    |---|---|---|---|---|---|---|
+    | A 1.5.43 | 12:17, 26.2 °C, 77 % | 1.50 | 379 | 1.66 GB | 0 | 72, 168 s |
+    | B 1.6.20 | 12:54, 34.0 °C, 66 % | 1.06 | 283 | 1.64 GB | 5, 160 s | 65, 161 s |
+    | A again (1.5.43, `DOWNGRADE=1`) | 13:16, 34.0 °C, 59 % | 1.30 | 335 | 1.66 GB | 0 | 86, 216 s |
+
+  - **Same audio:** every utterance two turns both recorded has byte-identical audio: B against A 283 of 283, B against A again 283 of 283, A again against A 335 of 335.
+  - **Speed:** A started 7.9 °C cooler than B, so the reverse order was run.
+    - From the same 34.0 °C, B made 18.5 % less audio per second than 1.5.43 (1.06 against 1.30).
+    - Each call takes as long in both (`voice.synthesize` 1.37 s against 1.41 s, `voice.prepare` 0.16 s). The gap is B's five waits for the phone to cool (160 s of its 899 s). A again never waited, though its skin reached the same 41–42 °C.
+    - Both builds pace with the same thresholds (`HeatPace`; B only adds `before()`, which skips pacing for work on a server).
+    - Whether B trips the wait more often than 1.5.43, or this was one run near the threshold, is not known.
+    - Thermal status was at most 1 in all three turns.
+  - **Check 1 does not pass as measured:** the audio is the same, but the rate is 18.5 % below `develop`'s, not within 5 %.
+  - **Afterwards (the owner's change: no data restore; 1.6.20 stays for the next checks):**
+    - Reverse turn's leftovers: the reverse turn had already put 1.5.43 back and restored `files` from `bak-ab` at 13:10. So B's data was gone before the change arrived.
+    - App and data: the app was stopped and the original `large-import-result.json` put back (SHA-256 `f54d0732…`, the 2026-11-21 file). 1.6.20 was installed over the data the reverse turn left (`install -r`, both APKs): `versionName` 1.6.20, code 87. `files` now holds 11,669 files, 2,479,858,039 bytes, and the one book is still `1e5e8c29`.
+    - Clean-up: this run's `bak-ab` was deleted. `bak-ab-20261123` went back to `bak-ab`: 7,096,808 kB and 107,360 files, as before. The saved copy of the result file was removed once it compared equal. `bak-ch18` was not touched.
+    - Cold start: `MainActivity` in 2.5 s, with an empty crash buffer. The app logged only the usual system lines (HWUI, the missing `androidx.car.app` provider, one invalid resource ID 0).
+  - **The phone now runs 1.6.20** (`feature/remote-stages`), not `develop` 1.5.43.
