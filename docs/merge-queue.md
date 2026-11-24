@@ -401,3 +401,10 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - A cold start reached `MainActivity`, with no crash and no error from the app in the log.
   - The phone was locked with its screen off, so the new pages were not seen there. The owner checks them on the phone.
   - The phone now runs `feature/reader-ui`, one commit ahead of `develop` 1.5.41. `develop` and `main` are unchanged.
+- 2026-11-24 09:57, **1.5.42 shipped stale native libraries; Android 1.5.43** `b76168e` on `feature/reader-ui` (one commit on 1.5.42, pushed, not merged). Found by the remote-engine session, confirmed here from the frozen APKs:
+  - 1.5.42's `jniLibs` (not in git) were 1.5.27's, as the `android-develop` worktree's still are: Cast 1.5.4 `31e5111e864ec780` (no `cast.candidate_gender.v1`), Conductor `f3d0bac` `ac77abe469af103f`, Voice 1.1.2 `b794413044fe3a84`. 1.5.41 ships Cast 1.6.0 `e47aeb5a…`, Conductor 1.4.7 `1739c955…` and Voice 1.1.5 `1f8862bb…`. So **the phone's 1.5.42 has no voices by gender and stores passages in chunks again**; what it prepared there since 21:52 was not looked at.
+  - **1.5.43** copies the 12 libraries from `android-delete-fix` (1.5.41's build); no app code changes. 303 unit tests pass; lint 0 errors.
+  - Its APK has 1.5.41's 14 libraries, 13 byte-identical. The bridge is built here from unchanged source; it is 1.5.42's file and differs from 1.5.41's only by the worktree path in it.
+  - Signed with the queue key `d296b24a`, versionCode 67. `app-debug.apk` `80d3c6e7…`, frozen in `.targets/app-1.5.43-apk/`.
+  - **Not installed** on the phone or the emulator: the phone stays on 1.5.42 until the owner's go-ahead.
+  - **Before any build:** check the worktree's `jniLibs` against the last verified APK. `android-develop`'s are still 1.5.27's.
