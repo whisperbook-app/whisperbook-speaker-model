@@ -411,3 +411,10 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - 2026-11-24 10:10, **the owner's "ok merge it then install it":** Android **`develop` → 1.5.43 `b76168e`** (fast-forward from 1.5.41 `0744392`, 2 commits: 1.5.42's interface and 1.5.43's libraries; pushed). The `android-develop` worktree follows, and its `jniLibs` are now 1.5.43's (all 12 files checked against the APK), so a build there no longer picks up 1.5.27's libraries.
   - `main` stays 1.5.27. N3: `feature/reader-ui` is inside `develop`.
   - **Install pending:** the phone was not on adb (only `emulator-5554`; no wireless-debugging service found by mDNS).
+- 2026-11-24 10:52, **`develop` 1.5.43 installed on the phone** (the owner's "merge it then install it", then "connected"; A024, wireless adb, on battery at 83 %):
+  - Installed over 1.5.42 with `install -r`, the data kept, from `android-reader-ui/app/build/outputs/apk/debug/app-debug.apk`, checked first to be `80d3c6e715a7ed8d…`, the APK verified at 09:57. Now `versionName` 1.5.43, code 67.
+  - Before and after: the same 9,314 file names under `files/` (not counting `bak-ab` and `bak-ch18`), against 9,211 at 1.5.42's install. The open book is still `1e5e8c29` (*The Chronicles of Amber*).
+  - A cold start reached `MainActivity` in 2.3 s, with nothing in the crash buffer. The app's process logged only system lines (HWUI, a missing `androidx.car.app` provider, one invalid resource ID 0).
+  - **Not checked:** voices by gender in use. The open book was imported under 1.5.40, and what 1.5.42 prepared for it since 21:52 (with Voice 1.1.2) was not looked at.
+  - The phone now matches Android `develop`. `main` is 1.5.27.
+- 2026-11-24 10:50, **`wb-worktrees/.targets` is gone:** every frozen APK (`app-1.5.x-apk`), `app-1.5.42-screens`, `emulator-backup-1.5.35/data.tar` and the frozen native libraries. It was there at 09:57, the folder's last change is 10:29, and it is not in the Trash. Nothing in this session removed it. Whether to rebuild it is the owner's call.
