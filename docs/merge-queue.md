@@ -474,3 +474,17 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Panel:** "Read the Supertonic 3 licence" then "You accepted its use restrictions for 127.0.0.1." (F-P2's accepted wording, first seen on a screen).
   - **A routed story stays with its server:** the import's Cast ran on the server. In the first minute of narration, 26 passages were voiced there and none on the phone, with no errors. Deleting the book removed the server's copy 0.9 s later.
   - **Afterwards:** the test file, the UI dump and the adb tunnel were removed, and the server stopped. **The phone now runs 1.6.24**, still paired with 127.0.0.1.
+- 2026-11-24 23:15 – 2026-11-25 00:25, **remote-engine check 1 run again on the phone** (the owner's "Yes, run check 1"; A024 charging, 60 % to 100 %; screen woken, never unlocked, except the import, which ran while the phone was unlocked and idle). Out dir `work/merge-queue/remote-engine-check1b-2026-11-24`. Results in whisperbook-android `feature/remote-stages` VERIFICATION 1.6.26 and rune-whisperbook `design/remote-engine`.
+  - **Measured book:** "Chronicles of Amber" imported again from Downloads with the server stopped (no route), book `78b21893`, 2,390 pages, 46 s. `large-import-result.json` pointed at it for the run, and the original (`f54d0732…`) put back after.
+  - **Backups:** the owner's `bak-ab` (2026-11-23) was renamed aside and a fresh `bak-ab` (778 files) restored before each turn. After the run the fresh one was deleted and the owner's put back (7,096,808 kB, 107,360 files).
+  - **Turns (15 min each, `queue_ab.sh`):**
+
+    | Turn | Start skin | Audio per second of preparation | Cool waits |
+    |---|---|---|---|
+    | 1.6.24 | 31.2 °C | 1.25 | 1 (30 s) |
+    | 1.5.43 | 33.9 °C | 1.11 | 0 |
+    | 1.6.24 | 33.8 °C | 1.21 | 0 |
+
+  - **Audio:** byte-identical, 304/304 and 321/321. Peak memory 1.60–1.62 GB.
+  - **Check 1:** the audio passes, and there is no regression on 1.6.24: from the same temperature it was 9 % faster. The same build varies by more than 5 % between turns, so the literal 5 % bound is not resolvable this way.
+  - **The phone now runs 1.6.24**, paired with 127.0.0.1, with the re-imported Amber in its library.
