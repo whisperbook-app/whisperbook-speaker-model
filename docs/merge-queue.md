@@ -408,3 +408,6 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - Signed with the queue key `d296b24a`, versionCode 67. `app-debug.apk` `80d3c6e7…`, frozen in `.targets/app-1.5.43-apk/`.
   - **Not installed** on the phone or the emulator: the phone stays on 1.5.42 until the owner's go-ahead.
   - **Before any build:** check the worktree's `jniLibs` against the last verified APK. `android-develop`'s are still 1.5.27's.
+- 2026-11-24 10:10, **the owner's "ok merge it then install it":** Android **`develop` → 1.5.43 `b76168e`** (fast-forward from 1.5.41 `0744392`, 2 commits: 1.5.42's interface and 1.5.43's libraries; pushed). The `android-develop` worktree follows, and its `jniLibs` are now 1.5.43's (all 12 files checked against the APK), so a build there no longer picks up 1.5.27's libraries.
+  - `main` stays 1.5.27. N3: `feature/reader-ui` is inside `develop`.
+  - **Install pending:** the phone was not on adb (only `emulator-5554`; no wireless-debugging service found by mDNS).
