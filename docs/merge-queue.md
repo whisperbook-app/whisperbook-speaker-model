@@ -488,3 +488,8 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Audio:** byte-identical, 304/304 and 321/321. Peak memory 1.60–1.62 GB.
   - **Check 1:** the audio passes, and there is no regression on 1.6.24: from the same temperature it was 9 % faster. The same build varies by more than 5 % between turns, so the literal 5 % bound is not resolvable this way.
   - **The phone now runs 1.6.24**, paired with 127.0.0.1, with the re-imported Amber in its library.
+- 2026-11-25 00:45–01:10, **remote-engine check 3 (same voice)**. The phone was only read (`run-as cat` of the last check-1 turn's takes); nothing was installed or tapped. Out dir `work/merge-queue/remote-engine-check3-2026-11-25` (numbers and object hashes only, no book text). Results in rune-whisperbook `design/remote-engine`.
+  - **Method:** 20 passages of 60–300 characters that the phone had voiced itself (1.6.24, Voice 1.1.0) were each prepared and synthesized again by the Mac's Companion 0.2.5 (Voice 1.1.5). The host-check client sent the app's profile, and the server book was deleted after. Each pair was transcribed with `bench/voice-engines`' Whisper turbo.
+  - **Result:** 0 of 20 byte-identical, but every pair has exactly the same length. The waveforms correlate 0.56–0.93. The error against the text was identical passage by passage (median 0), and the words heard were identical in 18 of 20. The other two differ only in Whisper's padding or punctuation. **Check 3 passes by transcription.**
+  - **F-P1's cause confirmed:** the two render requests differ only in `text_normalization` (the phone's `enfr-reading-v1`) and the `realized_text_map` derived from it.
+  - The server was stopped afterwards. The book text copied to the Mac for the run was deleted.
