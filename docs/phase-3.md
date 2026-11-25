@@ -919,7 +919,7 @@ Each step is a checkpoint, reported with its tests.
 **Not measured:**
 - a second process starting from the kept kernels, through Cast;
 - energy and heat;
-- other Adreno GPUs;
+- other Adreno GPUs, and other vendors' GPUs (a LiteRT and MNN spike, measured on the Mac only: `docs/cross-vendor-gpu.md`);
 - the path inside the app;
 - loading from a GPU context binary instead of the DLC, which could cut the load time and its peak.
 
