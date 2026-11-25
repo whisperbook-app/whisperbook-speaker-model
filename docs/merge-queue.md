@@ -493,3 +493,11 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **Result:** 0 of 20 byte-identical, but every pair has exactly the same length. The waveforms correlate 0.56–0.93. The error against the text was identical passage by passage (median 0), and the words heard were identical in 18 of 20. The other two differ only in Whisper's padding or punctuation. **Check 3 passes by transcription.**
   - **F-P1's cause confirmed:** the two render requests differ only in `text_normalization` (the phone's `enfr-reading-v1`) and the `realized_text_map` derived from it.
   - The server was stopped afterwards. The book text copied to the Mac for the run was deleted.
+- 2026-11-25, **remote engine part 1 merged into `develop`** (the owner's "Yes, merge them"; the queue's rule: new work reaches `develop` fast-forward only, and `main` is decided together later). Every `develop` was pushed. The branches stay until their commits reach `main`.
+  - **whisperbook-conductor:** `develop` fast-forwarded `ea3bba8` → `2456f4e` (1.4.8, the unheld pinned model rule).
+  - **whisperbook-companion:** it had no `develop`. One was made from `main` (`8c7b5de`) and fast-forwarded to `49609f9` (0.2.5, the remote stages host).
+  - **rune-whisperbook:** `develop` fast-forwarded `9563853` → `aca1434` (design, plan, ADR 0020, rulings, results).
+  - **whisperbook-android:** `develop` (1.5.43 `b76168e`) had moved on, so it was merged into `feature/remote-stages` first. The merge is 1.6.27 `2171fbe`, with its verification entry in 1.6.28 `b74f268`. Then `develop` was fast-forwarded to `b74f268`.
+    - **Conflicts:** the version line; `SettingsScreen.kt`, where the library types moved to `LibraryScreen.kt`; and `ReaderHost.kt`, where `develop`'s screens keep the remote engine's route, offload note, server choice and companion panel.
+    - **Checks:** 381 JVM tests and lint 0 errors. On the emulator the remote suites pass (19, 12, 18, 3, 12), and the home, Settings, companion panel and library were seen on screen. APKs are frozen in `.targets/app-1.6.27-apk/` (`37fadcfb…`).
+    - **Not yet:** the merged build has not run on the owner's phone, which still has 1.6.24.
