@@ -276,6 +276,41 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
 - 15:15, **the owner passed 1.5.29/1.5.30 ("Yes, move develop"):** Android **`develop` → 1.5.30 `96033c9`** (fast-forward from 1.5.27 `6752056`, 2 commits, pushed). Its 267 unit tests passed at that commit just before.
   - Android `main` stays 1.5.27 until the owner's next develop→main review.
   - N3: `ui/settings-and-preparation` is now inside `develop`, so it can be deleted once it reaches `main`.
+- 15:50, **voices by gender built** (the owner's third question, as its own piece of work; a side session of this queue). One branch `feature/gendered-voices` in each of five repositories, from their `develop` (Voice from `release/1.1`, contracts from `main`), all pushed:
+  - **whisperbook-contracts** `62dc49e`: `cast.candidate_gender.v1`.
+    - cast_candidates version 2 gives each candidate a `gender` (female, male or unknown) and the book a `storyteller_gender`, from the book's own text only.
+    - voice_library version 2 gives each voice a `gender`.
+    - `protocol.md`, "Voices by gender", states the `voice.suggest` rule; 3,215 checks pass.
+  - **whisperbook-cast** 1.6.0 `f901562`: `cast.reconcile` emits version 2 under the feature. 132 tests pass.
+  - **whisperbook-voice** 1.1.3 `9eb613c` (on `release/1.1`): the storyteller takes the first voice of their gender, else preset 0 as before; women and men take voices of their own gender in turn. With no gender known, the output is 1.1.2's byte for byte. 70 tests pass.
+  - **whisperbook-conductor** 1.4.5 `1463008`: accepts both version-2 artifacts, a window book included. 314 tests pass.
+  - **whisperbook-android** 1.5.31 `74736f6` (code 55, on `develop` 1.5.30):
+    - The library states Supertonic 0–4 female and 5–9 male; Piper's voices are unknown.
+    - The app's own Cast is asked for genders; an import offloaded to a companion keeps version 1.
+    - The listener's own voice choices still win.
+    - 271 unit tests pass and lint is unchanged. APKs are in `.targets/app-1.5.31-apk/`.
+  - **Measured on the host** with Cast's and Voice's CLIs, on a copy of the Amber book (10 chapters; its text stayed in a scratch folder):
+    - **Before:** the storyteller had preset 0 (female). Random was on female presets in 3 of 6 chapters, and Flora on male ones in 3 of 4.
+    - **After:** the storyteller is `male`, on preset 5. The seven male leads are on M presets and Flora, Deirdre and Moire on F presets, in every chapter.
+    - On 87 LitBank excerpts, 3 storytellers are gendered, all male first-person narrators. No third-person excerpt gets one.
+  - **Not done:**
+    - The phone run: `bench/android/queue_ab.sh`, 1.5.30 against 1.5.31 at a chapter start on the Amber book, needs the owner's go-ahead.
+    - Nothing is merged.
+    - Books already prepared keep their voices.
+  - **Proposed follow-ups:**
+    - Measure Piper's two French voices and state their genders.
+    - Give a character one voice across chapters: whole-book mode binds each chapter's candidate separately.
+- 16:35, **voices by gender on the phone** (the owner's "Yes, run on phone"; 16:20–16:35; the queue's session was idle and no run was going):
+  - **Before**, read from the phone without changing it: the queue's measured copy of the Amber PDF (`ab1213a8`, 1.5.x). The storyteller is on preset 0, and each of 20 leads is on female presets in 30–62 % of their chapters, men and women alike.
+  - **A fresh import** under 1.5.31 (50 s, 201 chapters, ranker profile): `storyteller_gender` `male`, and all 20 leads with the right gender. Cast's reconcile took 3.06 s, gender pass included (3.2 s for 1.5.21's, without it).
+  - **The first preparation under 1.5.31 failed:** `Schema envelope mismatch`. The app referenced every artifact it writes as version 1, so the version-2 voice library got a version-1 reference. **Fixed in 1.5.32** `91bcfdf` (the version the JSON states; 272 unit tests).
+  - **Under 1.5.32**, two minutes of preparation pass (8 passages, 18.2 s of audio). The storyteller is on preset 5 (Hugo), the 12 male leads on M presets and the 8 female leads on F presets in every chapter, and the newest recordings use preset 5.
+  - **Afterwards:**
+    - The app's data was backed up before the run and put back after it (117,479 files, equal in names and sizes). 1.5.30 is reinstalled from the APK that was installed. The phone is as it was: the owner's current book and the measured book `ab1213a8`.
+    - At the owner's word ("you can delete the parsed books if we dont need them"), three import-measurement copies are **archived**: `611af07b`, `69e9157c`, `98cd11e4`. The app has no hard delete, so they can be restored from the shelf and their space is not freed.
+    - Kept: `ab1213a8` (used by `prep_rate.sh`) and `e09618f7` (an older 36-chapter import under the book's own name).
+    - The app's folder still holds the queue's older backups `bak-ab` and `bak-ch18`, about 7 GB each. They are not this session's, so they were left alone.
+  - APKs: `.targets/app-1.5.32-apk/`. Nothing is merged.
 - **Gendered voices** (side session, the owner's question 3): Cast 1.6.0 `f901562`, Voice 1.1.3 `9eb613c`, Conductor 1.4.5 `1463008`, contracts `62dc49e` and Android `91bcfdf` (1.5.32) are on `feature/gendered-voices` in each repo. All are pushed and none is merged.
   - Per that session's report, a fresh Amber import under 1.5.32 on the phone puts the male narrator on preset 5, and all 20 leads it checked are on presets of their gender. It found and fixed a bug in 1.5.31 on the phone.
   - The phone went back to 1.5.30 with its data restored, and three test copies of Amber were archived.
