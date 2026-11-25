@@ -21,7 +21,10 @@ import java.nio.ByteOrder
  * (/sdcard/Android/data/dev.chakib.wbxgpu/files, which adb can push to and pull from):
  *   model        the .tflite
  *   T            the bucket (1024, 1536 or 2048)
- *   list         a file with one scene folder per line (input_ids.raw int32 [1, T], key_bias.raw float32 [1, 1, 1, T])
+ *   ids, bias    the bucket's scenes packed in order: n x T int32 input_ids and n x T float32 key_bias, little-endian
+ *   prepare      instead of running: create these comma-separated folders, then return. Folders `adb push` creates
+ *                belong to shell, and the app's native code cannot open files in them (measured on Android 17:
+ *                LiteRT "Could not open"), so the script has the app create them first
  *   out          the output folder: scene k's `hidden` [1, T, 768] as float32 in <out>/Result_<k>/hidden.raw
  *   accelerator  gpu | cpu
  *   precision    fp16 | fp32 | fp16acc32 (GPU: FP16, FP32, FP16_WITH_FP32_ACCUM)
@@ -43,9 +46,14 @@ class XgpuBench {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val args = InstrumentationRegistry.getArguments()
         val root = requireNotNull(instrumentation.targetContext.getExternalFilesDir(null))
+        args.getString("prepare")?.let { dirs ->
+            dirs.split(",").forEach { File(root, it).mkdirs() }
+            return
+        }
         val model = File(root, requireNotNull(args.getString("model")) { "-e model is required" })
         val t = requireNotNull(args.getString("T")) { "-e T is required" }.toInt()
-        val scenes = File(root, requireNotNull(args.getString("list"))).readLines().filter { it.isNotBlank() }
+        val idsAll = File(root, requireNotNull(args.getString("ids"))).readBytes()
+        val biasAll = File(root, requireNotNull(args.getString("bias"))).readBytes()
         val out = File(root, requireNotNull(args.getString("out"))).apply { mkdirs() }
         val accelerator = args.getString("accelerator", "gpu")
         val precision = args.getString("precision", "fp16")
@@ -92,10 +100,11 @@ class XgpuBench {
         val ids = IntArray(t)
         val bias = FloatArray(t)
         val times = ArrayList<Double>()
-        scenes.forEachIndexed { k, scene ->
-            val dir = File(root, scene)
-            readLe(File(dir, "input_ids.raw"), 4 * t).asIntBuffer().get(ids)
-            readLe(File(dir, "key_bias.raw"), 4 * t).asFloatBuffer().get(bias)
+        val n = idsAll.size / (4 * t)
+        check(idsAll.size == n * 4 * t && biasAll.size == idsAll.size) { "packed inputs are not n x $t" }
+        for (k in 0 until n) {
+            ByteBuffer.wrap(idsAll, k * 4 * t, 4 * t).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(ids)
+            ByteBuffer.wrap(biasAll, k * 4 * t, 4 * t).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(bias)
             inputs[0].writeInt(ids)  // args_0: input_ids, args_1: key_bias (the converter's signature order)
             inputs[1].writeFloat(bias)
             t0 = System.nanoTime()
@@ -114,12 +123,6 @@ class XgpuBench {
             .put("fallback", if (fallback) "cpu" else "none")
         instrumentation.sendStatus(0, Bundle().apply { putString("xgpu_result", "XGPU_RESULT $result") })
         compiled.close()
-    }
-
-    private fun readLe(f: File, n: Int): ByteBuffer {
-        val b = f.readBytes()
-        check(b.size == n) { "$f has ${b.size} bytes, expected $n" }
-        return ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
     }
 
     private fun vmHwmKb(): Long =

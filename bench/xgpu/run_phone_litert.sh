@@ -56,8 +56,9 @@ IN=$ROOT/work/gpu/in
 TAG=litert-$FILE-$PREC-$BACKEND$([ "$FALLBACK" = cpu ] && echo -cpufallback || true)-phone
 OUT=$ROOT/work/xgpu/out/$TAG
 mkdir -p "$OUT"
-a shell "mkdir -p $FILES/tflite $FILES/in $FILES/out $FILES/cache"
-for d in "$IN"/s*; do [ -d "$d" ] && a push --sync "$d" "$FILES/in/" >/dev/null; done
+RUNNER=$PKG.test/androidx.test.runner.AndroidJUnitRunner
+# the app creates its folders: native code cannot open files in folders that adb push creates (owned by shell)
+a shell am instrument -w -e class $PKG.XgpuBench -e prepare tflite,in,out,cache $RUNNER >/dev/null
 {
   echo "device: $(a shell getprop ro.product.model), soc $(a shell getprop ro.soc.model), gpu $(a shell getprop ro.hardware.egl), android $(a shell getprop ro.build.version.release)"
   echo "LiteRT 2.3.0, file $FILE, $ACCEL, precision $PREC, backend $BACKEND, fallback $FALLBACK"
@@ -67,20 +68,28 @@ for T in ${@:-1024 1536 2048}; do
   SIG=""
   case "$FILE" in all_*) name=encoder_$FILE.tflite; SIG="-e signature T$T" ;; esac
   a push --sync "$ROOT/work/xgpu/litert/$name" "$FILES/tflite/" >/dev/null
-  python3 -c "import json,sys; print('\n'.join('in/' + f[:-4] for f in json.load(open(sys.argv[1]))['$T']))" \
-    "$IN/order.json" > "$OUT/list_T$T.txt"
-  a push "$OUT/list_T$T.txt" "$FILES/list_T$T.txt" >/dev/null
+  # the bucket's scenes packed in order.json's order (n x T int32 ids, n x T float32 bias): two pushes, not 2n
+  python3 - "$IN" "$T" "$OUT" <<'PY'
+import json, sys
+from pathlib import Path
+src, T, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
+files = json.loads((src / "order.json").read_text())[T]
+for name, part in (("input_ids", "ids"), ("key_bias", "bias")):
+    (out / f"T{T}_{part}.raw").write_bytes(b"".join((src / f[:-4] / f"{name}.raw").read_bytes() for f in files))
+print(len(files), "scenes packed")
+PY
+  a push "$OUT/T${T}_ids.raw" "$OUT/T${T}_bias.raw" "$FILES/in/" >/dev/null
   a shell "rm -rf $FILES/out/T$T"
-  echo "== T$T: $(wc -l < "$OUT/list_T$T.txt" | tr -d ' ') scenes; thermal before: $(a shell dumpsys thermalservice | grep -m1 'Thermal Status')" >> "$OUT/log.txt"
+  echo "== T$T: $(python3 -c "import json; print(len(json.load(open('$IN/order.json'))['$T']))") scenes; thermal before: $(a shell dumpsys thermalservice | grep -m1 'Thermal Status')" >> "$OUT/log.txt"
   a logcat -c
-  a shell am instrument -w -r -e class $PKG.XgpuBench -e model tflite/$name -e T "$T" -e list "list_T$T.txt" \
+  a shell am instrument -w -r -e class $PKG.XgpuBench -e model tflite/$name -e T "$T" -e ids "in/T${T}_ids.raw" -e bias "in/T${T}_bias.raw" \
     -e out "out/T$T" -e accelerator $ACCEL -e precision "$([ $ACCEL = cpu ] && echo fp32 || echo "$PREC")" \
     -e backend "$([ $ACCEL = cpu ] && echo opencl || echo "$BACKEND")" -e fallback $FALLBACK -e cache cache $SIG \
-    $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/T${T}_instrument.txt" 2>&1 || true
+    $RUNNER > "$OUT/T${T}_instrument.txt" 2>&1 || true
   echo "thermal after: $(a shell dumpsys thermalservice | grep -m1 'Thermal Status')" >> "$OUT/log.txt"
   grep -o "XGPU_RESULT.*" "$OUT/T${T}_instrument.txt" >> "$OUT/log.txt" \
     || { echo "T$T failed:" >&2; grep -i -E "exception|error|fail" "$OUT/T${T}_instrument.txt" | head -10 >&2; FAILED=1; }
-  a logcat -d | grep -E "operations will run|not supported by GPU|^E .*(GPU|OpenCL|LiteRt)|: [A-Z_]+: " | head -40 \
+  a logcat -d | grep -E "operations will run|not supported by GPU| (E|W) (litert|tflite) |delegate|ml_drift|OpenCL" | head -40 \
     > "$OUT/T${T}_placement.txt" || true
   cat "$OUT/T${T}_placement.txt" | head -8
   [ "${FAILED:-0}" = 1 ] && exit 1
