@@ -53,7 +53,7 @@ a install -r -t "$APP/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
 a install -r -t "$APP/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" >/dev/null
 FILES=/sdcard/Android/data/$PKG/files
 IN=$ROOT/work/gpu/in
-TAG=litert-$FILE-$PREC-$BACKEND$([ "$FALLBACK" = cpu ] && echo -cpufallback)-phone
+TAG=litert-$FILE-$PREC-$BACKEND$([ "$FALLBACK" = cpu ] && echo -cpufallback || true)-phone
 OUT=$ROOT/work/xgpu/out/$TAG
 mkdir -p "$OUT"
 a shell "mkdir -p $FILES/tflite $FILES/in $FILES/out $FILES/cache"
