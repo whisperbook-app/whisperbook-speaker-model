@@ -506,3 +506,10 @@ Pass mark for every run, from phase 4's check: at least 1.5 s of audio per secon
   - **`develop`'s screens with the remote engine:** the Settings tabs, "Offline models", "Companion server", and the companion panel with the accepted licence line. With the switch on, the "Next import: … on 127.0.0.1" line also shows.
   - **A routed story stays with its server:** the import's Cast ran on the server. In the first minute of narration, 19 passages were voiced there and none on the phone, with no errors. Deleting the book removed the server's copy 3.3 s later.
   - **Afterwards:** the test file and tunnel were removed and the server stopped. The owner also deleted the re-imported Amber (`78b21893`). **The phone now runs 1.6.27**, the code on `develop`, still paired with 127.0.0.1.
+- 2026-11-25, **remote engine part 1 moved from `develop` to `main`** (the owner's "Move to main now", after the merged 1.6.27 passed on the phone). Every move was a fast-forward of `main` on `origin` to `develop`, with no merge commits:
+  - whisperbook-conductor `f3d0bac` → `2456f4e` (+5, Conductor 1.4.8)
+  - whisperbook-companion `8c7b5de` → `49609f9` (+19, Companion 0.2.5)
+  - rune-whisperbook `2364083` → `aca1434` (+21, the remote-engine design, plan, ADR 0020, rulings and results)
+  - whisperbook-android `6752056` → `c0c847f` (+42: app 1.6.29, the code of 1.6.27, which also brings `develop`'s 1.5.42/1.5.43 screens to `main`)
+  - **The main checkouts were not written.** Their local `main` is behind `origin/main` until the owner runs `git pull --ff-only` there. rune-whisperbook's main checkout holds the owner's uncommitted files, which were left untouched.
+  - The feature branches (`feature/remote-stages` in Android and Companion, `feature/unheld-model-assets`, `design/remote-engine`) are now fully on `main`, so under the queue's rule they can be deleted. They are kept until the owner says so.
