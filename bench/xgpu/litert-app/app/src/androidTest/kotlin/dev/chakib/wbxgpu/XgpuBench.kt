@@ -30,6 +30,7 @@ import java.nio.ByteOrder
  *                op-coverage check) | cpu (Options(GPU, CPU): unsupported ops run on XNNPACK)
  *   cache        a folder for the GPU's compiled programs (serializeProgramCache), so a second process skips the build
  *   threads      XNNPACK threads (cpu, and the CPU fallback), default 4
+ *   signature    the signature to run (the packed file, bench/xgpu/litert.py pack: T1024, T1536, T2048); default: the first
  *
  * One timed inference is `run` plus reading the output (on the GPU `run` only enqueues). The result is the
  * instrumentation status `xgpu_result` (JSON: create_ms, first_ms, median_ms, min_ms, scenes, vm_hwm_kb).
@@ -52,6 +53,7 @@ class XgpuBench {
         val fallback = args.getString("fallback", "none") == "cpu"
         val cache = args.getString("cache")?.let { File(root, it).apply { mkdirs() } }
         val threads = args.getString("threads", "4").toInt()
+        val signature = args.getString("signature")
 
         val options = when (accelerator) {
             "cpu" -> CompiledModel.Options(Accelerator.CPU).apply {
@@ -85,8 +87,8 @@ class XgpuBench {
         var t0 = System.nanoTime()
         val compiled = CompiledModel.create(model.absolutePath, options, env)
         val createMs = (System.nanoTime() - t0) / 1e6
-        val inputs = compiled.createInputBuffers()
-        val outputs = compiled.createOutputBuffers()
+        val inputs = if (signature != null) compiled.createInputBuffers(signature) else compiled.createInputBuffers()
+        val outputs = if (signature != null) compiled.createOutputBuffers(signature) else compiled.createOutputBuffers()
         val ids = IntArray(t)
         val bias = FloatArray(t)
         val times = ArrayList<Double>()
@@ -97,7 +99,7 @@ class XgpuBench {
             inputs[0].writeInt(ids)  // args_0: input_ids, args_1: key_bias (the converter's signature order)
             inputs[1].writeFloat(bias)
             t0 = System.nanoTime()
-            compiled.run(inputs, outputs)
+            if (signature != null) compiled.run(inputs, outputs, signature) else compiled.run(inputs, outputs)
             val h = outputs[0].readFloat()
             times += (System.nanoTime() - t0) / 1e6
             val bytes = ByteBuffer.allocate(4 * h.size).order(ByteOrder.LITTLE_ENDIAN)

@@ -6,6 +6,7 @@
 #   bench/xgpu/run_phone_litert.sh build                       # builds the runner app, offline (cached Gradle deps)
 #   bench/xgpu/run_phone_litert.sh <serial> <file> <precision> [backend] [fallback] [T ...]
 #       file:      fp32_lnsafe (default choice: the only file the Mac's Metal GPU ran whole) | fp32 | fp16w | fp16w_lnsafe
+#                  | all_fp32_lnsafe (bench/xgpu/litert.py pack: one file, three signatures sharing the weights)
 #       precision: fp16 | fp32 | fp16acc32 | cpu   (cpu: XNNPACK, 4 threads)
 #       backend:   opencl (default) | opengl | auto
 #       fallback:  none (default; any op the GPU refuses fails the run: the op-coverage check) | cpu
@@ -37,7 +38,7 @@ PKG=dev.chakib.wbxgpu
 a() { "$ADB" -s "$SERIAL" "$@"; }
 a get-state >/dev/null
 if [ "${1:-}" = --clean ]; then a uninstall $PKG.test >/dev/null 2>&1 || true; a uninstall $PKG; exit 0; fi
-case "$FILE" in fp32_lnsafe|fp32|fp16w|fp16w_lnsafe) ;; *) echo "file: fp32_lnsafe, fp32, fp16w or fp16w_lnsafe" >&2; exit 2 ;; esac
+case "$FILE" in fp32_lnsafe|fp32|fp16w|fp16w_lnsafe|all_fp32_lnsafe) ;; *) echo "file: fp32_lnsafe, fp32, fp16w, fp16w_lnsafe or all_fp32_lnsafe" >&2; exit 2 ;; esac
 PREC=$1
 shift
 case "$PREC" in fp16|fp32|fp16acc32|cpu) ;; *) echo "precision: fp16, fp32, fp16acc32 or cpu" >&2; exit 2 ;; esac
@@ -63,6 +64,8 @@ for d in "$IN"/s*; do [ -d "$d" ] && a push --sync "$d" "$FILES/in/" >/dev/null;
 } > "$OUT/log.txt"
 for T in ${@:-1024 1536 2048}; do
   name=encoder_T${T}_$FILE.tflite
+  SIG=""
+  case "$FILE" in all_*) name=encoder_$FILE.tflite; SIG="-e signature T$T" ;; esac
   a push --sync "$ROOT/work/xgpu/litert/$name" "$FILES/tflite/" >/dev/null
   python3 -c "import json,sys; print('\n'.join('in/' + f[:-4] for f in json.load(open(sys.argv[1]))['$T']))" \
     "$IN/order.json" > "$OUT/list_T$T.txt"
@@ -72,7 +75,7 @@ for T in ${@:-1024 1536 2048}; do
   a logcat -c
   a shell am instrument -w -r -e class $PKG.XgpuBench -e model tflite/$name -e T "$T" -e list "list_T$T.txt" \
     -e out "out/T$T" -e accelerator $ACCEL -e precision "$([ $ACCEL = cpu ] && echo fp32 || echo "$PREC")" \
-    -e backend "$([ $ACCEL = cpu ] && echo opencl || echo "$BACKEND")" -e fallback $FALLBACK -e cache cache \
+    -e backend "$([ $ACCEL = cpu ] && echo opencl || echo "$BACKEND")" -e fallback $FALLBACK -e cache cache $SIG \
     $PKG.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/T${T}_instrument.txt" 2>&1 || true
   echo "thermal after: $(a shell dumpsys thermalservice | grep -m1 'Thermal Status')" >> "$OUT/log.txt"
   grep -o "XGPU_RESULT.*" "$OUT/T${T}_instrument.txt" >> "$OUT/log.txt" \

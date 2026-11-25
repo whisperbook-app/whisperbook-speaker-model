@@ -3,6 +3,7 @@
     L=<litert-torch venv>/bin/python    # zimage-phone/convert/litert/.venv: litert-torch 0.10.0, ai-edge-litert 2.3.0
     .venv/bin/python bench/xgpu/litert.py dump          # this repo's venv: the reference's tensors + fp32 ONNX outputs
     $L bench/xgpu/litert.py export                      # work/xgpu/litert/encoder_T<T>_{fp32,fp16w}.tflite
+    $L bench/xgpu/litert.py pack --precision fp32 --variant lnsafe   # one file, three signatures, shared weights
     $L bench/xgpu/litert.py analyze                     # op list + LiteRT's GPU compatibility analyzer, per file
     $L bench/xgpu/litert.py run --precision fp16w --accel cpu      # 757 check scenes -> work/xgpu/out/litert-fp16w-cpu/
     $L bench/xgpu/litert.py run --precision fp16w --accel gpu      # the Mac's GPU (Metal), fp16 compute
@@ -192,6 +193,25 @@ def export(a):
             log_path.write_text(json.dumps(log, indent=1) + "\n")
 
 
+def pack(a):
+    """One .tflite holding the three buckets as signatures T1024, T1536 and T2048, which share the weights (630 MB at
+    fp32, against 1.8 GB for three files; measured with lnsafe). What a Cast pack would ship."""
+    import torch
+    import litert_torch
+
+    order = json.loads((IN / "order.json").read_text())
+    conv = None
+    for T in BUCKETS:
+        ids, bias = first_scene(order, T)
+        args = (torch.from_numpy(ids), torch.from_numpy(bias))
+        enc = plain_encoder(T, a.variant)
+        conv = litert_torch.signature(f"T{T}", enc, args) if conv is None else conv.signature(f"T{T}", enc, args)
+    out = WORK / "litert" / f"encoder_all_{a.precision}{'' if a.variant == 'plain' else '_' + a.variant}.tflite"
+    from litert_torch.generative.quantize import quant_recipes
+    conv.convert(quant_config=quant_recipes.full_fp16_recipe() if a.precision == "fp16w" else None).export(str(out))
+    print(f"{out}: {out.stat().st_size / 1e6:.1f} MB")
+
+
 def analyze(a):
     """Every op of each file, and LiteRT's model analyzer with its GPU compatibility check (the GPU delegate's rules)."""
     from collections import Counter
@@ -272,7 +292,7 @@ def run(a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("command", choices=["dump", "export", "analyze", "run"])
+    ap.add_argument("command", choices=["dump", "export", "pack", "analyze", "run"])
     ap.add_argument("--buckets", type=int, nargs="+", default=list(BUCKETS))
     ap.add_argument("--precisions", nargs="+", default=["fp32", "fp16w"])
     ap.add_argument("--precision", default="fp16w")
@@ -283,7 +303,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--tag")
     a = ap.parse_args()
-    {"dump": dump, "export": export, "analyze": analyze, "run": run}[a.command](a)
+    {"dump": dump, "export": export, "pack": pack, "analyze": analyze, "run": run}[a.command](a)
 
 
 if __name__ == "__main__":
