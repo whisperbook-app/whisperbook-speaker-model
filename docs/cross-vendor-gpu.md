@@ -2,7 +2,7 @@
 
 **The question.** Cast's GPU path (`docs/phase-3.md`, "The GPU path in Cast") runs v3's encoder on Qualcomm's Adreno through QNN. Phones with a Tensor, Exynos or MediaTek chip (Mali, Xclipse or PowerVR GPUs) get only the CPU path. Can one published model file cover those GPUs through LiteRT (GPU accelerator: OpenCL, OpenGL) or MNN (OpenCL, Vulkan)? A Benchmark feature (rune-whisperbook, `design/benchmark`) will collect "faster model" requests from such phones; this spike decides whether a cross-vendor pack is worth building.
 
-**Scope.** Everything here ran on the Mac (Apple M5). Nothing ran on a phone: the phone benchmarks are prepared, and running them on the owner's phone waits for the owner. Each statement is marked **measured**, **proposed** or **unknown**.
+**Scope.** The conversions and every MNN result ran on the Mac (Apple M5). LiteRT also ran on the owner's phone (Nothing Phone (3), SM8735, Adreno; owner: "Yes, run it", 2026-11-25), which shows Android's OpenCL accelerator but not a Mali, Xclipse or PowerVR GPU. MNN's phone run is prepared, not run. Each statement is marked **measured**, **proposed** or **unknown**.
 
 **Inputs and scoring** are the GPU route's own (`docs/phase-3.md`, "The GPU route"):
 - The graph is Cast's GPU pack graph: v3's static encoder per bucket (1,024 / 1,536 / 2,048 tokens), without its final norm, so it outputs the residual stream that the heads take (`bench/gpu/gpu.py residual`).
@@ -15,16 +15,19 @@
 | | **LiteRT 2.3.0** | **MNN 3.6.1** | **ONNX Runtime NNAPI** (the app's ORT 1.28.2) |
 |---|---|---|---|
 | Converts | **Yes** (measured). LiteRT Torch, from PyTorch, in seconds | **Yes** (measured). `MNNConvert -f ONNX` from Cast's ONNX, in seconds | Needs no conversion: it reads the same ONNX file |
-| GPU op coverage | **Every op on the Mac's GPU** (LiteRT's Metal accelerator; Android uses its OpenCL/OpenGL one, `libLiteRtClGlAccelerator.so`), after two graph changes (measured). Android's OpenCL: unknown | **Every op has an OpenCL creator**, and every op but one shape op has a Vulkan one (read from the source, not run). Its GPU on a phone: unknown | **No:** NNAPI has no LayerNormalization (44 nodes) and no Erf (22), so every layer splits between NNAPI and the CPU (ORT's docs) |
-| Answers vs the CPU path (Mac) | GPU fp16: **99.51%** pooled (bar 99%), threshold 0.979, cast-eval 45 right (bar 45). GPU fp32: 100%. CPU, fp16 weights: 99.97% | CPU, fp16 weights, fp32 compute: **99.96%**. CPU, fp16 compute (a stand-in for the GPU's fp16): **99.86%**. Both at threshold 0.977, cast-eval 51 right | not measured |
+| GPU op coverage | **Every op on the Mac's GPU** (LiteRT's Metal accelerator; Android uses its OpenCL/OpenGL one, `libLiteRtClGlAccelerator.so`), after two graph changes (measured). **On the phone's Adreno, OpenCL took 1,742 of 1,742 nodes in one partition** (measured). Mali, Xclipse: unknown | **Every op has an OpenCL creator**, and every op but one shape op has a Vulkan one (read from the source, not run). Its GPU on a phone: unknown | **No:** NNAPI has no LayerNormalization (44 nodes) and no Erf (22), so every layer splits between NNAPI and the CPU (ORT's docs) |
+| Answers vs the CPU path | **Phone GPU, fp16 storage with fp32 accumulation: 99.89% pooled, threshold 0.977, cast-eval 49 right: items 2–5 pass.** Phone GPU, fp16: 99.46%, but the threshold moves to 0.981 and cast-eval gets 41 right (bar 45): item 4 fails. Mac GPU fp16: 99.51% pooled (bar 99%), threshold 0.979, cast-eval 45 right (bar 45). GPU fp32: 100%. CPU, fp16 weights: 99.97% | CPU, fp16 weights, fp32 compute: **99.96%**. CPU, fp16 compute (a stand-in for the GPU's fp16): **99.86%**. Both at threshold 0.977, cast-eval 51 right | not measured |
+| Speed on the phone (encoder, per scene, 1,024 / 1,536 / 2,048) | fp16 with fp32 accumulation: 312 / 562 / 758 ms; fp16: 196 / 342 / 518 ms. QNN's GPU path: 302 / 548 / 898 ms; the NPU: 159 / 287 / 570 ms | not run | not run |
 | Pack | one 630 MB file (fp32, three signatures sharing the weights) | three files of 301–308 MB (fp16 weights) | the CPU pack's ONNX |
 | Runtime in the app | `libLiteRt.so` 5.6 MB, `libLiteRtClGlAccelerator.so` 3.3 MB, `liblitert_jni.so` 0.5 MB; Apache-2.0 (Maven POMs) | `libMNN.so` 6.3 MB with OpenCL and Vulkan; Apache-2.0 (source `LICENSE.txt`) | already shipped |
 
 **Proposed reading:**
-- **LiteRT is the candidate worth a phone run.** Its GPU accelerator took the whole encoder on the Mac, and its fp16 answers pass items 4 and 5 of phase 2's margin, item 4 exactly on the bar. Whether Android's OpenCL accelerator takes the same graph, and gives the same answers, is the open question the prepared phone run answers.
-- **MNN is the second phone run.** It converts and has the creators, but nothing shows its GPU behaviour yet: pymnn on macOS has no OpenCL, and its Metal backend failed to compile a shader. Only the phone run can show it. On the Mac's CPU its fp16 compute keeps the answers (99.86%) without the LayerNorm rewrite, because MNN fuses LayerNorm into one op; whether its OpenCL kernels do the same is unknown.
+- **LiteRT works on an Android GPU.** Android's OpenCL accelerator took every node of the encoder on the owner's Adreno. With fp16 storage and fp32 accumulation it keeps the CPU path's answers and threshold, and items 2–5 of phase 2's margin pass, at about the QNN GPU path's speed. That is one published, permissive file and runtime, no Qualcomm library.
+- **Plain fp16 is faster but not good enough:** 1.5–1.7 times faster than the QNN GPU path, but the threshold moves and item 4 fails, as on the NPU's first builds.
+- **What is still open is the other vendors.** ML Drift compiles its own kernels per GPU, and fp16 numerics differ between GPU families. Whether a Mali or Xclipse GPU takes every node and keeps the answers is unknown until one is measured.
+- **MNN is the fallback, if LiteRT fails on another vendor's GPU.** It converts and has the creators, but nothing shows its GPU behaviour yet: pymnn on macOS has no OpenCL, and its Metal backend failed to compile a shader. Only the phone run can show it. On the Mac's CPU its fp16 compute keeps the answers (99.86%) without the LayerNorm rewrite, because MNN fuses LayerNorm into one op; whether its OpenCL kernels do the same is unknown.
 - **NNAPI is not a route:** our graph's LayerNorm and GELU are not NNAPI ops, and Android 15 deprecates NNAPI (Android's documentation; not checked here).
-- **Both need a non-Qualcomm phone to settle the question.** The owner's phone is Adreno: it can show whether each runtime takes the whole graph on an OpenCL GPU, but not Mali's or Xclipse's numbers.
+- **A non-Qualcomm phone settles the question** for both runtimes. The owner's phone is Adreno, so it shows that the graph runs whole on Android's OpenCL, but not Mali's or Xclipse's numbers.
 
 ## LiteRT
 
@@ -57,6 +60,38 @@
 - Against phase 2's margin, the Metal fp16 run passes items 2 and 3 (coverage at most 1.1 points below the CPU path) and item 5 (99.51% against 99%). It meets item 4 exactly on its bar: 45 right of the 45 needed, against 50 for the CPU path.
 - Metal's times are the Mac's, not a phone's. They are given only to show the GPU did the work.
 - The result files are `eval/results/agree-v3-xgpu-litert-*.json` and `eval/results/phase1-v3-xgpu-litert-*.json`.
+
+## LiteRT on the phone (measured, 2026-11-25)
+
+**Setup:**
+- The phone: Nothing Phone (3), SM8735, Adreno, Android 17, charging, thermal status 0 at the start.
+- The file: the one-file pack (`all_fp32_lnsafe`, 630 MB, three signatures).
+- The runner: LiteRT 2.3.0's OpenCL accelerator, GPU only (no CPU fallback), all 757 check scenes (`bench/xgpu/run_phone_litert.sh`).
+- The heads ran on the Mac in fp32, as for every GPU run.
+
+**Placement:**
+- logcat: "Replacing 1742 out of 1742 node(s) with delegate (LITERT_CL) node, yielding 1 partitions", for each of the three signatures.
+- No op fell back, in either precision.
+
+| Precision | Agreement with the CPU path (pooled) | Largest probability difference | Threshold | Precision / coverage (P&P, Hard Times, Oliver Twist) | cast-eval 6 + 9 | Encoder per scene (1,024 / 1,536 / 2,048) | Load (create) |
+|---|---|---|---|---|---|---|---|
+| **fp16 storage, fp32 accumulation** (`FP16_WITH_FP32_ACCUM`) | **99.89%** | 0.072 | **0.977** | 0.986/0.317, 0.990/0.340, 0.988/0.284 | **49 right, 0 wrong** | 312 / 562 / 758 ms | 20.3 s, then 9.9 and 5.8 s |
+| fp16 | 99.46% | 0.25 | 0.981 | 0.986/0.296, 0.990/0.326, 0.988/0.273 | 41 right, 0 wrong | 196 / 342 / 518 ms | 8.5 s, then 4.3 and 4.8 s |
+| *QNN GPU path, fp16 (phase 3, same phone)* | 99.96% | 0.11 | 0.977 | the CPU path's | 50 right, 0 wrong | 302 / 548 / 898 ms | 6.5–9.2 s for the three graphs |
+
+**Reading the table:**
+- **Against phase 2's margin, fp32 accumulation passes items 2–5** at the CPU path's own threshold: coverage is within 0.1 point and cast-eval is 49 right.
+- **Plain fp16 fails item 4:** 41 right where 45 are needed. It passes items 2, 3 (coverage 1.1–2.1 points below) and 5.
+- **Time** is `run` plus reading the output back into Java (6 MB per scene at 2,048 tokens). Kernel builds are part of "create". LiteRT kept the compiled programs (`serializeProgramCache`): its log reads "Initializing OpenCL-based API from serialized data".
+- **Memory:** the test process's VmHWM was 3.0–3.4 GB. It holds the bucket's inputs and outputs as Java arrays and LiteRT's copy of the model, so it is not what a Cast bridge would use. Not measured: a bridge's peak.
+- **Heat:** thermal status went from 0 to 3 during fp32 accumulation's 1,536-token bucket (522 scenes back to back, about 5 minutes), right after the fp16 run. It went from 0 to 1 during fp16's. Nothing paced the runs.
+
+**Unknown:**
+- the OpenGL backend;
+- fp16 weights on Android;
+- energy;
+- a cold first load with no kept programs, through a Cast bridge;
+- any non-Adreno GPU.
 
 ## MNN
 
@@ -98,20 +133,21 @@
 
 **Proposed:** not a route for this model. Rewriting LayerNorm into basic ops and GELU into its tanh form would change the arithmetic and still leave the device choice to each phone maker's driver. Android 15 deprecates NNAPI (Android's documentation; not re-checked here).
 
-## The phone benchmarks (prepared, not run)
+## The phone benchmarks
 
-Running them on the owner's phone needs the owner's go-ahead. Both scripts use `adb -s <serial>` only, build offline from what is already on this Mac, and write outputs that `bench/gpu/gpu.py collect --residual` reads.
+LiteRT's ran on the owner's phone (above); MNN's is prepared, not run. Running on the owner's phone needs the owner's go-ahead. Both scripts use `adb -s <serial>` only, build offline from what is already on this Mac, and write outputs that `bench/gpu/gpu.py collect --residual` reads.
 
 **LiteRT:** an app with no activity and no INTERNET permission (`bench/xgpu/litert-app`, after zimage-phone's), whose instrumentation test runs the `.tflite` with LiteRT 2.3.0's `CompiledModel`. It is an app because the GPU accelerator needs the vendor OpenCL library, which only an app can declare.
 ```bash
 sh bench/xgpu/run_phone_litert.sh build
 ```
 ```bash
-sh bench/xgpu/run_phone_litert.sh <serial> fp32_lnsafe fp16 opencl none
+sh bench/xgpu/run_phone_litert.sh <serial> all_fp32_lnsafe fp16acc32 opencl none
 ```
 - GPU only by default (`none`): any op the accelerator refuses fails the run, which is the op-coverage check. `cpu` lets refused ops run on XNNPACK, and logcat's "N operations will run on the GPU" line is kept.
 - Precisions: `fp16`, `fp32`, and `fp16acc32` (`FP16_WITH_FP32_ACCUM`, which Android's API offers and the Mac's Python API does not). Backends: `opencl`, `opengl`, `auto`.
 - `all_fp32_lnsafe` runs the one-file pack, signature by signature.
+- Measured on the first try: native code cannot open files in folders that `adb push` creates under the app's external folder (they belong to `shell`; LiteRT logs "Could not open"). So the app creates its folders first, and each bucket's scenes go up as two packed files.
 
 **MNN:** `mnn_runner` (`bench/xgpu/mnn_runner.cpp`), built with the NDK against zimage-phone's Android `libMNN.so` (OpenCL, Vulkan, fallback logging).
 ```bash
@@ -122,11 +158,9 @@ sh bench/xgpu/run_phone_mnn.sh <serial> opencl normal fp16w
 ```
 - MNN's `normal` precision is fp16 compute on OpenCL and `high` is fp32. OpenCL's built kernels are kept (`--cache`), so a second run shows the load without the build.
 
-**Proposed order, on the owner's phone (Nothing Phone (3), SM8735, an Adreno GPU):**
-1. LiteRT `fp32_lnsafe fp16 opencl none`. Does Android's OpenCL accelerator take every op?
-2. If it does, collect and score it like the Mac runs, and compare with the QNN GPU path on the same phone.
-3. MNN `opencl normal fp16w`. Does any op fall back, and are the answers kept?
-4. Then on a Mali, Xclipse or PowerVR phone, which the owner does not have. The Benchmark feature's requests could recruit one.
+**Proposed next runs:**
+1. LiteRT `fp16acc32` on a Mali, Xclipse or PowerVR phone, which the owner does not have. The Benchmark feature's requests could recruit one. This is the run that answers the cross-vendor question.
+2. MNN `opencl normal fp16w` on the owner's phone, only if LiteRT fails on another vendor's GPU: LiteRT already covers the Adreno.
 
 ## What a Cast path would need (proposed)
 
@@ -134,17 +168,17 @@ sh bench/xgpu/run_phone_mnn.sh <serial> opencl normal fp16w
   - LiteRT has a C API in `libLiteRt.so` (measured: it exports `LiteRtCreateEnvironment`, `LiteRtCreateModelFromFile`, `LiteRtCreateCompiledModel` and `LiteRtRunCompiledModel`);
   - MNN's API is C++ (Module), so a C shim is needed.
 - **The pack:**
-  - LiteRT: one 630 MB `.tflite` (fp32, `lnsafe`), the same weights as the CPU pack, so the CPU path's threshold applies unless the phone moves it (Metal moved it to 0.979). fp16 weights would halve it, if Android's accelerator takes them (unknown).
+  - LiteRT: one 630 MB `.tflite` (fp32 weights, `lnsafe`), run with fp16 storage and fp32 accumulation. On the Adreno that keeps the CPU path's threshold, 0.977 (measured). fp16 weights would halve the file, if Android's accelerator takes them (unknown).
   - MNN: three fp16-weight files (about 915 MB together). Whether MNN can share weights between buckets is unknown.
 - **Libraries in the app:** about 9.4 MB for LiteRT or 6.3 MB for MNN, Apache-2.0 either way. That is permissive, unlike QAIRT.
 - **A per-phone check:** the first load compiles GPU programs (LiteRT can serialise them; MNN keeps a cache file). A device the accelerator refuses must fall back to the CPU path with Cast's usual `unsupported` code.
-- **Quality on each GPU family:** fp16 numerics differ between Metal, Adreno, Mali and Xclipse. Item 4 passed exactly on its bar on Metal, so a pack should be checked against phase 2's margin on at least one phone per family before it ships.
+- **Quality on each GPU family:** fp16 numerics differ between GPU families. On the Adreno, plain fp16 failed item 4 and fp32 accumulation passed, so a pack should use fp32 accumulation and be checked against phase 2's margin on at least one phone per family before it ships.
+- **Pacing for heat:** a whole book back to back took the phone to thermal status 3 within minutes. Cast's GPU path would need the app's pacing (phase 4) or its own.
 
 ## Unknown
 
-- Every phone number: op placement under Android's OpenCL and OpenGL, answers, speed, memory, kernel build time, heat.
-- Whether Android's LiteRT accelerator takes fp16 weights, and what `FP16_WITH_FP32_ACCUM` does to the answers.
-- MNN's GPU behaviour, and whether its fused LayerNorm keeps fp16 finite on a GPU.
+- LiteRT on any non-Adreno GPU; its OpenGL backend; fp16 weights on Android; a Cast bridge's memory; energy.
+- MNN on any phone GPU, and whether its fused LayerNorm keeps fp16 finite there.
 - Mali, Xclipse and PowerVR, which no one here has.
 
 ## Files
