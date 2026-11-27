@@ -38,7 +38,7 @@ Cast segments a chapter into narration and dialogue, finds the names, and groups
 
 ## Files
 
-Two packs. Each file is pinned by SHA-256 in the app and in Cast; a file with other bytes is refused.
+Three packs. Each file is pinned by SHA-256 in the app and in Cast; a file with other bytes is refused.
 
 ### `cpu/`: any phone or computer (ONNX Runtime)
 
@@ -61,9 +61,21 @@ The encoder's 22 attention and 22 MLP blocks run on the NPU in W8A16, in three s
 | `emb.f32` | 154,730,496 | `2a3da5b03931c97120fe331c0d027f860a35a5a8538e3dc7b10d927931d96a20` |
 | `norms.f32` | 138,240 | `41d04d22d3c57cc246caa50bacefcef85c5d6867757531b5b2a5e68dd1084704` |
 
-**Not published here:** the six QNN context binaries this pack also needs (`branches_T1024.bin`, `branches_T1536.bin`, `branches_T2048_p0.bin` … `p3.bin`, 425,529,344 bytes). They are compiled with Qualcomm's QAIRT 2.44.0.260225 for the v73 HTP. QAIRT's licence does not say whether outputs of its tools may be redistributed, so until that is settled the NPU pack is installed in the app by import, not downloaded from here. The QAIRT runtime libraries ship inside the app, under Qualcomm's licence.
+**Not published here:** the six QNN context binaries this pack also needs (`branches_T1024.bin`, `branches_T1536.bin`, `branches_T2048_p0.bin` … `p3.bin`, 425,529,344 bytes). They are compiled with Qualcomm's QAIRT 2.44.0.260225 for the v73 HTP and are not published yet, so the NPU pack is installed in the app by import, not downloaded from here. The QAIRT runtime libraries ship inside the app, under Qualcomm's licence.
 
 **Measured on one phone** (Nothing Phone (3), SM8735): in Cast, the NPU pack gives the same answers as the NPU build measured during development, on every line of *The Age of Innocence* and of a 12-chapter English test book. A whole book runs 5.8 to 6.3 times faster than with the CPU pack, at under half its peak memory.
+
+### `gpu-adreno-fp16/`: Snapdragon phones with an Adreno GPU (QAIRT 2.52)
+
+The whole encoder, unquantised, in fp16 on the Adreno GPU through QNN's GPU backend: one DLC holding a graph per bucket (1,024, 1,536 and 2,048 tokens) with fp16 weights shared between them. No per-chip build: the GPU builds its kernels on the phone at first load. The graphs stop before the final norm; the heads (`npu-htp-v73/heads.onnx`, with `npu-htp-v73/tokenizer.json`) apply it in fp32 on ONNX Runtime. Cast profile `en-speaker-ranker-v1-gpu`.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `encoder.dlc` | 316,589,248 | `831cfb87821c831357028453aa6cfc8930a03a951f1c8e507252fab34500879c` |
+
+It was converted with Qualcomm's `qairt-converter` from QAIRT 2.52.0.261104, from this repository's fp32 encoder, and is published under this model's MIT licence. It contains no Qualcomm runtime; the QNN GPU and System libraries ship inside the app, under Qualcomm's licence.
+
+**Measured** in Cast: the CPU pack's answers on 99.96% of the test novels' lines, at threshold 0.977. On a Nothing Phone (3) (SM8735) *The Age of Innocence* takes 127 s, against 80 s on the NPU and 498 s with the CPU pack, at a 1.4 GB peak. On a OnePlus 6T (SDM845, Adreno 630) it gives the CPU pack's answers on every line of a short sample but runs about 5.8 times slower than the CPU pack, so it does not pay on that generation of GPU.
 
 ## Using the ONNX graph (`cpu/ranker-fp32.onnx`)
 
