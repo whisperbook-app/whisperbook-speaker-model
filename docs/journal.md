@@ -1441,10 +1441,10 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 
 **What:** Task 1 of the benchmark part 2 plan (rune `docs/plan/2026-11-27-quick-estimate-plan.md`, design approved by the owner on 2026-11-27). `compress/probe.py` cuts v3's static encoder (`htp_encoder.StaticEncoder`, bucket 1,024) to layer 0, a global-attention layer, and the first 256 rows of the embedding table. Inputs and output are the GPU bridge's (`input_ids` int32, `key_bias` fp32, `hidden` [1, 1024, 768]).
 - **`probe-cpu.onnx`:** 26.6 kB. Every float initializer of 4,096 values or more is a graph input (7 inputs, 5.34 M values: the four matrices, the 256-row embedding, the global rotary cos and sin). Cast will fill them with random numbers.
-- **`probe-gpu-T1024.onnx`:** the same graph with v3's real weights, 21.4 MB in fp32, for `qairt-converter`. In fp16 that is about 10.7 MB of weights (**estimate**).
+- **`probe-gpu-T1024.onnx`:** v3's real weights, 21.4 MB in fp32, for `qairt-converter`. Built as the GPU pack's graphs are (`bench/gpu/gpu.py residual`, `bench/gpu/pack.sh`): no final norm, so `hidden` is the residual stream.
 - **Changed from the plan:** 256 embedding rows instead of 1,024. A lookup costs the same, and it saves about 1.2 MB of the fp16 DLC, which at 1,024 rows would have been about 11.9 MB, close to the 12 MB stop line.
 
-**Checked:** `tests/test_probe.py`, 4 of 4 (`.venv/bin/python -m unittest tests/test_probe.py`): no weight left in the CPU file and under 200 kB; inputs and output match the bridge; with the real weights fed in, the CPU probe equals the static encoder stopped after layer 0 and normed, max difference under 1e-4 on 700 real tokens of 1,024; layer 0 is global.
+**Checked:** `tests/test_probe.py`, 5 of 5 (`.venv/bin/python -m unittest tests/test_probe.py`): no weight left in the CPU file and under 200 kB; inputs and output match the bridge; with the real weights fed in, the CPU probe equals the static encoder stopped after layer 0 and normed, max difference under 1e-4 on 700 real tokens of 1,024; the GPU graph's `hidden` is layer 0's residual stream, not a norm's output; layer 0 is global.
 
 **Measured on the Mac** (Apple M5, ONNX Runtime 1.32, Cast's session options, median of 10–20 runs after 3 warm-ups; `bench/probe_time.py`):
 
@@ -1457,4 +1457,10 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
 - **Verdict:** on this CPU the probe scales with the full graph almost exactly by its layer count (20.7 for 22 layers), and the ratio moves under 5% across thread counts. That is what the estimate needs. Whether the ratio is the same on the phones is what calibration (Task 8) measures.
 - **Side observation:** two threads were no faster than one on the M5, for all three graphs. Not looked into.
 
-**Not done:** the GPU probe's DLC. `bench/gpu/convert_probe.sh` is written (`qairt-converter --float_bitwidth 16`, the flag confirmed in the 2.52 SDK's tool configuration), but the Docker image it runs in, `zimage-qairt:2.44`, is no longer on this Mac. Rebuilding it from `zimage-phone/convert/qnn/Dockerfile` downloads Ubuntu 22.04 and pip packages and needs the owner's go-ahead. The DLC's real size is therefore unknown.
+**The DLC, converted:** the owner said "Yes, rebuild it", and `zimage-qairt:2.44` was rebuilt from `zimage-phone/convert/qnn/Dockerfile` (174 MB). `bench/gpu/convert_probe.sh` gives `work/gpu/probe/encoder_T1024.dlc`:
+- **10,725,768 bytes**, SHA-256 `795de494349fc497b2a1f0060f977b4641c8512e5fc2b654799d88cd1a4925da`; 5.01 M parameters, fp16. Under the 12 MB stop line.
+- **The graph is `encoder_T1024`.** Cast's bridge accepts only `encoder_T<T>` names (`src/ranker/adreno/bridge.c`), and the converter names the graph after the output file. The first conversion, named `probe_T1024`, would have been refused.
+- **Its inputs and output are the pack's:** `input_ids` int32, `key_bias` and `hidden` fp16. The first conversion used `--preserve_io_datatype`, which `pack.sh` records the GPU backend refusing on the phone; it is not used.
+- **147 M multiply-adds**, against 3,236 M for the pack's `encoder_T1024` graph: a ratio of 22.0, as one layer in 22 should be.
+
+**Not checked:** the DLC on a phone's GPU. That is Task 2 (Cast's `wb_cast_probe`) and the owner's phones.

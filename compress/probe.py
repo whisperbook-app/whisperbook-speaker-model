@@ -1,19 +1,20 @@
 """The app's quick estimate: v3's static encoder cut to its first layer, as a probe the phone can time with no pack.
 
     .venv/bin/python compress/probe.py export --run runs/v3 --out work/probe
-    bench/gpu/convert_probe.sh                       # work/probe/probe-gpu-T1024.onnx -> work/gpu/dlc/probe_T1024.dlc
+    bench/gpu/convert_probe.sh                       # work/probe/probe-gpu-T1024.onnx -> work/gpu/probe/encoder_T1024.dlc
 
 **What it is:** `htp_encoder.StaticEncoder` (token embedding, layers, final norm, plain ops) for one bucket of 1,024
 tokens, keeping layer 0 only (a global-attention layer: Ettin attends globally from layer 0, every third layer) and
-the first 256 rows of the embedding table (ids are drawn below 256). Its inputs and output are the GPU bridge's: `input_ids` [1, 1024] int32,
-`key_bias` [1, 1, 1, 1024] float32, `hidden` [1, 1024, 768]. So Cast times it with the code the packs use
-(benchmark part 2, rune `docs/plan/2026-11-27-quick-estimate-design.md`).
+the first 256 rows of the embedding table (ids are drawn below 256). Its inputs and output are the GPU bridge's:
+`input_ids` [1, 1024] int32, `key_bias` [1, 1, 1, 1024], `hidden` [1, 1024, 768]. So Cast times it with the code the
+packs use (benchmark part 2, rune `docs/plan/2026-11-27-quick-estimate-design.md`).
 
 **Two files:**
-- `probe-cpu.onnx`: every float initializer of `SMALL` values or more becomes a graph input, so the file holds no
+- `probe-cpu.onnx`, like the CPU pack, ends with the final norm. Every float initializer of `SMALL` values or more becomes a graph input, so the file holds no
   weights; Cast fills those inputs with random numbers (seed `SEED`). The CPU's speed does not depend on the values.
-- `probe-gpu-T1024.onnx`: the same graph with v3's real layer-0 weights, for qairt-converter (fp16 DLC). The QNN GPU
-  backend takes a DLC with its weights inside.
+- `probe-gpu-T1024.onnx`: v3's real layer-0 weights, for qairt-converter (fp16 DLC; the QNN GPU backend takes a DLC
+  with its weights inside). Like the GPU pack (`bench/gpu/gpu.py residual`) it has no final norm: `hidden` is the
+  residual stream, and its graph is named `encoder_T1024`, the only name Cast's bridge accepts.
 
 What it predicts is fixed by the app's calibration table (full benchmark time / probe time per path), not here.
 """
@@ -44,8 +45,10 @@ SEED = 20261127
 SMALL = 4096  # float initializers below this many values (norm weights) stay in the CPU probe's file
 
 
-def module(model) -> he.StaticEncoder:
+def module(model, final_norm: bool = True) -> he.StaticEncoder:
     enc = he.StaticEncoder(model.enc, BUCKET).eval()
+    if not final_norm:
+        enc.final_norm = nn.Identity()
     assert not enc.local[0], "layer 0 is expected to be a global-attention layer"
     enc.layers, enc.local = enc.layers[:LAYERS], enc.local[:LAYERS]
     full = enc.emb
@@ -55,20 +58,24 @@ def module(model) -> he.StaticEncoder:
 
 
 @torch.no_grad()
-def export_gpu_probe_onnx(model, out: Path) -> Path:
-    """The probe with v3's real weights, fp32, for qairt-converter."""
+def export_onnx(model, out: Path, final_norm: bool) -> Path:
     out.parent.mkdir(parents=True, exist_ok=True)
     ids = torch.zeros((1, BUCKET), dtype=torch.int32)
     bias = torch.zeros(1, 1, 1, BUCKET)
-    torch.onnx.export(module(model), (ids, bias), str(out), input_names=["input_ids", "key_bias"],
+    torch.onnx.export(module(model, final_norm), (ids, bias), str(out), input_names=["input_ids", "key_bias"],
                       output_names=["hidden"], opset_version=he.OPSET, dynamo=False, do_constant_folding=True)
     return out
+
+
+def export_gpu_probe_onnx(model, out: Path) -> Path:
+    """The probe with v3's real weights, fp32, without the final norm, for qairt-converter."""
+    return export_onnx(model, out, final_norm=False)
 
 
 def export_cpu_probe(model, out: Path) -> dict[str, np.ndarray]:
     """The probe with its weights moved to graph inputs; returns those weights (the real ones) by input name."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    full = export_gpu_probe_onnx(model, out.with_name(out.stem + "-with-weights.onnx"))
+    full = export_onnx(model, out.with_name(out.stem + "-with-weights.onnx"), final_norm=True)
     m = onnx.load(str(full))
     full.unlink()
     weights, keep = {}, []

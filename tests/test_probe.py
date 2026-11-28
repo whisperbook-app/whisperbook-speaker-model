@@ -83,6 +83,23 @@ class Probes(unittest.TestCase):
         got = session.run(["hidden"], feed)[0][0, :n]
         self.assertLess(float(np.abs(got - ref).max()), 1e-4)
 
+    @torch.no_grad()
+    def test_gpu_probe_is_the_residual_stream(self):
+        """As the GPU pack (bench/gpu/gpu.py residual): no final norm, `hidden` is layer 0's residual stream."""
+        m = onnx.load(str(self.gpu))
+        (last,) = [n for n in m.graph.node if "hidden" in n.output]
+        self.assertNotEqual(last.op_type, "LayerNormalization")
+        g = torch.Generator().manual_seed(11)
+        ids = torch.randint(0, probe.VOCAB, (1, probe.BUCKET), generator=g, dtype=torch.int32)
+        bias = torch.zeros(1, 1, 1, probe.BUCKET)
+        full = he.StaticEncoder(self.model.enc, probe.BUCKET).eval()
+        full.layers, full.local = full.layers[:1], full.local[:1]
+        full.final_norm = torch.nn.Identity()
+        ref = full(ids, bias)[0].numpy()
+        got = ort.InferenceSession(str(self.gpu), providers=["CPUExecutionProvider"]).run(
+            ["hidden"], {"input_ids": ids.numpy(), "key_bias": bias.numpy()})[0][0]
+        self.assertLess(float(np.abs(got - ref).max()), 1e-3)
+
     def test_first_layer_is_global(self):
         self.assertFalse(he.StaticEncoder(self.model.enc, probe.BUCKET).local[0])
 
