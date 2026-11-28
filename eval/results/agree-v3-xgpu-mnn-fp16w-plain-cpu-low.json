@@ -1,0 +1,39 @@
+{
+ "threshold": 0.977,
+ "base": "runs/v3",
+ "other": "runs/v3-xgpu-mnn-fp16w-plain-cpu-low",
+ "pdnc-TheAgeOfInnocence": {
+  "lines": 2873,
+  "same_answer_at_threshold": 0.9969,
+  "same_top_name": 0.9976,
+  "max_p_name_difference": 0.0813
+ },
+ "pdnc-PrideAndPrejudice": {
+  "lines": 3906,
+  "same_answer_at_threshold": 0.9987,
+  "same_top_name": 0.9972,
+  "max_p_name_difference": 0.0593
+ },
+ "pdnc-HardTimes": {
+  "lines": 4427,
+  "same_answer_at_threshold": 0.9989,
+  "same_top_name": 0.9971,
+  "max_p_name_difference": 0.0628
+ },
+ "pdnc-OliverTwist": {
+  "lines": 6195,
+  "same_answer_at_threshold": 0.9984,
+  "same_top_name": 0.9966,
+  "max_p_name_difference": 0.0855
+ },
+ "harness-en12": {
+  "lines": 733,
+  "same_answer_at_threshold": 0.9959,
+  "same_top_name": 0.9986,
+  "max_p_name_difference": 0.0702
+ },
+ "test novels pooled (item 5)": {
+  "lines": 14528,
+  "same_answer_at_threshold": 0.9986
+ }
+}

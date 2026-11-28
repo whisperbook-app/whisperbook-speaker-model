@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No activity and no INTERNET permission: the app only hosts the XgpuBench instrumentation test. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="wb xgpu bench"
+        android:extractNativeLibs="true">
+        <!-- Vendor OpenCL for LiteRT's GPU accelerator (apps must declare it since Android 12). Mali, Xclipse and
+             PowerVR drivers ship libOpenCL.so; Pixel phones ship libOpenCL-pixel.so. -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
+    </application>
+
+</manifest>
