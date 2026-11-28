@@ -1436,3 +1436,25 @@ No error in any run. Each library gives the outputs of the one it replaces, chec
   - **Chapter 12, with no new character:** 36.6 s against 28.5 s (chapter 10). The worker waited 7.2 s for warm-ups, which take about 20 s each at background priority, longer than the import.
   - **Net: small, and negative without new characters.**
 - **Stopped** at the merge queue's request: no further phone runs from this session.
+
+## Probes for the app's quick estimate, 2026-11-28
+
+**What:** Task 1 of the benchmark part 2 plan (rune `docs/plan/2026-11-27-quick-estimate-plan.md`, design approved by the owner on 2026-11-27). `compress/probe.py` cuts v3's static encoder (`htp_encoder.StaticEncoder`, bucket 1,024) to layer 0, a global-attention layer, and the first 256 rows of the embedding table. Inputs and output are the GPU bridge's (`input_ids` int32, `key_bias` fp32, `hidden` [1, 1024, 768]).
+- **`probe-cpu.onnx`:** 26.6 kB. Every float initializer of 4,096 values or more is a graph input (7 inputs, 5.34 M values: the four matrices, the 256-row embedding, the global rotary cos and sin). Cast will fill them with random numbers.
+- **`probe-gpu-T1024.onnx`:** the same graph with v3's real weights, 21.4 MB in fp32, for `qairt-converter`. In fp16 that is about 10.7 MB of weights (**estimate**).
+- **Changed from the plan:** 256 embedding rows instead of 1,024. A lookup costs the same, and it saves about 1.2 MB of the fp16 DLC, which at 1,024 rows would have been about 11.9 MB, close to the 12 MB stop line.
+
+**Checked:** `tests/test_probe.py`, 4 of 4 (`.venv/bin/python -m unittest tests/test_probe.py`): no weight left in the CPU file and under 200 kB; inputs and output match the bridge; with the real weights fed in, the CPU probe equals the static encoder stopped after layer 0 and normed, max difference under 1e-4 on 700 real tokens of 1,024; layer 0 is global.
+
+**Measured on the Mac** (Apple M5, ONNX Runtime 1.32, Cast's session options, median of 10–20 runs after 3 warm-ups; `bench/probe_time.py`):
+
+| Threads | Probe | Static encoder, 22 layers | Ratio | CPU pack, n = 700 | Ratio |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 28.6 ms | 570 ms | 19.9 | 331 ms | 11.6 |
+| 2 | 27.2 ms | 558 ms | 20.6 | 325 ms | 12.0 |
+| 4 | 18.0 ms | 375 ms | 20.8 | 226 ms | 12.6 |
+
+- **Verdict:** on this CPU the probe scales with the full graph almost exactly by its layer count (20.7 for 22 layers), and the ratio moves under 5% across thread counts. That is what the estimate needs. Whether the ratio is the same on the phones is what calibration (Task 8) measures.
+- **Side observation:** two threads were no faster than one on the M5, for all three graphs. Not looked into.
+
+**Not done:** the GPU probe's DLC. `bench/gpu/convert_probe.sh` is written (`qairt-converter --float_bitwidth 16`, the flag confirmed in the 2.52 SDK's tool configuration), but the Docker image it runs in, `zimage-qairt:2.44`, is no longer on this Mac. Rebuilding it from `zimage-phone/convert/qnn/Dockerfile` downloads Ubuntu 22.04 and pip packages and needs the owner's go-ahead. The DLC's real size is therefore unknown.
