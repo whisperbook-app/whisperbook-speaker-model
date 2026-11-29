@@ -12,7 +12,13 @@ Each row says where the licence was read and when. For datasets, only the README
 | PDNC: the novel texts (`data/<novel>/text.txt`) | Read during training, never committed | **Not stated.** The CC BY statement does not say it covers the texts, and the authors cannot license texts they do not own. Each novel's own copyright applies (see below). | Depends on the novel | Same | 2026-11-18 |
 | LitBank: quotation layer | Training, phase 1, if wanted | **CC BY 4.0.** The README reads: "LitBank is licensed under a Creative Commons Attribution 4.0 International License", with the CC BY 4.0 badge. No LICENSE file; GitHub's API reports no licence. | No. Attribution required. | `https://github.com/dbamman/litbank`, `README.md` on `master` | 2026-11-18 |
 | LitBank: the text samples | Read during training, never committed | The README says the texts are "drawn from the public domain texts on Project Gutenberg". | No, if they are public domain where they are used | Same | 2026-11-18 |
-| `rune-whisperbook/integration/cast-eval/gold.json` | Evaluation only | The project's own labels, made by Claude and not checked by a person | No | (sibling repository) | 2026-11-18 |
+| `rune-whisperbook/integration/cast-eval/gold.json` | Evaluation only, never training (see the rule below) | The project's own labels, made by Claude and not checked by a person | No | (sibling repository) | 2026-11-18 |
+
+### Rule: Claude's outputs are never training data
+
+**Decided (owner, 2026-11-29):** no label, text or other output made by Claude, or by any Anthropic model, goes into training, fine-tuning or distillation in this repository. That includes `gold.json` above and any later relabelling done in a Claude session. Anthropic's terms restrict using its outputs to train AI models. Such labels may still be used to evaluate or compare models.
+
+Distilling from this repository's own models (for example, phase 2's smaller students taught by v3) is allowed, as long as the teacher was trained only on data that follows this rule. v3 qualifies: the training split in `train/ranker.py` holds PDNC novels only, labelled by people, and no training code reads `gold.json` (checked 2026-11-29).
 
 ### PDNC: which novels, and which may still be under copyright
 
