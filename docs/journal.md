@@ -1534,3 +1534,66 @@ The Amber check belongs to the Cast task, which does not run after a fail.
 - The unnamed-speaker check fails: 9 right and 9 wrong.
 - Pride and Prejudice passes (0.968, coverage 0.388), and so does the cast-eval bar (38 / 0).
 - Not exported to ONNX. Cast stays as shipped (Part A, 1.9.0). What to try next is the owner's decision.
+
+## v5: names-first description gold, 2026-11-29
+
+**What changed from v4** (Task 4 of the v4-descriptions plan; hypothesis: v4's split voice, 92 wrong description answers for speakers whose name is on the roster, comes from gold that lets a key win over a name):
+- **The gold** (`prep/build_examples.py --desc-gold`, `work/examples-v5`): names-first. A key is gold only when the speaker has no name on the chapter's roster. The roster, the keys and the model are v4's.
+- **The check** is unchanged (`eval/phase1_check.py --descriptions`, as of e113cee). Same judge, same bar.
+- Command: `train/ranker.py train --run runs/v5 --examples work/examples-v5 --empty-cache`, v3's recipe (2 epochs, 3e-5 / 3e-4, 4 scenes per step, 50 warm-up steps, 2,048 tokens, seed 13, fp32 on MPS), then `predict` on the default books.
+
+**Validation loss, measured:**
+
+| Epoch | Loss | Time |
+|---|---|---|
+| 0 | 1.5127 | 1,863 s |
+| 1 | 1.0413 (best, kept) | 2,039 s |
+
+The loss cannot be compared with v4's 1.188 or v3's 1.103, because the targets changed. The epochs ran slower than v4's (1,280 s and 1,388 s): the shared Mac's swap was 15 to 30 GB used for the whole run, and speed stayed between 0.73 and 1.35 s per scene. No stall, no restart.
+
+**Phase-1 check, measured** (`eval/results/phase1-v5.json`, decided judge with description keys). The threshold is `p_name` ≥ 0.952, set on the validation novel: 965 open lines named there, 918 right (v4: 0.911; v3: 0.977).
+
+| Set | Rules alone, right / wrong (precision, coverage) | Rules first, then model at threshold | Rules first, model always |
+|---|---|---|---|
+| Pride and Prejudice (3,579 lines) | 522 / 3 (0.994, 0.146) | **1,417 / 36 (0.975, 0.396)** | 2,895 / 684 (0.809) |
+| Hard Times (4,350) | 619 / 4 (0.994, 0.142) | 1,760 / 28 (0.984, 0.405) | 3,805 / 545 (0.875) |
+| Oliver Twist (6,139) | 1,090 / 4 (0.996, 0.178) | 2,105 / 141 (0.937, 0.343) | 4,691 / 1,448 (0.764) |
+| **Dickens, both** (10,489) | 1,709 / 8 (0.995, 0.163) | **3,865 / 169 (0.958, 0.368)** | – |
+| The Age of Innocence, validation (2,477) | 56 / 6 (0.903, 0.023) | 974 / 53 (0.948, 0.393) | 1,956 / 521 (0.790) |
+| **Cast-eval, 97 clean spans** | – | **41 / 0** | 90 / 7 |
+
+On the 97 clean spans, the model alone at the threshold names 15, all right (v4: 17, v3: 25).
+
+**Against the bar, measured:**
+
+| Criterion | v3 | v4 | v5 | |
+|---|---|---|---|---|
+| Pride and Prejudice precision ≥ 0.95 | 0.986 | 0.968 | 0.975 | pass |
+| Pride and Prejudice coverage ≥ 0.317 | 0.317 | 0.388 | 0.396 | pass |
+| Dickens precision ≥ 0.95 | 0.985 | 0.938 | 0.958 | pass |
+| Dickens coverage ≥ 0.306 | 0.306 | 0.333 | 0.368 | pass |
+| Cast-eval, 97 clean spans: more than 30 right | 50 / 0 | 38 / 0 | 41 / 0 | pass |
+| Oliver Twist unnamed-speaker lines: at least one right, precision ≥ 0.95 | 0 / 0 | 9 / 9 (0.50) | **12 / 19 (0.387)** | **fail** |
+
+**Oliver Twist's unnamed-speaker lines, measured** (269 lines; rules first, then model at the threshold; split by the type of each answer with the judge's own functions, not part of phase1-v5.json):
+
+| Answer type | Right | Wrong |
+|---|---|---|
+| Key answers | 12 | 7 |
+| Name answers | 0 | 12 |
+| Total | 12 | 19 |
+
+- 238 lines are unanswered. On the 250 lines with no name of the speaker on the roster: 12 right, 12 wrong (0.50).
+- v4's 9 wrong were 5 key answers and 4 name answers. The name answers rose from 4 to 12, as the plan's known risk said they might: the names-first gold does not touch them.
+- With the model always answering: 36 right of 269.
+
+**Description answers and split voice, measured** (rules first, then model at the threshold):
+- Over the three held-out novels: 152 description answers, 39 right, 113 wrong (v4: 56 right, 97 wrong). Hard Times: 15, all right. Oliver Twist: 24 right, 113 wrong. Pride and Prejudice: none.
+- **Split voice: 118 answers, all in Oliver Twist: 12 right, 106 wrong** (v4: 96, 4 right, 92 wrong).
+- The wrong keys in Oliver Twist are "gentleman" 48, "stranger" 31, "doctor" 11, "guard" 9, "old lady" 7 and "landlord" 7.
+
+**Strict names** (`eval/results/phase1-v5-strict-names.json`): Dickens 3,596 / 438 (0.891), Pride and Prejudice 1,417 / 36 (0.975).
+
+**Did the hypothesis hold? No, not as stated.** Split voice did not fall: 96 became 118, and the wrong ones rose from 92 to 106. The names-first gold did raise the threshold and the precision (Dickens 0.938 to 0.958, Pride and Prejudice 0.968 to 0.975), and every other part of the bar passes. But the model still gives "gentleman" and "stranger" to people whose names are on the roster, so the cause is not only the gold rule. Whether those answers are errors or gaps in PDNC's alias lists was not read by hand.
+
+**Verdict, measured: fails the phase-1 bar.** Only the Oliver Twist unnamed-speaker check fails: 12 right and 19 wrong (0.387). Not exported to ONNX. Cast stays as shipped (Part A, 1.9.0). What to try next is the owner's decision.
