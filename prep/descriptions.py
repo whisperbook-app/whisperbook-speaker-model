@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 
+from _rust_word import RANGES as _WORD_RANGES
+
 # The adjectives a key keeps before its noun; any other adjective is dropped.
 AGE_SIZE = (
     "old",
@@ -145,8 +147,14 @@ ROLE_NOUNS = (*FEMALE_NOUNS, *MALE_NOUNS, *OTHER_ROLES)
 # Unicode White_Space, as Rust's `\s` and `split_whitespace` read it (Python's `\s` adds \x1c-\x1f).
 _WS_CHARS = "\t\n\x0b\x0c\r \x85\xa0\u1680\u2028\u2029\u202f\u205f\u3000" + "".join(map(chr, range(0x2000, 0x200B)))
 _S = f"[{re.escape(_WS_CHARS)}]"
-_DETERMINER = rf"\b(?:the|a|an|this|that){_S}+"
-_MODIFIERS = rf"(?:[a-z][\w-]*,?{_S}+){{0,2}}"
+# Rust's `\w` and `\b` are Unicode (combining marks are word characters); Python's differ, so the
+# word class is the table generated from the regex crate, and `\b` is a lookaround on it. Each
+# `\b` here sits next to a word character (the determiner's first letter, the noun's last).
+_W = "".join(f"\\U{a:08x}-\\U{b:08x}" for a, b in _WORD_RANGES)
+_NOT_AFTER_WORD = f"(?<![{_W}])"
+_NOT_BEFORE_WORD = f"(?![{_W}])"
+_DETERMINER = rf"{_NOT_AFTER_WORD}(?:the|a|an|this|that){_S}+"
+_MODIFIERS = rf"(?:[a-z][{_W}\-]*,?{_S}+){{0,2}}"
 
 
 def _nouns() -> str:
@@ -155,7 +163,7 @@ def _nouns() -> str:
     return "|".join(re.escape(n) for n in nouns)
 
 
-_PATTERN = re.compile(rf"{_DETERMINER}(?P<mods>{_MODIFIERS})(?P<noun>{_nouns()})\b", re.IGNORECASE)
+_PATTERN = re.compile(rf"{_DETERMINER}(?P<mods>{_MODIFIERS})(?P<noun>{_nouns()}){_NOT_BEFORE_WORD}", re.IGNORECASE)
 
 
 def capitalised(phrase: str) -> bool:
@@ -165,7 +173,11 @@ def capitalised(phrase: str) -> bool:
 
 def find(block_text: str, dialogue: list[tuple[int, int]]) -> list[tuple[int, int, str]]:
     """Each description in `block_text` outside the `dialogue` ranges: (start, end, key), the range
-    starting at the kept adjective if any, else at the noun."""
+    starting at the kept adjective if any, else at the noun.
+
+    This is Rust's `descriptions::find` alone. Cast's mention set is smaller: `cast.mentions` also drops
+    a description that overlaps a name mention or lies outside every segmentation span of its block.
+    A caller that wants Cast's set must pass the result through `filter_like_cast`."""
     narration = []
     frm = 0
     for qs, qe in sorted(dialogue, key=lambda r: r[0]):
@@ -190,6 +202,22 @@ def find(block_text: str, dialogue: list[tuple[int, int]]) -> list[tuple[int, in
             start = mods[0] + adjective if word and word.lower() in AGE_SIZE else noun[0]
             out.append((ps + start, ps + noun[1], text[start:noun[1]].lower()))
     return out
+
+
+def filter_like_cast(
+    found: list[tuple[int, int, str]],
+    name_ranges: list[tuple[int, int]],
+    spans: list[tuple[int, int]],
+) -> list[tuple[int, int, str]]:
+    """Cast's filter on `find`'s result for one block (rules.rs `mentions_indexed`): a description
+    never overlaps a name mention ("this Nurse" is the name "Nurse") and lies inside one
+    segmentation span. All ranges are character offsets of the same block."""
+    return [
+        (s, e, k)
+        for s, e, k in found
+        if not any(ns < e and s < ne for ns, ne in name_ranges)
+        and any(ss <= s and e <= se for ss, se in spans)
+    ]
 
 
 def key(phrase: str) -> str | None:

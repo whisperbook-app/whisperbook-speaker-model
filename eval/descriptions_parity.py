@@ -5,8 +5,8 @@
 The requests `prep/cast_books.py` recorded (work/cast/stores/<book>/transcript/) are sent again under
 profile `en-speaker-ranker-v1`, mentions only: description mentions are emitted under the ranker
 profiles only. For every chapter, `descriptions.find` runs on each source block with the
-segmentation's dialogue spans, the result is filtered as Cast's `mentions_indexed` filters it (no
-overlap with a name mention, inside one span), and compared with Cast's `description` mentions:
+segmentation's dialogue spans, the result goes through `descriptions.filter_like_cast` (Cast's
+`mentions_indexed` filter: no overlap with a name mention, inside one span), and compared with Cast's `description` mentions:
 block, range and key (the mention's text, lowercased). Scratch stores of hard links live under
 work/phase3/desc-<book>/. Prints counts only. Exit status 1 when any difference is found.
 """
@@ -114,17 +114,18 @@ def compare_book(book: str, cast: Path, ort: str) -> Counter:
             text = b["text"]
             tb, tc = to_bytes(text), to_chars(text)
             dlg = [(tc(s), tc(e)) for s, e in dialogue.get(bid, [])]
-            for s, e, key in descriptions.find(text, dlg):
-                n["found by find"] += 1
-                bs, be = tb(s), tb(e)
-                if any(ns < be and bs < ne for ns, ne in names.get(bid, [])):
-                    n["dropped: overlaps a name"] += 1
-                elif not any(ss <= bs and be <= se for ss, se in spans[bid]):
-                    n["dropped: not inside a span"] += 1
-                else:
-                    ours.add((bid, bs, be, key))
-                    if descriptions.key("the " + text[s:e]) != key:
-                        n["key(phrase) differs from find's key"] += 1
+            found = descriptions.find(text, dlg)
+            n["found by find"] += len(found)
+            kept = descriptions.filter_like_cast(
+                found,
+                [(tc(a), tc(b2)) for a, b2 in names.get(bid, [])],
+                [(tc(a), tc(b2)) for a, b2 in spans[bid]],
+            )
+            n["dropped by filter_like_cast"] += len(found) - len(kept)
+            for s, e, key in kept:
+                ours.add((bid, tb(s), tb(e), key))
+                if descriptions.key("the " + text[s:e]) != key:
+                    n["key(phrase) differs from find's key"] += 1
         n["chapters"] += 1
         n["description mentions (Cast)"] += len(cast_desc)
         n["description mentions (port)"] += len(ours)
