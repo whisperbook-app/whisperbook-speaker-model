@@ -82,7 +82,7 @@ def load_ranker(run: Path) -> rk.Ranker:
 def sample_scene(run: Path):
     cfg = json.loads((run / "config.json").read_text())
     tok = rk.AutoTokenizer.from_pretrained(rk.BASE)
-    for ex in rk.load("pdnc-TheAgeOfInnocence"):
+    for ex in rk.load("pdnc-TheAgeOfInnocence", cfg.get("examples")):
         e = rk.Encoded(ex, tok, cfg["max_len"])
         if len(e.spans) >= 3 and len(ex["roster"]) >= 3:
             return e
@@ -139,7 +139,7 @@ def predict(a):
     books = a.books.split(",") if a.books else rk.SPLITS["valid"] + rk.SPLITS["test"]
     for book in books:
         rows, model_s, lines, started = [], 0.0, 0, time.time()
-        for ex in rk.load(book):
+        for ex in rk.load(book, cfg.get("examples")):  # the run's own examples (train/ranker.py --examples)
             e = rk.Encoded(ex, tok, cfg["max_len"])
             if not e.spans:
                 continue
@@ -149,6 +149,7 @@ def predict(a):
             model_s += time.perf_counter() - t0
             probs = torch.softmax(torch.from_numpy(logits).float(), dim=1)
             R = len(ex["roster"])
+            desc = set(ex.get("desc", []))
             for j, s in enumerate(e.spans):
                 p = probs[j]
                 best = int(torch.argmax(p[:R])) if R else None
@@ -157,7 +158,9 @@ def predict(a):
                              "p_name": float(p[best]) if best is not None else 0.0, "p_null": float(p[R]),
                              "gold": s.get("gold"), "speaker": s.get("speaker"), "rules_label": s.get("rules_label"),
                              "rules_name": ex["roster"][s["rules"]] if s.get("rules") is not None else None,
-                             "gold_names": [ex["roster"][i] for i in (s.get("gold") or [])]})
+                             "gold_names": [ex["roster"][i] for i in (s.get("gold") or [])],
+                             "is_desc": best in desc, "rules_is_desc": s.get("rules") in desc,
+                             "gold_is_desc": [i in desc for i in (s.get("gold") or [])]})
                 lines += 1
         (dest / f"pred-{book}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
         timing[book] = {"lines": lines, "seconds": round(time.time() - started, 2), "model_seconds": round(model_s, 2),
@@ -172,7 +175,7 @@ def agree(a):
     base, other = Path(a.run), Path(a.other)
     tau = a.threshold
     report, pool = {}, [0, 0]
-    for book in rk.SPLITS["valid"] + rk.SPLITS["test"]:
+    for book in a.books.split(",") if a.books else rk.SPLITS["valid"] + rk.SPLITS["test"]:
         one = {r["span_id"]: r for r in map(json.loads, (base / f"pred-{book}.jsonl").read_text().splitlines())}
         two = {r["span_id"]: r for r in map(json.loads, (other / f"pred-{book}.jsonl").read_text().splitlines())}
 
@@ -192,7 +195,8 @@ def agree(a):
             pool[0] += same
             pool[1] += len(ids)
     # Item 5 of the phase-2 margin, as the owner decided to read it (2026-11-19): pooled over the test novels' lines.
-    report["test novels pooled (item 5)"] = {"lines": pool[1], "same_answer_at_threshold": round(pool[0] / pool[1], 4)}
+    report["test novels pooled (item 5)"] = {"lines": pool[1],
+                                             "same_answer_at_threshold": round(pool[0] / pool[1], 4) if pool[1] else None}
     print("test novels pooled (item 5)", report["test novels pooled (item 5)"])
     if a.write:
         Path(a.write).write_text(json.dumps({"threshold": tau, "base": str(base), "other": str(other), **report},
