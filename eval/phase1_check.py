@@ -206,12 +206,19 @@ def description_report(run, tau, report):
     book = "pdnc-OliverTwist"
     rows = [r for r in read(run, book) if r["gold"] is not None]
     al = pdnc_aliases(ROOT / f"data/pdnc/data/{book[len('pdnc-'):]}/character_info.csv")
-    people = aliases_for(book)
-    un = unnamed_lines(rows, al)
+    out["Oliver Twist unnamed-speaker lines"] = unnamed_section(rows, tau, aliases_for(book), al)
+    out["bar (PDNC parts; the Amber check is separate)"] = bar_block(
+        report, out["Oliver Twist unnamed-speaker lines"]["rules first, then model at threshold"])
+    return out
+
+
+def unnamed_section(rows, tau, people, aliases):
+    """The unnamed-speaker lines of one novel's labelled rows, tallied."""
+    un = unnamed_lines(rows, aliases)
     # No name of the speaker on the roster: the spec's 250 off-roster lines (a few speakers, such as one
     # listed only as "The Dodger", are named on the roster by a single word PDNC lists for no one else).
     off = [r for r in un if all(r.get("gold_is_desc", [False] * len(r["gold"])))]
-    out["Oliver Twist unnamed-speaker lines"] = {
+    return {
         "lines": len(un), "gold on the roster (name or key)": sum(1 for r in un if r["gold"]),
         "gold on the roster by a key": sum(1 for r in un if any(r.get("gold_is_desc", []))),
         "rules first, then model at threshold": tally(un, tau, people),
@@ -221,10 +228,13 @@ def description_report(run, tau, report):
             "lines": len(off), "rules first, then model at threshold": tally(off, tau, people)},
     }
 
+
+def bar_block(report, ot):
+    """The phase-1 bar's PDNC parts: `report` holds the books' and cast-eval's sections, `ot` the tally of
+    Oliver Twist's unnamed-speaker lines (rules first, then model at threshold)."""
     def system(key):
         return report[key]["rules first, then model at threshold"]
     ce = report["cast-eval lines (PDNC labels)"]["rules first, then model at threshold"]["chapters 6 + 9"]
-    ot = out["Oliver Twist unnamed-speaker lines"]["rules first, then model at threshold"]
     bar = []
     for key, label in (("pdnc-PrideAndPrejudice", "Pride and Prejudice"), ("Dickens (both)", "Dickens")):
         t = system(key)
@@ -237,8 +247,7 @@ def description_report(run, tau, report):
     bar.append({"criterion": f"Oliver Twist unnamed lines: at least one right, precision >= {TARGET}",
                 "value": [ot["right"], ot["wrong"], ot["precision"]],
                 "pass": ot["right"] >= 1 and ot["precision"] is not None and ot["precision"] >= TARGET})
-    out["bar (PDNC parts; the Amber check is separate)"] = {"criteria": bar, "pass": all(b["pass"] for b in bar)}
-    return out
+    return {"criteria": bar, "pass": all(b["pass"] for b in bar)}
 
 
 def main():

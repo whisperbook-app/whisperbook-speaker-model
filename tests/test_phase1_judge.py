@@ -104,5 +104,87 @@ class UnnamedSet(unittest.TestCase):
         self.assertEqual(got, ["s-a-The Nurse", "s-c-A Man", "s-e-the turnkey"])
 
 
+def desc_row(name, speaker, gold_is_desc, p=0.99):
+    """A model answer that is a description key; `gold_is_desc` flags each gold index (True: a key)."""
+    return {**row(name, speaker, p=p, is_desc=True, gold=range(len(gold_is_desc))), "gold_is_desc": list(gold_is_desc)}
+
+
+class DescriptionAnswers(unittest.TestCase):
+    """description_answers: right / wrong and split voice (the speaker is named and on the roster by a name)."""
+
+    def setUp(self):
+        self.people = {"The Nurse": person("The Nurse"), "Mr. Brownlow": person("Mr. Brownlow"),
+                       "Mrs. Bedwin": person("Mrs. Bedwin", "the old lady"), "The Dodger": person("The Dodger")}
+        self.aliases = {"The Nurse": {"The Nurse"}, "Mr. Brownlow": {"Mr. Brownlow"},
+                        "Mrs. Bedwin": {"Mrs. Bedwin", "the old lady"}, "The Dodger": {"The Dodger"}}
+
+    def count(self, rows):
+        p1.DESCRIPTIONS = True
+        try:
+            return p1.description_answers(rows, 0.9, self.people, self.aliases)
+        finally:
+            p1.DESCRIPTIONS = False
+
+    def test_split_voice_right_wrong_and_an_unnamed_speaker(self):
+        rows = [desc_row("old lady", "Mrs. Bedwin", [False]),         # split voice, right
+                desc_row("gentleman", "Mr. Brownlow", [False]),       # split voice, wrong
+                desc_row("nurse", "The Nurse", [True]),               # unnamed speaker, key gold: not split
+                desc_row("dodger", "The Dodger", [False]),            # unnamed, on the roster by a word: not split
+                desc_row("old lady", "Mrs. Bedwin", [True]),          # named, but only her key on the roster
+                desc_row("gentleman", "Mr. Brownlow", []),            # named, off the roster
+                row("Mr. Brownlow", "Mr. Brownlow"),                  # a name answer: not counted
+                desc_row("nurse", "The Nurse", [True], p=0.5)]        # below the threshold: not counted
+        self.assertEqual(self.count(rows), {"right": 4, "wrong": 2, "split voice": 2,
+                                            "split voice, right": 1, "split voice, wrong": 1})
+
+
+class UnnamedSection(unittest.TestCase):
+    def test_lines_without_a_name_of_the_speaker_on_the_roster(self):
+        people = {"The Nurse": person("The Nurse"), "The Dodger": person("The Dodger")}
+        aliases = {"The Nurse": {"The Nurse"}, "The Dodger": {"The Dodger"}}
+        rows = [{**row("x", "The Nurse", gold=()), "gold_is_desc": []},               # off the roster
+                desc_row("nurse", "The Nurse", [True]),                                # key gold only: no name
+                {**row("Dodger", "The Dodger", gold=(0,)), "gold_is_desc": [False]}]   # named by a word
+        p1.DESCRIPTIONS = True
+        try:
+            got = p1.unnamed_section(rows, 0.9, people, aliases)
+        finally:
+            p1.DESCRIPTIONS = False
+        self.assertEqual((got["lines"], got["gold on the roster (name or key)"], got["gold on the roster by a key"]),
+                         (3, 2, 1))
+        off = got["of which no name of the speaker on the roster"]
+        self.assertEqual(off["lines"], 2)
+        self.assertEqual((off["rules first, then model at threshold"]["right"],
+                          off["rules first, then model at threshold"]["wrong"]), (1, 1))
+
+
+class BarBlock(unittest.TestCase):
+    def report(self, pp_precision):
+        system = lambda precision, coverage: {"rules first, then model at threshold":  # noqa: E731
+                                              {"precision": precision, "coverage": coverage}}
+        return {"pdnc-PrideAndPrejudice": system(pp_precision, 0.4), "Dickens (both)": system(0.96, 0.31),
+                "cast-eval lines (PDNC labels)": {"rules first, then model at threshold":
+                                                  {"chapters 6 + 9": {"right": 31, "wrong": 0}}}}
+
+    def test_precision_flips_at_the_target(self):
+        ot = {"right": 1, "wrong": 0, "precision": 1.0}
+        at, under = p1.bar_block(self.report(0.950), ot), p1.bar_block(self.report(0.949), ot)
+        self.assertTrue(at["criteria"][0]["pass"])
+        self.assertTrue(at["pass"])
+        self.assertFalse(under["criteria"][0]["pass"])
+        self.assertFalse(under["pass"])
+
+    def test_other_criteria(self):
+        r = self.report(0.96)
+        self.assertTrue(p1.bar_block(r, {"right": 1, "wrong": 0, "precision": 1.0})["pass"])
+        self.assertFalse(p1.bar_block(r, {"right": 0, "wrong": 0, "precision": None})["pass"])  # none right
+        self.assertFalse(p1.bar_block(r, {"right": 19, "wrong": 1, "precision": 0.949})["pass"])
+        r["cast-eval lines (PDNC labels)"]["rules first, then model at threshold"]["chapters 6 + 9"]["right"] = 30
+        self.assertFalse(p1.bar_block(r, {"right": 1, "wrong": 0, "precision": 1.0})["pass"])  # not more than 30
+        r = self.report(0.96)
+        r["Dickens (both)"]["rules first, then model at threshold"]["coverage"] = 0.305
+        self.assertFalse(p1.bar_block(r, {"right": 1, "wrong": 0, "precision": 1.0})["pass"])  # below v3's 0.306
+
+
 if __name__ == "__main__":
     unittest.main()
