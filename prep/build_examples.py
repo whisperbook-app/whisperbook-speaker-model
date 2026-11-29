@@ -22,6 +22,9 @@ The roster, for v1, follows HANDOFF's "rules that keep titles with names and dro
 - the previous chapter's roster, so people carry over; at most 40 names, the chapter's own first.
 Aliases are not joined: "Lizzy" and "Elizabeth" are two names, and both count as right for her.
 
+With `--desc-gold names-first` (v5, default out work/examples-v5) the lines are v4's with only `gold`
+changed: when any gold index is a name, the description keys are dropped from it.
+
 With `--descriptions` (v4, default out work/examples-v4), the chapter's description keys ("nurse",
 "old gentleman") join the roster, as Cast's `en-speaker-ranker-v2` builds it:
 - the chapter's description mentions are Cast 1.9.0's: prep/descriptions.py's `find` on each source
@@ -284,7 +287,7 @@ def is_speaker(name: str, person: dict) -> bool:
     return first.rstrip(".") in BARE and bool(rest) and set(norm_name(rest).split()) <= person["unique"]
 
 
-def build(cast: dict, raw: bytes, labels=None, descriptions: bool = False):
+def build(cast: dict, raw: bytes, labels=None, descriptions: bool = False, desc_gold: str = "any"):
     blocks = {b["block_id"]: b for b in cast["blocks"]}
     book_text = raw.decode("utf-8")
     mid = roster_rules(book_text)
@@ -382,6 +385,14 @@ def build(cast: dict, raw: bytes, labels=None, descriptions: bool = False):
                             person = people[speaker]
                             row["gold"] = [i for i, n in enumerate(roster)
                                            if (n in person["descs"] if i >= n_names else is_speaker(n, person))]
+                            if desc_gold == "names-first":
+                                # a speaker whose name is on the roster is right by name only
+                                if any(i < n_names for i in row["gold"]):
+                                    kept = [i for i in row["gold"] if i < n_names]
+                                    stats["gold_key_dropped"] += len(kept) != len(row["gold"])
+                                    row["gold"] = kept
+                                else:
+                                    stats["gold_key_only"] += bool(row["gold"])
                             stats["spans_speaker_in_roster" if row["gold"] else "spans_speaker_not_in_roster"] += 1
                             if descriptions:
                                 v3_gold = [i for i, n in enumerate(v3_roster) if is_speaker(n, person)]
@@ -451,8 +462,13 @@ def main() -> None:
                     help="where a book outside this repository is mounted (Docker: the harness books at /books)")
     ap.add_argument("--descriptions", action="store_true",
                     help="v4: the chapter's description keys on the roster (see the module docstring)")
+    ap.add_argument("--desc-gold", choices=("any", "names-first"), default="any",
+                    help="v5: names-first drops a speaker's description keys when their name is on the roster")
     a = ap.parse_args()
-    a.out = a.out or ROOT / ("work/examples-v4" if a.descriptions else "work/examples")
+    if a.desc_gold != "any" and not a.descriptions:
+        ap.error("--desc-gold needs --descriptions")
+    a.out = a.out or ROOT / ("work/examples-v5" if a.desc_gold == "names-first"
+                             else "work/examples-v4" if a.descriptions else "work/examples")
     a.out.mkdir(parents=True, exist_ok=True)
     names = a.books.split(",") if a.books else sorted(p.stem for p in a.cast.glob("*.json"))
     summary = {}
@@ -470,7 +486,7 @@ def main() -> None:
                 src = a.books_dir / src.name
             raw = src.read_bytes()
             labels = None
-        examples, stats = build(cast, raw, labels, descriptions=a.descriptions)
+        examples, stats = build(cast, raw, labels, descriptions=a.descriptions, desc_gold=a.desc_gold)
         with (a.out / f"{name}.jsonl").open("w", encoding="utf-8") as f:
             for e in examples:
                 f.write(json.dumps(e, ensure_ascii=False) + "\n")

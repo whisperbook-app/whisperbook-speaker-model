@@ -199,6 +199,40 @@ class Gold(unittest.TestCase):
         self.assertEqual(v3_gold["Mrs. Bedwin"], [off["roster"].index("Mrs. Bedwin")])
 
 
+class NamesFirst(unittest.TestCase):
+    def build(self, rule):
+        cast, raw = v3_cast()
+        with tempfile.TemporaryDirectory() as tmp:
+            labels = make_labels(tmp, raw, V3_PEOPLE, V3_SPEAKERS)
+            return bx.build(cast, raw, labels, descriptions=True, desc_gold=rule)
+
+    def test_names_first_drops_key_when_name_on_roster(self):
+        (any_, _), _ = self.build("any")
+        (nf, _), stats = self.build("names-first")
+        roster = nf["roster"]
+        gold = {s["speaker"]: s["gold"] for s in nf["spans"]}
+        self.assertEqual(gold["Mrs. Bedwin"], [roster.index("Mrs. Bedwin")])
+        any_gold = {s["speaker"]: s["gold"] for s in any_["spans"]}
+        self.assertEqual(any_gold["Mrs. Bedwin"], [roster.index("Mrs. Bedwin"), roster.index("old lady")])
+        self.assertEqual(stats["gold_key_dropped"], 1)
+
+    def test_names_first_keeps_key_alone(self):
+        for rule in ("any", "names-first"):
+            (ex, _), stats = self.build(rule)
+            roster = ex["roster"]
+            gold = {s["speaker"]: s["gold"] for s in ex["spans"]}
+            self.assertEqual(gold["The Nurse"], [roster.index("nurse")], rule)
+            self.assertEqual(gold["Mr. Brownlow"], [roster.index("old gentleman")], rule)
+        self.assertEqual(stats["gold_key_only"], 2)
+
+    def test_names_first_changes_only_gold(self):
+        (a, _), _ = self.build("any")
+        (b, _), _ = self.build("names-first")
+        strip = lambda e: {**e, "spans": [{k: v for k, v in s.items() if k != "gold"} for s in e["spans"]]}  # noqa: E731
+        self.assertEqual(strip(a), strip(b))
+        self.assertNotEqual(a["spans"], b["spans"])
+
+
 class Mentions(unittest.TestCase):
     def test_description_mentions_mapped(self):
         cast, raw = v3_cast()
