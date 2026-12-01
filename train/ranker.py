@@ -16,6 +16,9 @@ in the roster), or of "no one" when the speaker is not in the roster.
 
     .venv/bin/python train/ranker.py train --run runs/v1
     .venv/bin/python train/ranker.py predict --run runs/v1 --books pdnc-PrideAndPrejudice,harness-en12
+    .venv/bin/python train/ranker.py train --run runs/v4 --examples work/examples-v4
+`--examples` (default work/examples) is stored in the run's config.json; predict reads that folder unless
+given its own.
 """
 from __future__ import annotations
 
@@ -47,8 +50,16 @@ NFACTS = 12  # prep/build_examples.py: 5 local facts, then 7 turn facts
 DEFAULT_FACTS = [0.0, 0.0, 0.0, 1.0, 0.0] + [0.0] * 7
 
 
-def load(book):
-    with (EXAMPLES / f"{book}.jsonl").open(encoding="utf-8") as f:
+def examples_dir(value=None) -> Path:
+    """The examples folder: a path relative to the repository, an absolute one, or the default."""
+    if not value:
+        return EXAMPLES
+    p = Path(value)
+    return p if p.is_absolute() else ROOT / p
+
+
+def load(book, examples=None):
+    with (examples_dir(examples) / f"{book}.jsonl").open(encoding="utf-8") as f:
         return [json.loads(line) for line in f]
 
 
@@ -159,8 +170,8 @@ def train(a):
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(BASE)
     started = time.time()
-    data = [Encoded(ex, tok, a.max_len) for b in SPLITS["train"] for ex in load(b)]
-    valid = [Encoded(ex, tok, a.max_len) for b in SPLITS["valid"] for ex in load(b)]
+    data = [Encoded(ex, tok, a.max_len) for b in SPLITS["train"] for ex in load(b, a.examples)]
+    valid = [Encoded(ex, tok, a.max_len) for b in SPLITS["valid"] for ex in load(b, a.examples)]
     print(f"encoded {len(data)} train and {len(valid)} valid scenes in {time.time() - started:.0f} s", flush=True)
     model = Ranker(BASE).to(device)
     heads = [p for n, p in model.named_parameters() if not n.startswith("enc.")]
@@ -192,6 +203,8 @@ def train(a):
                 opt.step()
                 sched.step()
                 opt.zero_grad()
+                if a.empty_cache and device.type == "mps":
+                    torch.mps.empty_cache()  # memory only: the MPS cache grows past free RAM on a busy Mac
                 step += 1
                 if step % 25 == 0:
                     msg = (f"epoch {epoch} step {step}/{steps} loss {total / max(1, n):.4f} "
@@ -238,9 +251,10 @@ def predict(a):
     model.eval()
     cfg = json.loads((Path(a.run) / "config.json").read_text())
     books = a.books.split(",") if a.books else SPLITS["valid"] + SPLITS["test"]
+    examples = a.examples or cfg.get("examples")
     for book in books:
         out, started, lines = [], time.time(), 0
-        for ex in load(book):
+        for ex in load(book, examples):
             e = Encoded(ex, tok, cfg["max_len"])
             if not e.spans:
                 continue
@@ -248,6 +262,7 @@ def predict(a):
                 logits = model(e, device)
             probs = torch.softmax(logits.float(), dim=1).cpu()
             R = len(ex["roster"])
+            desc = set(ex.get("desc", []))
             for j, s in enumerate(e.spans):
                 p = probs[j]
                 best = int(torch.argmax(p[:R])) if R else None
@@ -257,7 +272,10 @@ def predict(a):
                             "gold": s.get("gold"), "speaker": s.get("speaker"),
                             "rules_label": s.get("rules_label"),
                             "rules_name": ex["roster"][s["rules"]] if s.get("rules") is not None else None,
-                            "gold_names": [ex["roster"][i] for i in (s.get("gold") or [])]})
+                            "gold_names": [ex["roster"][i] for i in (s.get("gold") or [])],
+                            # description keys on the roster (prep/build_examples.py --descriptions)
+                            "is_desc": best in desc, "rules_is_desc": s.get("rules") in desc,
+                            "gold_is_desc": [i in desc for i in (s.get("gold") or [])]})
                 lines += 1
         seconds = time.time() - started
         suffix = "" if a.device == "auto" else f"-{a.device}"
@@ -284,6 +302,10 @@ def main():
     ap.add_argument("--bf16", action="store_true")
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--books", default="")
+    ap.add_argument("--examples", default="",
+                    help="examples folder (default work/examples); predict defaults to the run's own")
+    ap.add_argument("--empty-cache", action="store_true",
+                    help="train: release MPS's cached memory after each optimizer step (numerics unchanged)")
     ap.add_argument("--device", choices=["auto", "cpu", "mps"], default="auto")
     ap.add_argument("--threads", type=int, default=4, help="CPU threads with --device cpu (cast-eval used 4)")
     a = ap.parse_args()
