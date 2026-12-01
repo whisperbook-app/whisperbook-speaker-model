@@ -32,8 +32,8 @@ Cast segments a chapter into narration and dialogue, finds the names, and groups
 
 ## Measured (Whisperbook's own checks, scored against PDNC's human labels)
 
-- **Precision on held-out novels:** 0.986 on *Pride and Prejudice*, and 0.985 on the two Dickens novels (*Hard Times*, *Oliver Twist*), on the lines it names. The Dickens figure uses the judge decided on 2026-11-19, which accepts a bare surname such as "Bounderby"; under the earlier strict judge it was 0.909.
-- **cast-eval** (Whisperbook's labelled lines, 97 clean spans): 50 right, 0 wrong, the rest unknown.
+- **Precision on held-out novels:** 0.986 on *Pride and Prejudice*, and 0.985 on the two Dickens novels (*Hard Times*, *Oliver Twist*), on the lines it names. The Dickens figure uses the judge decided on 2026-11-19, which accepts a bare surname such as "Bounderby"; under the earlier strict judge it was 0.909. That rule was found by reading the model's errors on a test novel, *Hard Times*, so the 0.985 is optimistic: the test set informed the judge.
+- **cast-eval** (Whisperbook's labelled lines, 97 clean spans): 50 right, 0 wrong, the rest unknown. Whisperbook's own labels for these lines were made by Claude and not checked by a person; they are used only for evaluation, never for training. Here the lines are scored against PDNC's human labels.
 - These are agreement and precision figures on a small set of 19th-century novels. They are not a general accuracy claim, and lines the model leaves unknown are not counted as right.
 
 ## Files

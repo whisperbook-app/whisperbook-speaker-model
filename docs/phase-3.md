@@ -279,6 +279,7 @@ Nothing below is written yet. It is the design to approve before any code. Each 
 - **The app has no QNN today.** Its ONNX Runtime 1.28.2 is a CPU-only build, from sherpa-onnx.
 - **The app already pins native runtimes.** It pins Voice's libraries by SHA-256 from `nativeLibraryDir` and writes them to `store/profiles/<profile>.json` (`runtime_version`, `library`, `runtime_files[{path, sha256}]`). Voice re-hashes each file, loads it with `libloading` and checks the version string.
 - **QNN's headers are proprietary.** They read "Confidential and Proprietary - Qualcomm Technologies, Inc.", so no binding written from them can go into Cast's MIT source.
+  - *Clarification (2026-12-01):* what shipped follows this. Cast's C bridges (`src/ranker/htp/bridge.c`, `src/ranker/adreno/bridge.c`, from Cast 1.3.0 and 1.5.0) `#include` QNN's headers at build time from a QAIRT SDK named by `QNN_SDK_ROOT`. They copy no declarations from them, and no QNN header, library or context binary is in Cast's repository. Building them needs the proprietary SDK, and only the opt-in Cargo features `htp` and `gpu` do; the default build does not.
 - **QAIRT 2.44 is no longer under `~/qairt` on the Mac.** Only 2.52.0.261104 is there (QNN API 2.41).
   - 2.44's four runtime libraries are still on the phone, in `/data/local/tmp/wb-ranker-htp`.
   - **Sizes:** `libQnnHtp.so` 2,778,176 bytes, `libQnnSystem.so` 2,983,560, `libQnnHtpV73Stub.so` 679,168, `libQnnHtpV73Skel.so` 10,761,464. The total is 17.2 MB.

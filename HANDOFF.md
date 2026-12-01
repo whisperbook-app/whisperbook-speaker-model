@@ -1,6 +1,6 @@
 # Hand-off: an English speaker ranker for Whisperbook
 
-Written 2026-11-18. Paths are relative to `/Users/chakib/Documents/code/ai/`. Each statement is marked as **measured**, **decided** (by the owner), **proposed**, or **unknown**.
+Written 2026-11-18. Paths are relative to `<workspace>/`, the folder that holds the Whisperbook repositories side by side. Each statement is marked as **measured**, **decided** (by the owner), **proposed**, or **unknown**.
 
 ## Goal
 
