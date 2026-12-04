@@ -42,6 +42,7 @@ import ast
 import csv
 import importlib.util
 import json
+import os
 import re
 import sys
 from collections import Counter
@@ -52,7 +53,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "prep"))
 import build_examples as be  # noqa: E402
 
-CAST_EVAL = ROOT.parent / "rune-whisperbook/integration/cast-eval"
+RUNE_WHISPERBOOK_DIR = Path(os.environ.get("RUNE_WHISPERBOOK_DIR") or ROOT.parent / "rune-whisperbook")
+CAST_EVAL = RUNE_WHISPERBOOK_DIR / "integration/cast-eval"
 TARGET = 0.95
 ARTICLE = re.compile(r"(?i)^(the|a|an)\s+")
 # v3 under the decided judge (eval/results/phase1-v3-bare-surnames.json; journal, 2026-11-19).

@@ -140,9 +140,17 @@ static void load_manifest(const char *dir) {
     fclose(f);
     if (M.hidden <= 0 || M.hidden > 1024 || M.layers <= 0 || M.layers > MAXL || !M.nbuckets)
         die("%s: incomplete manifest", path);
-    for (int i = 0; i < nsplit; i++) M.split[split[i]] = 1;
+    for (int i = 0; i < nsplit; i++) {
+        if (split[i] < 0 || split[i] >= M.layers || split[i] >= MAXL)
+            die("%s: invalid split layer index %d (layers=%d)", path, split[i], M.layers);
+        M.split[split[i]] = 1;
+    }
     int is_massive[1024] = {0};
-    for (int i = 0; i < M.nmassive; i++) is_massive[M.massive[i]] = 1;
+    for (int i = 0; i < M.nmassive; i++) {
+        if (M.massive[i] < 0 || M.massive[i] >= M.hidden || M.massive[i] >= 1024)
+            die("%s: invalid massive channel index %d (hidden=%d)", path, M.massive[i], M.hidden);
+        is_massive[M.massive[i]] = 1;
+    }
     for (int c = 0; c < M.hidden; c++)
         if (!is_massive[c]) M.main_idx[M.nmain++] = c;
 }

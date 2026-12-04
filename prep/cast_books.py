@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -32,14 +33,16 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 AI = ROOT.parent
-sys.path.insert(0, str(AI / "rune-whisperbook/integration/handoff-e2e"))
+RUNE_WHISPERBOOK_DIR = Path(os.environ.get("RUNE_WHISPERBOOK_DIR") or AI / "rune-whisperbook")
+sys.path.insert(0, str(RUNE_WHISPERBOOK_DIR / "integration/handoff-e2e"))
 os.environ.setdefault("WB_BIN_DIR", str(AI / "wb-worktrees/.frozen-bins/r17"))
 
 from wbhost import Findings, Host  # noqa: E402
 
 
 def profile_entry(binary, operation, profile_id):
-    desc = json.loads(os.popen(f"{binary} describe").read())
+    proc = subprocess.run([str(binary), "describe"], capture_output=True, text=True, check=True)
+    desc = json.loads(proc.stdout)
     op = next(o for o in desc["operations"] if o["operation_id"] == operation)
     entry = next(p for p in op["profiles"] if p["profile_id"] == profile_id)
     return {k: v for k, v in entry.items() if k not in ("languages", "features")}

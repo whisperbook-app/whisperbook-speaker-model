@@ -30,6 +30,7 @@ import random
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn as nn
 from transformers import AutoModel, AutoTokenizer
@@ -167,6 +168,7 @@ def loss_for(logits, e: Encoded):
 def train(a):
     torch.manual_seed(a.seed)
     random.seed(a.seed)
+    np.random.seed(a.seed)
     device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     tok = AutoTokenizer.from_pretrained(BASE)
     started = time.time()
@@ -182,45 +184,45 @@ def train(a):
         opt, lambda s: min(1.0, (s + 1) / a.warmup) * max(0.0, 1 - s / max(1, steps)))
     run = Path(a.run)
     run.mkdir(parents=True, exist_ok=True)
-    log = (run / "train.log").open("a")
     step, best = 0, None
-    for epoch in range(a.epochs):
-        random.shuffle(data)
-        model.train()
-        t0, total, n = time.time(), 0.0, 0
-        for i, e in enumerate(data):
-            if not e.spans:
-                continue
-            with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=a.bf16):
-                logits = model(e, device)
-            loss = loss_for(logits.float(), e)
-            if loss is None:
-                continue
-            (loss / a.accum).backward()
-            total, n = total + loss.item(), n + 1
-            if (i + 1) % a.accum == 0 or i + 1 == len(data):
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                opt.step()
-                sched.step()
-                opt.zero_grad()
-                if a.empty_cache and device.type == "mps":
-                    torch.mps.empty_cache()  # memory only: the MPS cache grows past free RAM on a busy Mac
-                step += 1
-                if step % 25 == 0:
-                    msg = (f"epoch {epoch} step {step}/{steps} loss {total / max(1, n):.4f} "
-                           f"{(time.time() - t0) / (i + 1):.2f} s/scene")
-                    print(msg, flush=True)
-                    log.write(msg + "\n")
-                    log.flush()
-                    total, n = 0.0, 0
-        vloss = evaluate_loss(model, valid, device, a.bf16)
-        msg = f"epoch {epoch} done in {time.time() - t0:.0f} s, valid loss {vloss:.4f}"
-        print(msg, flush=True)
-        log.write(msg + "\n")
-        log.flush()
-        if best is None or vloss < best:
-            best = vloss
-            torch.save(model.state_dict(), run / "model.pt")
+    with (run / "train.log").open("a", encoding="utf-8") as log:
+        for epoch in range(a.epochs):
+            random.shuffle(data)
+            model.train()
+            t0, total, n = time.time(), 0.0, 0
+            for i, e in enumerate(data):
+                if not e.spans:
+                    continue
+                with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=a.bf16):
+                    logits = model(e, device)
+                loss = loss_for(logits.float(), e)
+                if loss is None:
+                    continue
+                (loss / a.accum).backward()
+                total, n = total + loss.item(), n + 1
+                if (i + 1) % a.accum == 0 or i + 1 == len(data):
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                    opt.step()
+                    sched.step()
+                    opt.zero_grad()
+                    if a.empty_cache and device.type == "mps":
+                        torch.mps.empty_cache()  # memory only: the MPS cache grows past free RAM on a busy Mac
+                    step += 1
+                    if step % 25 == 0:
+                        msg = (f"epoch {epoch} step {step}/{steps} loss {total / max(1, n):.4f} "
+                               f"{(time.time() - t0) / (i + 1):.2f} s/scene")
+                        print(msg, flush=True)
+                        log.write(msg + "\n")
+                        log.flush()
+                        total, n = 0.0, 0
+            vloss = evaluate_loss(model, valid, device, a.bf16)
+            msg = f"epoch {epoch} done in {time.time() - t0:.0f} s, valid loss {vloss:.4f}"
+            print(msg, flush=True)
+            log.write(msg + "\n")
+            log.flush()
+            if best is None or vloss < best:
+                best = vloss
+                torch.save(model.state_dict(), run / "model.pt")
     (run / "config.json").write_text(json.dumps({**vars(a), "best_valid_loss": best, "splits": SPLITS}, indent=1))
 
 
@@ -247,7 +249,7 @@ def predict(a):
     device = torch.device(a.device if a.device != "auto" else ("mps" if torch.backends.mps.is_available() else "cpu"))
     tok = AutoTokenizer.from_pretrained(BASE)
     model = Ranker(BASE).to(device)
-    model.load_state_dict(torch.load(Path(a.run) / "model.pt", map_location=device))
+    model.load_state_dict(torch.load(Path(a.run) / "model.pt", map_location=device, weights_only=True))
     model.eval()
     cfg = json.loads((Path(a.run) / "config.json").read_text())
     books = a.books.split(",") if a.books else SPLITS["valid"] + SPLITS["test"]

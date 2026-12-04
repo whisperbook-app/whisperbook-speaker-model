@@ -191,7 +191,7 @@ def heads(model: rk.Ranker, h: torch.Tensor, e: rk.Encoded) -> torch.Tensor:
 
 def load(run: Path) -> rk.Ranker:
     model = rk.Ranker(rk.BASE)
-    model.load_state_dict(torch.load(run / "model.pt", map_location="cpu"))
+    model.load_state_dict(torch.load(run / "model.pt", map_location="cpu", weights_only=True))
     return model.eval()
 
 
