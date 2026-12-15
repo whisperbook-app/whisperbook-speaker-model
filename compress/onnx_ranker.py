@@ -74,7 +74,7 @@ def tensors(e: rk.Encoded):
 
 def load_ranker(run: Path) -> rk.Ranker:
     model = rk.Ranker(rk.BASE)
-    model.load_state_dict(torch.load(run / "model.pt", map_location="cpu"))
+    model.load_state_dict(torch.load(run / "model.pt", map_location="cpu", weights_only=True))
     model.enc.config._attn_implementation = "eager"  # plain matmul attention exports cleanly
     return model.eval()
 
